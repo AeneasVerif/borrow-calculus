@@ -27,17 +27,17 @@ variable {D : BC.DeclCtx}
 theorem Env.outFrames_update_of_ge :
     ∀ (Ω : Env) (i : Nat) (v : Value), Ω.curFrame.bindings.length ≤ i →
       (Ω.update i v).outFrames = Ω.outFrames.update (i - Ω.curFrame.bindings.length) v
-  | ⟨[]⟩, _, _, _ => rfl
-  | ⟨.frame :: rest⟩, i, v, _ => by
+  | ⟨[], _⟩, _, _, _ => rfl
+  | ⟨.frame :: rest, _⟩, i, v, _ => by
       simp [Env.update, Env.updateElems, Env.outFrames, Env.curFrame, Env.bindings]
-  | ⟨.binding b w :: rest⟩, 0, v, h => by
+  | ⟨.binding b w :: rest, _⟩, 0, v, h => by
       simp [Env.curFrame, Env.bindings] at h
-  | ⟨.binding b w :: rest⟩, i + 1, v, h => by
-      have hrest : (Env.mk rest).curFrame.bindings.length ≤ i := by
+  | ⟨.binding b w :: rest, U⟩, i + 1, v, h => by
+      have hrest : (Env.mk rest U).curFrame.bindings.length ≤ i := by
         simpa [Env.curFrame, Env.bindings] using h
-      have ih := Env.outFrames_update_of_ge ⟨rest⟩ i v hrest
-      have hlen : (Env.mk (.binding b w :: rest)).curFrame.bindings.length =
-          (Env.mk rest).curFrame.bindings.length + 1 := by
+      have ih := Env.outFrames_update_of_ge ⟨rest, U⟩ i v hrest
+      have hlen : (Env.mk (.binding b w :: rest) U).curFrame.bindings.length =
+          (Env.mk rest U).curFrame.bindings.length + 1 := by
         simp [Env.curFrame, Env.bindings]
       rw [hlen, Nat.add_sub_add_right]
       exact ih
@@ -492,13 +492,13 @@ theorem Env.KillStepsOutside.enlargeCyclicSets_outFrames {Δ : TyVarCtx} {Γ Ξ 
 theorem Env.outFrames_update_of_lt :
     ∀ (Ω : Env) (i : Nat) (v : Value), i < Ω.curFrame.bindings.length →
       (Ω.update i v).outFrames = Ω.outFrames
-  | ⟨[]⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
-  | ⟨.frame :: _⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
-  | ⟨.binding b w :: rest⟩, 0, v, _ => rfl
-  | ⟨.binding b w :: rest⟩, i + 1, v, h => by
-      have hrest : i < (Env.mk rest).curFrame.bindings.length := by
+  | ⟨[], _⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
+  | ⟨.frame :: _, _⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
+  | ⟨.binding b w :: rest, _⟩, 0, v, _ => rfl
+  | ⟨.binding b w :: rest, U⟩, i + 1, v, h => by
+      have hrest : i < (Env.mk rest U).curFrame.bindings.length := by
         simpa [Env.curFrame, Env.bindings] using h
-      exact Env.outFrames_update_of_lt ⟨rest⟩ i v hrest
+      exact Env.outFrames_update_of_lt ⟨rest, U⟩ i v hrest
 
 /-- **A single write of the callee on the caller's frames**: a write in the current frame keeps
     them; a write outside it is the same write on `Ω.outFrames` (at the shifted position), where
@@ -552,7 +552,7 @@ theorem Env.KillStepsOutside.of_state {Δ : TyVarCtx} {Γ : BC.LftCtx} {F : Fins
     exact hfr
   have hres' := fun π_y y e c R h₁ h₂ h₀ h₃ h₄ h₅ h₆ =>
     hres π_b ℓ α₀ α τ_p_0 τ_p w π_y y e c R hr hnv hout hF hfr h₁ h₂ h₀ h₃ h₄ h₅ h₆
-  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv hfrK with hk |
+  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv (.inl hfrK) with hk |
     ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
   · obtain ⟨Α, hv⟩ : ∃ Α, (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).WellFormed D Δ K Α true := by
       cases hr with
@@ -597,7 +597,7 @@ theorem Env.KillStepsOutside.keep_of_state {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hfrK : α₀ ∉ (Γ.extend X []).frozen := by
     rw [BC.LftCtx.extend_nil_frozen]
     exact hfr
-  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv hfrK with hk |
+  rcases Env.killStep_or_typedContainer hD hwfb hlive hanon hr hnv (.inl hfrK) with hk |
     ⟨π_y, y, e, c, R, h₁, h₂, h₀, h₃, h₄, h₅, h₆⟩
   · unfold HasType at hk ⊢
     exact hk.mono (BC.Ctx.Le.kill_dead hd)

@@ -175,7 +175,9 @@ theorem Env.ExitWrapVStepSlrA_m512A.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     fun S hS => hS.of_write2_m453B hEr hew Value.slr_pin_m453B
       (fun _ _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he) hK hh hP',
     fun L Φ _ => Call.Env.KillCarry.of_outFrames_eq hout (fun a h => by rwa [hh] at h)
-      (fun p hp => by rwa [ha]),
+      (fun p hp => by rwa [ha])
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩)),
     fun L Φ hP3 => hP3.update_cur_m453B hget hi⟩
 
 /-- **SLR-DEMOTE (either container) keeps `sim_inv` with pins pending and the End-exit carries.** -/

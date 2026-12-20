@@ -134,8 +134,16 @@ theorem fold_pass_drStepAW_m597A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   obtain ⟨out, hwK⟩ := read_write_exists hrK (K.actSet c')
   have hstep : Env.PassActLeaf_m576A D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) :=
     ⟨x, root, out, QK, K, cK, c', τK, SX, X, _, hget, hQs, hrK, hwK, hsK, hcK, hwfu, hS, hrX, hwP,
-      hleaf, hleafWf, hleafVal, hch, hnmb, hnsb, hnvar, hcmb, hcrl, hak, hres, hfold, hacc c' hwP,
-      hcur, rfl⟩
+      hleaf, hleafWf, hleafVal, hch, hnmb, hnsb, hnvar, hcmb, hcrl, hak, hres, hfold,
+      (fun _ h => by
+        cases X with
+        | activatedResBorrow | activatedResLoan =>
+            simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h
+        | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+          | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt
+          | bot | fnPtr | ifThenElse => simp [Value.actStored] at hsX),
+      hacc c' hwP, hcur, rfl⟩
   obtain ⟨hstep', hrl, hmb⟩ := fold_pass_actLeaf_m576A hinv hdvp hstep
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hsK hcK hrX hwP
   have hget₁ : (Ω.update π_b.pos out).bindings[π_b.pos]? = some (.named x, out) := by

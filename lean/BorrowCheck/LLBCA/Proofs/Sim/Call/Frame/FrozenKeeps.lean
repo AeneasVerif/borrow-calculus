@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.HR.Ctx
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 
 /-!
@@ -110,19 +111,111 @@ theorem lftLe_unconstrained {Γ : LftCtx} {γ : Lifetime}
     | deadLe hd => exact fun _ => .inr hd
   exact key h rfl
 
-/-- Killing non-frozen lifetimes in no nontrivial constraint keeps the frozen orderings
+/-- Killing non-frozen lifetimes in no nontrivial incoming constraint keeps the frozen orderings
     (Reorg-Fold, Reorg-Forget-MutableBorrow). -/
 theorem KeepsFrozen.killSet_unconstrained {Γ : LftCtx} {A : Finset Lifetime}
     (hfr : A ∩ Γ.frozen = ∅)
-    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ A ∧ c.longer ∉ A) :
+    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ A) :
     KeepsFrozen Γ (Γ.kill A) := by
   refine KeepsFrozen.killSet fun a ha ⟨γ, hγ, hle⟩ => ?_
-  rcases lftLe_unconstrained (fun c hm hne he => (hc c hm hne).2 (he ▸ hγ)) hle with he | hd
+  rcases lftLe_unconstrained (fun c hm hne he => hc c hm hne (he ▸ hγ)) hle with he | hd
   · cases he
     have : a ∈ A ∩ Γ.frozen := Finset.mem_inter.mpr ⟨hγ, ha⟩
     rw [hfr] at this
     exact Finset.notMem_empty a this
   · exact KeepsFrozen.frozen_not_dead ha hd
+
+/-- Extending `Γ` with constraints whose longer endpoints are live keeps the frozen orderings. -/
+theorem KeepsFrozen.extendConstraints {Γ : LftCtx} {C : Finset BC.LftConstraint}
+    (hCl : ∀ c ∈ C, c.longer ∈ Γ.live) :
+    KeepsFrozen Γ (Γ.extendConstraints C) := by
+  unfold BC.LftCtx.extendConstraints
+  rw [BC.LftCtx.extend_eq_killSet]
+  let Cs := C.toList.map (fun c => (⟨some c.shorter, some c.longer⟩ : BC.LftOptConstraint))
+  have hk : Γ.extendKilled [] Cs = ∅ := by
+    refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
+    obtain ⟨_, c', hc', _, hd⟩ := BC.LftCtx.mem_extendKilled.mp hx
+    obtain ⟨d, hdC, rfl⟩ := List.mem_map.mp hc'
+    have hdl : d.longer ∈ (Γ.extendPre [] Cs).live :=
+      (BC.LftCtx.mem_extendPre_live).mpr (.inl (hCl d (Finset.mem_toList.mp hdC)))
+    exact hd.not_live hdl
+  have h1 : KeepsFrozen Γ (Γ.extendPre [] Cs) :=
+    KeepsFrozen.of_constraints (fun _ ha => ha)
+      (fun _ hc => .assum (Finset.mem_union_left _ hc))
+  have h2 : KeepsFrozen (Γ.extendPre [] Cs) ((Γ.extendPre [] Cs).kill (Γ.extendKilled [] Cs)) := by
+    rw [hk]
+    exact KeepsFrozen.killSet fun _ _ ⟨γ, hγ, _⟩ => Finset.notMem_empty γ hγ
+  exact h1.trans h2
+
+/-- Extending `Γ` with fresh lifetimes `γs` and upward constraints `U` starting in `γs`
+    (`extendUp`, Reorg-Unfold / Eval-Match) keeps the frozen orderings. -/
+theorem KeepsFrozen.extendUp {Γ : LftCtx} {γs : List Lifetime} {U : Finset BC.LftConstraint}
+    (hfresh : ∀ γ ∈ γs, γ ∉ Γ.live)
+    (hU : ∀ c ∈ U, c.shorter ∈ γs.toFinset) :
+    KeepsFrozen Γ (extendUp Γ γs U) := by
+  unfold BorrowCheck.LLBCA.extendUp
+  rw [BC.LftCtx.extend_eq_killSet]
+  let Cs := U.toList.map (fun c => (⟨some c.shorter, some c.longer⟩ : BC.LftOptConstraint))
+  have h1 : KeepsFrozen Γ (Γ.extendPre γs Cs) :=
+    KeepsFrozen.of_constraints (fun _ ha => ha)
+      (fun _ hc => .assum (Finset.mem_union_left _ hc))
+  have hstay : ∀ {a b : Option Lifetime}, LftLe (Γ.extendPre γs Cs) a b →
+      ∀ x, a = some x → x ∈ Γ.live → ∃ y, b = some y ∧ y ∈ Γ.live := by
+    intro a b hle
+    induction hle with
+    | refl heq =>
+        intro x hx hxl
+        exact ⟨x, heq.symm.trans hx, hxl⟩
+    | @assum u v hm =>
+        intro x hx hxl
+        cases hx
+        rcases BC.LftCtx.mem_extendPre_constraints hm with hΓ | ⟨⟨c', hc', hs, _⟩, _⟩
+        · exact ⟨v, rfl, (Γ.liveValid _ hΓ).2⟩
+        · obtain ⟨d, hdU, rfl⟩ := List.mem_map.mp hc'
+          have hux : u = d.shorter := (Option.some.inj hs).symm
+          exact absurd hxl (hfresh u (List.mem_toFinset.mp (hux ▸ hU d (Finset.mem_toList.mp hdU))))
+    | trans _ _ ih₁ ih₂ =>
+        intro x hx hxl
+        obtain ⟨m, hm, hml⟩ := ih₁ x hx hxl
+        exact ih₂ m hm hml
+    | deadLe hd =>
+        intro x hx hxl
+        subst hx
+        exact absurd (BC.LftCtx.mem_extendPre_live.mpr (.inl hxl)) hd.not_live
+  have h2 : KeepsFrozen (Γ.extendPre γs Cs)
+      ((Γ.extendPre γs Cs).kill (Γ.extendKilled γs Cs)) := by
+    refine KeepsFrozen.killSet fun a ha ⟨γ, hγ, hle⟩ => ?_
+    obtain ⟨_, c', hc', hs, _⟩ := BC.LftCtx.mem_extendKilled.mp hγ
+    obtain ⟨d, hdU, rfl⟩ := List.mem_map.mp hc'
+    have hγd : γ = d.shorter := (Option.some.inj hs).symm
+    obtain ⟨y, hy, hyl⟩ := hstay hle a rfl (Γ.frozenLive ha)
+    cases hy
+    exact hfresh γ (List.mem_toFinset.mp (hγd ▸ hU d (Finset.mem_toList.mp hdU))) hyl
+  exact h1.trans h2
+
+/-- A call return (`Γ_out = Γ'.unfreezeTo Γ.frozen`) keeps `Γ`'s frozen lifetimes and their
+    orderings, given `Γ.freeze.frozen ⊆ Γ'.frozen` and `LftLe` preservation on `Γ.freeze.live`. -/
+theorem KeepsFrozen.of_callReturn {Γ Γ' : LftCtx}
+    (hfrz : Γ.freeze.frozen ⊆ Γ'.frozen)
+    (hle : ∀ α β : Lifetime, LftLive Γ.freeze α → LftLive Γ.freeze β →
+      LftLe Γ.freeze (some α) (some β) → LftLe Γ' (some α) (some β)) :
+    KeepsFrozen Γ (Γ'.unfreezeTo Γ.frozen) := by
+  have htr : ∀ {K₁ K₂ : LftCtx}, K₁.live = K₂.live → K₁.constraints = K₂.constraints →
+      ∀ {a b}, LftLe K₁ a b → LftLe K₂ a b := by
+    intro K₁ K₂ hl hc a b h
+    induction h with
+    | refl heq => exact .reflOld heq
+    | assum hm => exact .assum (hc ▸ hm)
+    | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+    | deadLe hd =>
+        cases hd with
+        | dead he hn => exact .deadLe (.dead he (hl ▸ hn))
+        | emptyDead he => exact .deadLe (.emptyDead he)
+  refine ⟨fun a ha => Finset.mem_inter.mpr ⟨hfrz (Finset.mem_union_right _ ha), ha⟩,
+    fun a b ha hb hab => ?_⟩
+  have hab₁ : LftLe Γ.freeze (some a) (some b) := htr (K₁ := Γ) (K₂ := Γ.freeze) rfl rfl hab
+  have hab' : LftLe Γ' (some a) (some b) := hle a b (Γ.frozenLive ha) (Γ.frozenLive hb) hab₁
+  exact htr (K₁ := Γ') (K₂ := Γ'.unfreezeTo Γ.frozen) rfl rfl hab'
 
 /-- A renaming fixing the frozen lifetimes keeps the frozen orderings. -/
 theorem KeepsFrozen.substLifetimes {Γ : LftCtx} {σ : Lifetime → Lifetime}
@@ -147,6 +240,15 @@ theorem KeepsFrozen.addConstraint {Γ : LftCtx} (c : BC.LftConstraint)
   KeepsFrozen.of_constraints (fun _ ha => ha)
     (fun _ hc => .assum (Finset.mem_insert_of_mem hc))
 
+private theorem fresh_not_live {n : Nat} {γs : List Lifetime} {Γ : LftCtx} {S : Finset Lifetime}
+    (hfr : BC.Fresh n γs (Γ.lifetimes ∪ S)) : ∀ γ ∈ γs, γ ∉ Γ.live := by
+  intro γ hγ hlive
+  have hm : γ ∈ γs.toFinset ∩ (Γ.lifetimes ∪ S) :=
+    Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hγ,
+      Finset.mem_union_left _ (Finset.mem_union_left _ hlive)⟩
+  rw [hfr.2.2] at hm
+  exact Finset.notMem_empty γ hm
+
 theorem DirectReorg.keepsFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') : KeepsFrozen Γ Γ' := by
   cases h with
@@ -163,11 +265,23 @@ theorem DirectReorg.keepsFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCt
   | freshSymbolic _ _ _ _ hΓ => subst hΓ; exact KeepsFrozen.refl _
   | addIfThenElseTrue _ _ _ _ _ _ hΓ => subst hΓ; exact KeepsFrozen.refl _
   | addIfThenElseFalse _ _ _ _ _ _ hΓ => subst hΓ; exact KeepsFrozen.refl _
-  | fold _ _ _ hfr hc _ hΓ => subst hΓ; exact KeepsFrozen.killSet_unconstrained hfr hc
-  | unfold _ _ _ _ _ _ hΓ _ => subst hΓ; exact KeepsFrozen.extend_nil _ _
-  | forgetMutBorrow _ _ _ hH _ _ _ _ _ _ _ _ hfr _ hc _ hΓ =>
-      subst hΓ hH
-      exact KeepsFrozen.killSet_unconstrained hfr hc
+  | fold _ _ _ hfr hc _ _ _ _ hΓ => subst hΓ; exact KeepsFrozen.killSet_unconstrained hfr hc
+  | unfold _ _ _ _ hfr _ hU hΓ _ _ =>
+      subst hΓ hU
+      exact KeepsFrozen.extendUp (fresh_not_live hfr)
+        (fun c hc => (Finset.mem_filter.mp hc).2)
+  | forgetMutBorrow _ _ _ hH _ _ _ _ _ _ _ _ hfr _ hc _ _ hU _ hΓ =>
+      subst hΓ hH hU
+      refine (KeepsFrozen.killSet_unconstrained hfr hc).trans (KeepsFrozen.extendConstraints ?_)
+      intro c hcC
+      obtain ⟨d, hdU, rfl⟩ := Finset.mem_image.mp hcC
+      obtain ⟨hdm, _, hne⟩ := Finset.mem_filter.mp hdU
+      refine Finset.mem_filter.mpr ⟨(Γ.liveValid d hdm).2, ?_⟩
+      rintro ⟨γ, hγH, hle⟩
+      rcases lftLe_unconstrained (fun c' hm hne' he => hc c' hm hne' (he ▸ hγH)) hle with he | hd
+      · cases he
+        exact hc d hdm (Ne.symm hne) hγH
+      · exact hd.not_live (Γ.liveValid d hdm).2
   | renameHidden _ _ _ hΓ _ => subst hΓ; exact KeepsFrozen.refl _
   | endDeadShrBorrow _ _ hΓ => subst hΓ; exact KeepsFrozen.refl _
   | pinDeadMutBorrow _ _ _ hΓ => subst hΓ; exact KeepsFrozen.refl _
@@ -269,9 +383,10 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ih r Γ' Ω' he
   case «match» =>
       intros
-      rename_i hΓ _ _ _ _ _ ih r Γ' Ω' he
-      subst hΓ
-      exact (KeepsFrozen.extend_nil _ _).trans (ih r Γ' Ω' he)
+      rename_i hfr _ hU hΓ _ _ _ _ _ ih r Γ' Ω' he
+      subst hΓ hU
+      exact (KeepsFrozen.extendUp (fresh_not_live hfr)
+        (fun c hc => (Finset.mem_filter.mp hc).2)).trans (ih r Γ' Ω' he)
   case matchVariants =>
       intros
       rename_i ih r Γ' Ω' he
@@ -298,10 +413,11 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case callBodyReturn =>
       intros
-      rename_i ho _ _ _ r Γ' Ω' he
+      rename_i hΓ₁ _ _ _ _ hΓfrz hΓle hΓout _ _ _ _ _ _ _ _ _ _ _ _ _ ho _ _ _ r Γ' Ω' he
       rw [ho] at he
       cases he
-      exact KeepsFrozen.refl _
+      subst hΓ₁ hΓout
+      exact KeepsFrozen.of_callReturn hΓfrz hΓle
   case callBodyStop =>
       intros
       rename_i hstop _ _ r Γ' Ω' he
@@ -314,10 +430,12 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case callPtrBodyReturn =>
       intros
-      rename_i ho _ _ _ r Γ' Ω' he
+      rename_i hr₀ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hΓ₁ _ _ _ _ hΓfrz hΓle hΓout _ _ _ _ _ _ _ _ _ _ _ _ _ hr₁ ho _ _ _ r Γ' Ω' he
       rw [ho] at he
       cases he
-      exact KeepsFrozen.refl _
+      subst hΓ₁ hΓout
+      exact ((Reorg.keepsFrozen hr₀).trans (KeepsFrozen.of_callReturn hΓfrz hΓle)).trans
+        (Reorg.keepsFrozen hr₁)
   case callPtrBodyStop =>
       intros
       rename_i hstop _ _ r Γ' Ω' he

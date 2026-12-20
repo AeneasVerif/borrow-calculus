@@ -93,18 +93,18 @@ def Env.mapValuesTuD (f : Value → Value) (Ω : Env) : Env :=
   ⟨Ω.elems.map fun e =>
     match e with
     | .binding b v => .binding b (f v)
-    | .frame => .frame⟩
+    | .frame => .frame, Ω.upConstraints⟩
 
 /-- A value map keeps the frame shape. -/
 theorem Env.mapValuesTuD_frames (f : Value → Value) (Ω : Env) :
     (Ω.mapValuesTuD f).frames = Ω.frames :=
-  Env.frames_map _ (fun b v => ⟨b, f v, rfl⟩) rfl Ω
+  Env.frames_map _ (fun b v => ⟨b, f v, rfl⟩) rfl Ω Ω.upConstraints
 
 /-- A value map relates the bindings pointwise. -/
 theorem Env.mapValuesTuD_forall₂ (f : Value → Value) (Ω : Env) :
     List.Forall₂ (fun p p' : Binder × Value => p.1 = p'.1 ∧ p'.2 = f p.2)
       Ω.bindings (Ω.mapValuesTuD f).bindings := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, U⟩ := Ω
   induction es with
   | nil => exact .nil
   | cons e es ih =>
@@ -474,7 +474,7 @@ theorem Env.P3D.endLifetimes {L Φ : Nat → Finset Lifetime} {Γ : LftCtx} {Ω 
     · exact absurd h₀ (Finset.notMem_empty _)
     · exact absurd h₀ (Finset.notMem_empty _)
   · intro k j x v' _ hb P α₀ hl hn
-    obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hRv⟩ := List.Forall₂.exists_of_getElem?_right hE.2 hb
+    obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hRv⟩ := List.Forall₂.exists_of_getElem?_right hE.2.1 hb
     simp only at hb₀
     subst hb₀
     exact .inr ⟨v, P, α₀, hsrc, hl.endBack_m58A hRv, hn,

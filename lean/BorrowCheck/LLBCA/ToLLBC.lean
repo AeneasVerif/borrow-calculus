@@ -188,8 +188,8 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
 @[rules "Conversion from LLBCα environments to LLBC", "ToLLBC-Env",
   typst "jtollbc" [true, true, true, true] false]
 inductive EnvToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Env → LLBC.Env → Prop where
-  | empty : ∀ {Ω_r : Env} {Ω_l : LLBC.Env},
-      Ω_r = ⟨[]⟩ → Ω_l = LLBC.Env.empty →
+  | empty : ∀ {Ω_r : Env} {Ω_l : LLBC.Env} {U : Finset BC.LftConstraint},
+      Ω_r = ⟨[], U⟩ → Ω_l = LLBC.Env.empty →
       EnvToLLBC D Δ Ω_r Ω_l
   | frame : ∀ {Ω_r Ω'_r : Env} {Ω_l Ω'_l : LLBC.Env},
       Ω_r = Ω'_r.pushFrame → Ω_l = Ω'_l.pushFrame →
@@ -197,7 +197,7 @@ inductive EnvToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Env → LLBC.Env → Prop
       EnvToLLBC D Δ Ω_r Ω_l
   | binding : ∀ {Ω_r Ω'_r : Env} {Ω_l Ω'_l : LLBC.Env}
       {b : Binder} {v : Value} {w : LLBC.Value},
-      Ω_r = ⟨EnvElem.binding b v :: Ω'_r.elems⟩ →
+      Ω_r = ⟨EnvElem.binding b v :: Ω'_r.elems, Ω'_r.upConstraints⟩ →
       Ω_l = Ω'_l.cons b w →
       ToLLBC D Δ v w →
       EnvToLLBC D Δ Ω'_r Ω'_l →

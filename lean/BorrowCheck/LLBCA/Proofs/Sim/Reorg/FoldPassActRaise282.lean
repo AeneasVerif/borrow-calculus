@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ActRaiseProducer276
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldWrapV
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeepHid119
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesWire90
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx111At
 
 /-!
 # The fold pass's ActRAISE arm (round m282B, S2-3 of `reports/bc3-wI-m264.md`)
@@ -179,7 +180,7 @@ theorem Value.MbFoldBack_m119D.unwrap_m282B {N u : Value} {e₀ : PathElem}
     (hch : N.childAt e₀ = some u)
     (hNadt : ∀ T n h τs vs ηs ζ φ, N ≠ .adt T n false h τs vs ηs ζ φ) :
     Value.MbFoldBack_m119D N u := by
-  refine ⟨fun R ℓ α₀ a τ_p_0 τ_p w h => ⟨e₀ :: R, Read.cons_iff.mpr ⟨u, hch, h⟩, fun ch hi => ?_⟩,
+  refine ⟨fun R ℓ α₀ a τ_p_0 τ_p w h => ⟨e₀ :: R, Read.cons_iff.mpr ⟨u, hch, h⟩, fun _ ch hi => ?_⟩,
     fun R name w h => ⟨e₀ :: R, Read.cons_iff.mpr ⟨u, hch, h⟩⟩⟩
   obtain ⟨Q_f, e', S', T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩ := hi
   cases Q_f with
@@ -293,6 +294,10 @@ theorem fold_pass_fieldRewrite_m282B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := hf.curHiddenPinned2V_of_writeMb hinv.toNoP3 hget hrAll hwAll
+        fun R ℓ α₀ a τ_p_0 τ_p w hr => by
+          obtain ⟨R', hR', -⟩ := hmb.1 R ℓ α₀ a τ_p_0 τ_p w hr
+          exact ⟨R', w, hR'⟩)
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ u (Ω.update i out) := .base hl hwAll rfl
   have hrK' : EnvRead (Ω.update i out) ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) :=

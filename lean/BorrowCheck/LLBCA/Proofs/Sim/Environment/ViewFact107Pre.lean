@@ -115,17 +115,54 @@ theorem Env.lftLe_unprot_m99B {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hi
   | assum hc =>
       intro b hβ hb hnp _
       cases hβ
-      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, hs⟩
+      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, hs⟩ | ⟨-, -, -, hnh⟩
       · exact absurd (Γ.liveValid _ hc).2 (hnl _ hb)
       · rcases hs with hs | hs
         · exact absurd (Env.mem_reach.mpr ⟨_, hs, .single ⟨ha, hb⟩⟩) hnp
         · refine ⟨_, rfl, hs, fun hp => hnp ?_⟩
           obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hp
           exact Env.mem_reach.mpr ⟨ζ, hζ, hr.tail ⟨ha, hb⟩⟩
+      · exact absurd hb hnh
   | trans h₁ _ ih₁ ih₂ =>
       intro b hβ hb hnp hnd
       obtain ⟨m, rfl, hm, hmp⟩ := ih₂ hβ hb hnp fun hd => hnd (hd.leDead h₁)
       exact ih₁ rfl hm hmp hnd
+  | deadLe hd =>
+      intro b _ _ _ hnd
+      exact absurd hd hnd
+
+/-- **Below a hidden unprotected lifetime of `Γ^Ω`, every live lifetime is itself or in its
+    anchor chain.** -/
+theorem Env.lftLe_unprot_chain {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    {α β : Option Lifetime} (hle : BC.LftLe (Env.hctx Γ Ω) α β) :
+    ∀ {b : Lifetime}, β = some b → b ∈ Ω.hidden → b ∉ Env.prot Γ Ω →
+      ¬ BC.LftDead (Env.hctx Γ Ω) α →
+      ∃ a, α = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω ∧ (a = b ∨ a ∈ Env.chain Ω b) := by
+  induction hle with
+  | refl heq =>
+      intro b hβ hb hnp _
+      exact ⟨b, heq.trans hβ, hb, hnp, .inl rfl⟩
+  | assum hc =>
+      intro b hβ hb hnp _
+      cases hβ
+      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, hs⟩ | ⟨-, -, -, hnh⟩
+      · exact absurd (Γ.liveValid _ hc).2 (hnl _ hb)
+      · rcases hs with hs | hs
+        · exact absurd (Env.mem_reach.mpr ⟨_, hs, .single ⟨ha, hb⟩⟩) hnp
+        · refine ⟨_, rfl, hs, fun hp => hnp ?_, .inr (Env.mem_chain.mpr (.single ⟨ha, hs⟩))⟩
+          obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hp
+          exact Env.mem_reach.mpr ⟨ζ, hζ, hr.tail ⟨ha, hb⟩⟩
+      · exact absurd hb hnh
+  | trans h₁ _ ih₁ ih₂ =>
+      intro b hβ hb hnp hnd
+      obtain ⟨m, rfl, hm, hmp, hmb⟩ := ih₂ hβ hb hnp fun hd => hnd (hd.leDead h₁)
+      obtain ⟨a, rfl, ha, hap, ham⟩ := ih₁ rfl hm hmp hnd
+      refine ⟨a, rfl, ha, hap, ?_⟩
+      rcases ham with rfl | ham
+      · exact hmb
+      · rcases hmb with rfl | hmb
+        · exact .inr ham
+        · exact .inr (Env.mem_chain.mpr ((Env.mem_chain.mp ham).trans (Env.mem_chain.mp hmb)))
   | deadLe hd =>
       intro b _ _ _ hnd
       exact absurd hd hnd
@@ -223,9 +260,10 @@ theorem Env.FksViewHidUnprot_m112D.of_values_m114D {Γ : BC.LftCtx} {E E' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ E) (hhw : Env.HiddenWf Γ E)
     (h : Env.FksViewHidUnprot_m112D D Δ Γ E)
     (hval : ∀ j : Nat, (E'.bindings[j]?).map Prod.snd = (E.bindings[j]?).map Prod.snd)
-    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors)
+    (hU : E'.upConstraints = E.upConstraints := by rfl) :
     Env.FksViewHidUnprot_m112D D Δ Γ E' := by
-  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA hU
   have hP : Env.prot Γ E' = Env.prot Γ E := Env.prot_congr_perm rfl hA
   have hch : ∀ α₀, Env.chain E' α₀ = Env.chain E α₀ := Env.chain_congr_perm hH hA
   have hread : ∀ {ρ : Path} {y : Value}, EnvRead E' ρ y ↔ EnvRead E ρ y := by
@@ -244,20 +282,26 @@ theorem Env.FksViewHidUnprot_m112D.of_values_m114D {Γ : BC.LftCtx} {E E' : Env}
       obtain ⟨⟨b₀, v₀⟩, hb₀, hv₀⟩ := Option.map_eq_some_iff.mp hm
       cases hv₀
       exact ⟨b₀, v, hb₀, hrv⟩
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hex
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hne hnp
   have hrE := hread.mp hr
-  have hhE : α₀ ∈ E.hidden := (hH α₀).mp (List.mem_toFinset.mp hh)
-  have hnpE : α₀ ∉ Env.prot Γ E := by
-    rw [← hP]
-    exact hnp
-  have hexE : ¬ E.InsideFoldedHidingChain π α₀ := by
-    rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hm⟩
-    refine hex ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hread.mpr hrf, ?_⟩
-    rwa [hch α₀]
-  have hva := (hwf.view_unprot_m107B hhw hrE hhE hnpE).1
+  have hIFHC : ∀ x, E.InsideFoldedHidingChain π x → E'.InsideFoldedHidingChain π x := by
+    rintro x ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hm⟩
+    refine ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hread.mpr hrf, ?_⟩
+    rwa [hch x]
+  have hnpE : (α₀ ∈ E.hidden.toFinset ∧ α₀ ∉ Env.prot Γ E ∧ ¬ E.InsideFoldedHidingChain π α₀) ∨
+      (a ∈ E.hidden.toFinset ∧ a ∉ Env.prot Γ E ∧ ¬ E.InsideFoldedHidingChain π a) := by
+    rw [hP] at hnp
+    exact hnp.imp
+      (fun ⟨hh, hp, hex⟩ => ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)), hp,
+        fun hi => hex (hIFHC α₀ hi)⟩)
+      (fun ⟨hh, hp, hex⟩ => ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)), hp,
+        fun hi => hex (hIFHC a hi)⟩)
+  have hva : a ∈ E.hidden := by
+    rcases hnpE with ⟨hh, hα, -⟩ | ⟨hah, -⟩
+    · exact (hwf.view_unprot_m107B hhw hrE (List.mem_toFinset.mp hh) hα).1
+    · exact List.mem_toFinset.mp hah
   rw [hK]
-  exact h π ℓ α₀ a τ_p_0 τ_p w hrE (fun hv => hhw.visible_view_not_hidden_m107B hrE hv hva)
-    (List.mem_toFinset.mpr hhE) hnpE hne hexE
+  exact h π ℓ α₀ a τ_p_0 τ_p w hrE (fun hv => hhw.visible_view_not_hidden_m107B hrE hv hva) hne hnpE
 
 end BorrowCheck.LLBCA
 

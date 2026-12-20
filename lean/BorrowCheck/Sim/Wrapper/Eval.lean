@@ -181,9 +181,10 @@ theorem envToLLBC_single_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {Ω_r : LLBC
 /-! ### The LLBCα environment `x ↦ v` surrounded by anonymous bindings -/
 
 theorem single_curFrame_bindings {pre post : List LLBCA.EnvElem} {x : String}
-    {v : LLBCA.Value} (hpre : AllAnonA pre) (hpost : AllAnonA post) :
+    {v : LLBCA.Value} {U : Finset BC.LftConstraint}
+    (hpre : AllAnonA pre) (hpost : AllAnonA post) :
     LLBCA.bindingsToBC
-        (LLBCA.Env.curFrame ⟨pre ++ .binding (.named x) v :: post⟩).bindings =
+        (LLBCA.Env.curFrame ⟨pre ++ .binding (.named x) v :: post, U⟩).bindings =
       [(x, v.toBC)] := by
   induction pre with
   | nil =>
@@ -204,8 +205,8 @@ theorem single_curFrame_bindings {pre post : List LLBCA.EnvElem} {x : String}
       simpa using ih'
 
 theorem single_lookup {pre post : List LLBCA.EnvElem} {x : String}
-    {v : LLBCA.Value} (hpre : AllAnonA pre) :
-    LLBCA.Env.lookup ⟨pre ++ .binding (.named x) v :: post⟩ pre.length = some v := by
+    {v : LLBCA.Value} {U : Finset BC.LftConstraint} (hpre : AllAnonA pre) :
+    LLBCA.Env.lookup ⟨pre ++ .binding (.named x) v :: post, U⟩ pre.length = some v := by
   induction pre with
   | nil => simp [LLBCA.Env.lookup, LLBCA.Env.bindings]
   | cons e pre ih =>
@@ -215,8 +216,8 @@ theorem single_lookup {pre post : List LLBCA.EnvElem} {x : String}
       simpa using ih'
 
 theorem single_mem_bindings {pre post : List LLBCA.EnvElem} {x : String}
-    {v : LLBCA.Value} :
-    (.named x, v) ∈ (⟨pre ++ .binding (.named x) v :: post⟩ : LLBCA.Env).bindings := by
+    {v : LLBCA.Value} {U : Finset BC.LftConstraint} :
+    (.named x, v) ∈ (⟨pre ++ .binding (.named x) v :: post, U⟩ : LLBCA.Env).bindings := by
   simp only [LLBCA.Env.bindings, List.mem_filterMap]
   exact ⟨.binding (.named x) v, by simp, rfl⟩
 

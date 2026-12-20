@@ -115,7 +115,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     Value.sharedCopy_varFrozen hw.declsWf hwΞ hc ha hhidΞ hr
       (Value.AllValidLifetimes.monoLive (Γ := Env.hctx Γ Ω) (Γ' := Env.hctx Ξ Ω)
         (fun a h => (Env.hctx_live_mem_iff Ξ Ω a).2 ((Env.hctx_live_mem_iff Γ Ω a).1 h)) hv)
-      (hrel.mono (Env.hctx_le_mono hforward hhid hhidΞ))
+      (hrel.mono (Env.hctx_le_mono hforward hhid hhidΞ fun _ _ hl => hl))
       (BC.Ty.ValidLifetimes.monoLive (Γ := Γ) (Γ' := Ξ) (fun _ h => h) hal) hcopy
   have houtVars : ∀ p ∈ (Env.consAnon out Ω).bindings, ∀ {P name w},
       Read p.2 P (.var name w) → w.Frozen Γ₀ :=
@@ -132,7 +132,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         intro x hx
         rw [Env.hidden_consAnon, hcopied.hidden_nil, List.nil_append] at hx
         exact hhidΞ x hx) hout
-  exact ⟨out, copy_mono (Env.hctx_le_mono hback hhidΞ hhid)
+  exact ⟨out, copy_mono (Env.hctx_le_mono hback hhidΞ hhid fun _ _ hl => hl)
     (fun a h => (Env.hctx_live_mem_iff Γ Ω a).2 ((Env.hctx_live_mem_iff Ξ Ω a).1 h)) hcopied,
     hto, houtAmbient, houtVars⟩
 
@@ -168,6 +168,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have houS := hinv.outerUnexposed
   have hnfS := hinv.outerNFSyn
   have hmbS := hinv.outerMbSyn
+  have hupS := hinv.upWf
+  have hpin2VS := hinv.curHiddenPinned2V
+  have hhpin2VS := hinv.heldHiddenPinned2V
   obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := hinv
   have haccHeld : BC.Env.PlaceProj Γ (Env.consAnonList held Ω).toBC p .immut τ π := by
     simpa using hacc
@@ -225,9 +228,15 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       hac.consAnon hcopied.hidden_nil (hcopied.anchorsContained _),
       Env.VarPayloadsFrozen.mono houtVars hf, hp2₀.stack hhid7 hanc7, hacy₀.stack hanc7,
       Env.FrozenKillSteps2W.ofReal (hf2₀.consAnon_of_noMutBorrow hcopied.hidden_nil
-        fun hr => hcopied.noMutOrCyclicBorrow hr rfl)⟩ hkT (hlo := hlo) (hplo := hplo) (hks := hks)
+        fun hr => hcopied.noMutOrCyclicBorrow hr rfl),
+      hupS.congr (by simp) (fun a ha => (hhid7 a).mpr ha) (fun p hp => (hanc7 p).mp hp)
+        (fun x w hb _ hβ => by
+          simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons] at hb
+          rcases hb with hne | hb
+          · cases hne
+          · exact ⟨x, w, hb, hβ⟩)⟩ hkT (hlo := hlo) (hplo := hplo) (hks := hks)
     (hfva := hfvaS.consAnon_m114D hcopied.hidden_nil
-      fun _ _ _ _ _ _ _ hr _ _ _ => (hcopied.noMutOrCyclicBorrow hr rfl).elim)
+      fun _ _ _ _ _ _ _ hr _ _ => (hcopied.noMutOrCyclicBorrow hr rfl).elim)
     (hou := houS.pushNoHidden_m244B hcopied.hidden_nil)
     (hnf := hnfS.consAnon_m354A)
     /- round m418B: `rb_hidden_eq` (a copy holds no reserved borrow and no hidden lifetime) -/
@@ -235,6 +244,9 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hcopied.hidden_nil] at ha
       cases ha)
     (hmb := hmbS.consAnon_m367B)
+    (hpin2V := hpin2VS.consAnon hcopied.hidden_nil)
+    (hhpin2V := hhpin2VS.cons_of_noMutBorrow hhid7 hanc7
+      fun _ _ _ _ _ _ _ hr => hcopied.noMutOrCyclicBorrow hr rfl)
     (hhh := hhhS.push (fun a ha => (hhid7 a).mp ha)
       (fun a ha => BC.EnvAccess.not_mem_hidden hhw hacc a
         (BC.Copy.lifetimes_subset hcopy (hto ▸ ha))))

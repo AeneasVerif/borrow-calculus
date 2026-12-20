@@ -531,7 +531,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     (Env.HiddenWfEnd.directReorgEnd_selfref_hctx (D := D) (Δ := Δ) hstep.toDirect hstep.containedStep
       hinv.hiddenWf).2, hpinLinks',
       (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).anchorsAcyclicW
-        hinv.anchorsAcyclic⟩,
+        hinv.anchorsAcyclic,
+      (hstep.toDirect (D := D) (Δ := Δ)).upWfPair hinv.upWf⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

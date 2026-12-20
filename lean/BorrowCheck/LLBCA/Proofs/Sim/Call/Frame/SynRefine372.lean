@@ -26,7 +26,7 @@ theorem Env.MbSynN_m372B.spineFixed_m372B {n : Nat} {g : Lifetime → Prop} {E �
     Env.MbSynN_m372B n g E (Ω.update i v') := by
   have hbind := Env.bindings_update Ω i v' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hg
+  intro j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr
   by_cases hji : j = i
   · subst hji
     rw [hbind, List.getElem?_set_self hlt] at hb
@@ -36,45 +36,63 @@ theorem Env.MbSynN_m372B.spineFixed_m372B {n : Nat} {g : Lifetime → Prop} {E �
     · obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
       obtain ⟨y, hry, hyy⟩ := hback _ hr
       obtain ⟨w₀, rfl⟩ := hyy.mb_back_m367B rfl
-      rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry hg with hns | hfc
-      · exact absurd (hsf.path_m21 hs).1 hns
-      · exact .inr (hfc.spineFixed_m21 hsf hs)
-    · exact .inl hs
+      have h' := h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry
+      refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+      · rcases h'.1 hg with hns | hfc
+        · exact absurd (hsf.path_m21 hs).1 hns
+        · exact .inr (hfc.spineFixed_m21 hsf hs)
+      · rcases h'.2 a ha hg with hns | hfc
+        · exact absurd (hsf.path_m21 hs).1 hns
+        · exact .inr (hfc.spineFixed_m21 hsf hs)
+    · exact ⟨fun _ => .inl hs, fun _ _ _ => .inl hs⟩
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hg
+    exact h j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr
 
 /-- **`outer_nf_syn` from an offset on along a spine-fixed rewrite of one binding.** -/
-theorem Env.NfSynN_m372B.spineFixed_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
-    {b : Binder} {v v' : Value} (h : Env.NfSynN_m372B n g E Ω)
+theorem Env.NfSynN_m372B.spineFixed_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
+    {b : Binder} {v v' : Value} (h : Env.NfSynN_m372B n gL gR E Ω)
     (hget : Ω.bindings[i]? = some (b, v)) (hsf : Value.SpineFixed v v') :
-    Env.NfSynN_m372B n g E (Ω.update i v') := by
+    Env.NfSynN_m372B n gL gR E (Ω.update i v') := by
   have hbind := Env.bindings_update Ω i v' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x r P a hle hb hlP hg
+  intro j x r P a hle hb hsP
   by_cases hji : j = i
   · subst hji
     rw [hbind, List.getElem?_set_self hlt] at hb
     obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     subst hb'
     by_cases hs : v'.FoldedSpineAlong P
-    · obtain ⟨y', hry', hy'⟩ := hlP.split
-      obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
-      obtain ⟨y, hry, hyy⟩ := hback y' hry'
-      have hl₀ := Value.SubjA_m402A.of_read hry (hyy.subjA_back_m402A hy')
-      rcases h j x v P a hle hget hl₀ hg with hns | hfc
+    · obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
+      have hs₀ : (v.LandSubjectAt P a ∧ gL a) ∨ (v.RbNeAt_m402A P a ∧ gR a) := by
+        rcases hsP with ⟨hl, hg⟩ | ⟨hrb, hg⟩
+        · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hl
+          obtain ⟨y, hry, hyy⟩ := hback y' hry'
+          exact .inl ⟨Value.LandSubjectAt.of_read_tuD hry (hyy.subject_back_m21 hy'), hg⟩
+        · obtain ⟨y', hry', hy'⟩ := hrb.split
+          obtain ⟨y, hry, hyy⟩ := hback y' hry'
+          obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, rfl, hne⟩ := hy'.nil_cases
+          cases hyy with
+          | inert _ _ _ _ hrbb =>
+              have hh := (hrbb a).mpr ⟨rfl, hne⟩
+              cases y with
+              | resBorrow res' ℓ' a' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+                  obtain ⟨rfl, hne'⟩ := hh
+                  exact .inr ⟨⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hry, hne'⟩, hg⟩
+              | _ => exact hh.elim
+      rcases h j x v P a hle hget hs₀ with hns | hfc
       · exact absurd (hsf.path_m21 hs).1 hns
       · exact .inr (hfc.spineFixed_m21 hsf hs)
     · exact .inl hs
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x r P a hle hb hlP hg
+    exact h j x r P a hle hb hsP
 
 /-- **The per-depth step across a rewrite of one binding** carrying both clauses from every offset
     at or above the current frame's length on, keeping the hidden lifetimes and anchor pairs. -/
 theorem Env.SynStep_m372B.of_update_m372B {Ω : Env} {i : Nat} {v' : Value}
     (hMb : ∀ n g E, Ω.curFrame.bindings.length ≤ n → Env.MbSynN_m372B n g E Ω →
       Env.MbSynN_m372B n g E (Ω.update i v'))
-    (hNf : ∀ n g E, Ω.curFrame.bindings.length ≤ n → Env.NfSynN_m372B n g E Ω →
-      Env.NfSynN_m372B n g E (Ω.update i v'))
+    (hNf : ∀ n gL gR E, Ω.curFrame.bindings.length ≤ n → Env.NfSynN_m372B n gL gR E Ω →
+      Env.NfSynN_m372B n gL gR E (Ω.update i v'))
     (hH : ∀ x ∈ Ω.hidden, x ∈ (Ω.update i v').hidden)
     (hA : ∀ p ∈ Ω.anchors, p ∈ (Ω.update i v').anchors) :
     Env.SynStep_m372B Ω (Ω.update i v') :=
@@ -82,7 +100,7 @@ theorem Env.SynStep_m372B.of_update_m372B {Ω : Env} {i : Nat} {v' : Value}
       (hMb _ _ _ (Env.curLen_le_outOffset_m372B k Ω) hK)
       (Env.outOffset_update_m372B _ Ω i v') hH hA,
     fun _ k hK => Env.NfSynK_m372B.of_N_m372B
-      (hNf _ _ _ (Env.curLen_le_outOffset_m372B k Ω) hK)
+      (hNf _ _ _ _ (Env.curLen_le_outOffset_m372B k Ω) hK)
       (Env.outOffset_update_m372B _ Ω i v') hH hA⟩
 
 /-- **The per-depth step across a checked refinement step.** -/
@@ -104,7 +122,7 @@ theorem DirectRefine.synStep_m372B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hhid := CheckBinding.hidden_eq hcheck hlook
       exact Env.SynStep_m372B.of_update_m372B
         (fun _ _ _ hn hM => hM.update_lt_m372B' (Nat.lt_of_lt_of_le hcur hn))
-        (fun _ _ _ hn hN => hN.update_lt_m372B' (Nat.lt_of_lt_of_le hcur hn))
+        (fun _ _ _ _ hn hN => hN.update_lt_m372B' (Nat.lt_of_lt_of_le hcur hn))
         (fun x hx => by rw [hhid]; exact hx) hA
   | initial hlook hread _ _ hwrite hcheck hw =>
       rw [hw.root_eq hlook] at hA ⊢
@@ -115,7 +133,7 @@ theorem DirectRefine.synStep_m372B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       exact Env.SynStep_m372B.of_update_m372B
         (fun _ _ _ _ hM => hM.leaf_m372B hget hread hwrite (hxS _ _ _ _ _)
           (fun _ _ _ _ _ _ he => by cases he))
-        (fun _ _ _ _ hN => hN.leaf_m372B hget hread hwrite (hxS _ _ _ _ _) (hxL _ _ _ _ _))
+        (fun _ _ _ _ _ hN => hN.leaf_m372B hget hread hwrite (hxS _ _ _ _ _) (hxL _ _ _ _ _))
         (fun x hx => by rw [hhid]; exact hx) hA
   | current hlook hspine _ _ _ hwrite hcheck hw =>
       rw [hw.root_eq hlook] at hA ⊢
@@ -126,7 +144,7 @@ theorem DirectRefine.synStep_m372B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       exact Env.SynStep_m372B.of_update_m372B
         (fun _ _ _ _ hM => hM.leaf_m372B hget hspine.read_target hwrite (hxS _ _ _ _ _)
           (fun _ _ _ _ _ _ he => by cases he))
-        (fun _ _ _ _ hN => hN.leaf_m372B hget hspine.read_target hwrite (hxS _ _ _ _ _)
+        (fun _ _ _ _ _ hN => hN.leaf_m372B hget hspine.read_target hwrite (hxS _ _ _ _ _)
           (hxL _ _ _ _ _))
         (fun x hx => by rw [hhid]; exact hx) hA
   | cyclic hlook _ hcheck _ _ _ hw hsf =>
@@ -137,7 +155,7 @@ theorem DirectRefine.synStep_m372B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst hr₀
       exact Env.SynStep_m372B.of_update_m372B
         (fun _ _ _ _ hM => hM.spineFixed_m372B hget hsf)
-        (fun _ _ _ _ hN => hN.spineFixed_m372B hget hsf)
+        (fun _ _ _ _ _ hN => hN.spineFixed_m372B hget hsf)
         (fun x hx => by rw [hhid]; exact hx) hA
 
 /-- **The per-depth step across a checked refinement.** -/

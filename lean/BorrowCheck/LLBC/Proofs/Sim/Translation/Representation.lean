@@ -234,7 +234,11 @@ theorem EnvEqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       | frame he hΩ_l hr =>
           rename_i Ωtail Ωtail_l
           simp only [Env.pushFrame, Env.mk.injEq, List.cons.injEq, true_and] at he
-          have he' : Ω₀ = Ωtail := congrArg Env.mk he
+          have he' : Ω₀ = Ωtail := by
+            cases Ω₀
+            cases Ωtail
+            simp only [Env.mk.injEq]
+            exact he
           subst he'
           exact .frame rfl hΩ_l (ih hw hr)
       | binding he hΩ_l hv hr => cases he
@@ -246,8 +250,12 @@ theorem EnvEqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       | binding he hΩ_l hv hr =>
           rename_i Ωtail Ωtail_l b' v₀ w
           simp only [Env.mk.injEq, List.cons.injEq, EnvElem.binding.injEq] at he
-          obtain ⟨⟨rfl, rfl⟩, he⟩ := he
-          have he' : Ω₀ = Ωtail := congrArg Env.mk he
+          obtain ⟨⟨⟨rfl, rfl⟩, he⟩, hu⟩ := he
+          have he' : Ω₀ = Ωtail := by
+            cases Ω₀
+            cases Ωtail
+            simp only [Env.mk.injEq]
+            exact ⟨he, hu⟩
           subst he'
           have hhead := hw (b, v) (by simp [Env.bindings])
           refine .binding rfl hΩ_l (hrepr.toLLBC hD hhead hv) (ih ?_ hr)

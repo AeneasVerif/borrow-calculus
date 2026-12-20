@@ -29,9 +29,10 @@ theorem Env.DeadFormsOuter.of_perm_w2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       (E'.OutsideCurFrame π' ∨ E'.EntersPinnedContent π') →
       ∃ π, EnvRead E π (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ ¬ E.InsideFoldedHidingChain π α₀ ∧
         (E'.OutsideCurFrame π' → E.OutsideCurFrame π) ∧
-        (E'.EntersPinnedContent π' → E.EntersPinnedContent π)) :
+        (E'.EntersPinnedContent π' → E.EntersPinnedContent π))
+    (hU : E'.upConstraints = E.upConstraints := by rfl) :
     Env.DeadFormsOuter D Δ Γ E' := by
-  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA hU
   have hF : Env.frz Γ E' = Env.frz Γ E := by
     unfold Env.frz
     exact Finset.Subset.antisymm

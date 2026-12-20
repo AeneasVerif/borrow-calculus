@@ -246,10 +246,24 @@ theorem ToLLBC.list_loans_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Values.loans, LLBC.Values.loans]
       rw [hv.loans_eq, ih]
 
+theorem EnvToLLBC.withUp {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
+    (h : EnvToLLBC D Δ Ω_r Ω_l) (U : Finset BC.LftConstraint) :
+    EnvToLLBC D Δ (Ω_r.withUp U) Ω_l := by
+  induction h with
+  | empty hr hl =>
+      subst hr hl
+      exact .empty rfl rfl
+  | frame hr hl _ ih =>
+      subst hr hl
+      exact .frame rfl rfl ih
+  | binding hr hl hv _ ih =>
+      subst hr hl
+      exact .binding rfl rfl hv ih
+
 theorem EnvToLLBC.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
     (h : EnvToLLBC D Δ Ω_r Ω_l) (b : Binder) {v : Value} {w : LLBC.Value}
     (hv : ToLLBC D Δ v w) :
-    EnvToLLBC D Δ ⟨.binding b v :: Ω_r.elems⟩ (Ω_l.cons b w) :=
+    EnvToLLBC D Δ ⟨.binding b v :: Ω_r.elems, Ω_r.upConstraints⟩ (Ω_l.cons b w) :=
   .binding rfl rfl hv h
 
 theorem EnvToLLBC.pushFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -275,7 +289,7 @@ theorem EnvToLLBC.consAnonList {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cons hv hs ih => exact ih.consAnon hv
 
 theorem EnvToLLBC.cons_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
-    {b : Binder} {v : Value} (h : EnvToLLBC D Δ ⟨.binding b v :: Ω_r.elems⟩ Ω_l) :
+    {b : Binder} {v : Value} (h : EnvToLLBC D Δ ⟨.binding b v :: Ω_r.elems, Ω_r.upConstraints⟩ Ω_l) :
     ∃ w Ω'_l, Ω_l = Ω'_l.cons b w ∧ ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω_r Ω'_l := by
   cases h with
   | empty hr hl =>
@@ -284,9 +298,13 @@ theorem EnvToLLBC.cons_inv {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω_r : Env} {Ω_l :
       simp [Env.pushFrame, Env.mk.injEq] at hr
   | @binding Ω_r' Ω_tail Ω_l Ω'_l b' v' w hr hl hv htail =>
       simp only [Env.mk.injEq, List.cons.injEq, EnvElem.binding.injEq] at hr
-      obtain ⟨⟨hb, hv'⟩, ht⟩ := hr
+      obtain ⟨⟨⟨hb, hv'⟩, ht⟩, hu⟩ := hr
       subst b'; subst v'
-      have hΩ : Ω_r = Ω_tail := congrArg Env.mk ht
+      have hΩ : Ω_r = Ω_tail := by
+        cases Ω_r
+        cases Ω_tail
+        simp only [Env.mk.injEq]
+        exact ⟨ht, hu⟩
       subst Ω_tail
       exact ⟨w, Ω'_l, hl, hv, htail⟩
 
@@ -354,7 +372,7 @@ theorem EnvToLLBC.outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
     EnvToLLBC D Δ Ω_r.outFrames Ω_l.outFrames := by
   induction h with
   | empty hr hl => subst hr; subst hl; exact .empty rfl rfl
-  | frame hr hl h ih => subst hr; subst hl; exact h
+  | frame hr hl h ih => subst hr; subst hl; exact h.withUp ∅
   | binding hr hl hv h ih =>
       subst hr; subst hl
       simpa [Env.outFrames, LLBC.Env.outFrames, LLBC.Env.cons] using ih
@@ -375,7 +393,9 @@ theorem EnvToLLBC.pushCallFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hc : EnvToLLBC D Δ Ω_c Ω_cl) (h : EnvToLLBC D Δ Ω_r Ω_l) :
     EnvToLLBC D Δ (Ω_c.pushCallFrame Ω_r) (Ω_cl.pushCallFrame Ω_l) := by
   induction hc with
-  | empty hr hl => subst hr; subst hl; exact h.pushFrame
+  | empty hr hl =>
+      subst hr; subst hl
+      exact (h.pushFrame).withUp _
   | frame hr hl hc ih => subst hr; subst hl; exact ih.pushFrame
   | binding hr hl hv hc ih =>
       subst hr; subst hl
@@ -467,7 +487,7 @@ theorem EnvToLLBC.findVarPos {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.toLLBCPos_of_findVarPos {Ω : Env} {x : String} {i : Nat}
     (hf : Ω.findVarPos x = some i) : Ω.toLLBCPos i = i := by
   cases Ω with
-  | mk es =>
+  | mk es _ =>
       induction es generalizing i with
       | nil => simp [Env.findVarPos, Env.curFrame, Env.bindings] at hf
       | cons e es ih =>
@@ -475,13 +495,13 @@ theorem Env.toLLBCPos_of_findVarPos {Ω : Env} {x : String} {i : Nat}
           | frame => simp [Env.findVarPos, Env.curFrame, Env.bindings] at hf
           | binding b v =>
               have hf' : (if b == .named x then some 0 else
-                  (Env.mk es).findVarPos x |>.map (fun j => j + 1)) = some i := by
+                  (Env.mk es ∅).findVarPos x |>.map (fun j => j + 1)) = some i := by
                 simpa [Env.findVarPos, Env.curFrame, Env.bindings, List.findIdx?_cons] using hf
               by_cases hb : b == .named x
               · simp [hb] at hf'
                 subst i
                 rfl
-              · cases ht : (Env.mk es).findVarPos x with
+              · cases ht : (Env.mk es ∅).findVarPos x with
                 | none => simp [hb, ht] at hf'
                 | some j =>
                     simp [hb, ht] at hf'
@@ -563,7 +583,7 @@ theorem EnvToLLBC.of_frames_bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω_l.elems.map (fun e => match e with | .frame => true | .binding _ _ => false))
     (hb : List.Forall₂ (fun p q => p.1 = q.1 ∧ ToLLBC D Δ p.2 q.2) Ω_r.bindings Ω_l.bindings) :
     EnvToLLBC D Δ Ω_r Ω_l := by
-  obtain ⟨rs⟩ := Ω_r
+  obtain ⟨rs, U⟩ := Ω_r
   obtain ⟨ls⟩ := Ω_l
   induction rs generalizing ls with
   | nil =>
@@ -716,7 +736,7 @@ end
 theorem EnvToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) :
     ∃ Ω_l, EnvToLLBC D Δ Ω Ω_l := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => exact ⟨LLBC.Env.empty, .empty rfl rfl⟩
       | cons e es ih =>

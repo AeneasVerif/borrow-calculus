@@ -44,11 +44,13 @@ theorem Env.NormStepAtDepthFN.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨-, -, -, hhid, hanc⟩ := h.toF.simInvariantCore_outer hinv
-  by_cases hout : Ω'.outFrames = Ω.outFrames
-  · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hhid] at ha; exact ha)
-      (fun q hq => by rw [hanc]; exact hq)
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
     f', act, hget, -, hrK, hwK, hwfK, -, -, hrc, hwP, -, -, -, hcl, rfl⟩ := h
+  by_cases hout : (Ω.update i out).outFrames = Ω.outFrames
+  · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hhid] at ha; exact ha)
+      (fun q hq => by rw [hanc]; exact hq)
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rw [hhid]; exact ha'))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rw [hhid] at h'; exact h')⟩))
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
@@ -89,11 +91,13 @@ theorem Env.ActNormStep.killCarry_m105A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨-, -, -, hhid, hanc⟩ := h.simInvariantCore_outer hinv
-  by_cases hout : Ω'.outFrames = Ω.outFrames
-  · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hhid] at ha; exact ha)
-      (fun q hq => by rw [hanc]; exact hq)
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
     hc, hwfK, hP, hrc, hwP, -, -, -, hcl, rfl⟩ := h
+  by_cases hout : (Ω.update i out).outFrames = Ω.outFrames
+  · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a ha => by rw [hhid] at ha; exact ha)
+      (fun q hq => by rw [hanc]; exact hq)
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rw [hhid]; exact ha'))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rw [hhid] at h'; exact h')⟩))
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))
@@ -117,11 +121,13 @@ theorem Env.ActNormStep.outerForms_m118A {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : En
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (h : Env.ActNormStep D Δ Γ i Ω Ω')
     (L : Nat → Finset Lifetime) : Call.Env.OuterFormsCarry D Δ L Γ Ω Γ Ω' := by
   obtain ⟨-, -, -, hhid, hanc⟩ := h.simInvariantCore_outer hinv
-  by_cases hout : Ω'.outFrames = Ω.outFrames
-  · exact (Call.Env.KillCarry.of_outFrames_eq (L := L) (Φ := L) hout
-      (fun a ha => by rw [hhid] at ha; exact ha) (fun q hq => by rw [hanc]; exact hq)).outer
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
     hc, -, -, hrc, hwP, -, -, -, hcl, rfl⟩ := h
+  by_cases hout : (Ω.update i out).outFrames = Ω.outFrames
+  · exact (Call.Env.KillCarry.of_outFrames_eq (L := L) (Φ := L) hout
+      (fun a ha => by rw [hhid] at ha; exact ha) (fun q hq => by rw [hanc]; exact hq)
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rw [hhid]; exact ha'))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rw [hhid] at h'; exact h')⟩))).outer
   have hi : Ω.curFrame.bindings.length ≤ i := by
     by_contra hlt
     exact hout (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hlt))

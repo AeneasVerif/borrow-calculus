@@ -131,21 +131,67 @@ theorem Env.SimInvariant.revealMembers_m252B {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
   · rcases Env.memLfts_reveal_m252B hγh hA ha with hm | hγ | ⟨η, hη, hch⟩
     · exact hold a hm (.inr rfl)
     · exact Env.SimInvariant.revealedView_notOnSpine_m159D hinv hf hγ hb hroot hr hx.1
-    · /- the view is below the initial lifetime: the initial lifetime's chain reaches `η` -/
-      have hD : D.WellFormed := hwf.declsWf
-      have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
-      obtain ⟨Α', hwfM⟩ := (hwf.bindingsWf _ hmem).read hr
-      have hle : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀) := hwfM.1
+    · /- the view `a` is reached from `η ∈ γs`: `a` is hidden and not frozen-reached, so
+         `outer_mb_syn`'s view conjunct puts it inside a fold on the spine hiding `a` or its
+         chain, which forces `η ∈ root.hidden` by backward anchor uniqueness. -/
       have hηa := Env.mem_chain.mp hch
-      have haH : a ∈ Ω.hidden := by
-        obtain ⟨c, -, hc⟩ := Relation.TransGen.tail'_iff.mp hηa
-        exact Env.mem_hidden_of_mem_anchors hc.1
-      have hch₀ : η ∈ Env.chain Ω α₀ := by
-        rcases Env.hctx_lftLe_hidden_chain hhw.2.1 hle haH with he | hac
-        · subst he
-          exact hch
-        · exact Env.mem_chain.mpr (hηa.trans (Env.mem_chain.mp hac))
-      exact Env.SimInvariant.revealedReach_notOnSpine_m210C hinv hf hη hb hroot hr hch₀ hx.1
+      have hηh : η ∈ Ω.hidden := by
+        rw [Env.hidden_eq_folds]
+        exact List.mem_flatMap.mpr ⟨_, hf, hη⟩
+      have hnoη : ∀ z, (z, η) ∉ Ω.anchors := Env.not_anchor_target_of_fold_none hhw.1 hf hη
+      have huniq : ∀ a₁ b₁ c₁ : Lifetime, (a₁, c₁) ∈ Ω.anchors → (b₁, c₁) ∈ Ω.anchors → a₁ = b₁ :=
+        fun _ _ _ h1 h2 => Env.anchors_pred_unique_m159D hhw.1 h1 h2
+      have hηaA : Relation.TransGen (fun u v => (u, v) ∈ Ω.anchors) η a :=
+        Relation.TransGen.mono (fun _ _ h => h.1) _ _ hηa
+      obtain ⟨c, hηc, hca⟩ := Relation.TransGen.tail'_iff.mp hηaA
+      have haH : a ∈ Ω.hidden := Env.mem_hidden_of_mem_anchors hca
+      have hanfrz : a ∉ Env.frz Γ Ω := by
+        intro hfrz
+        obtain ⟨ζ₀, hζ₀, hζr⟩ := Env.mem_reach.mp hfrz
+        have hζa : Relation.TransGen (fun u v => (u, v) ∈ Ω.anchors) ζ₀ a :=
+          Relation.TransGen.mono (fun _ _ h => h.1) _ _ hζr
+        obtain ⟨c', hζc', hc'a⟩ := Relation.TransGen.tail'_iff.mp hζa
+        obtain rfl := huniq c' c a hc'a hca
+        have hζh : ζ₀ ∈ Ω.hidden := by
+          rcases Relation.reflTransGen_linear_m159D huniq hηc hζc' with h | h
+          · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
+            · rw [he]; exact hηh
+            · exact Env.mem_hidden_of_mem_anchors hd
+          · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
+            · rw [← he]; exact hηh
+            · exact absurd hd (hnoη d)
+        exact hhw.not_live ζ₀ hζh (Γ.frozenLive hζ₀)
+      have hmb : Env.OuterMbSyn_m353I Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hinv.outerMbSyn
+      rcases (hmb π.pos x root π.projs ℓ α₀ (some a) τ_p_0 τ_p w ho hb hr).2 a rfl
+          (fun hfr => hhw.not_live a haH (Γ.frozenLive hfr)) hanfrz with
+        hns | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ha'⟩
+      · exact hns hx.1
+      · have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
+        have hspQ : root.FoldedSpineAlong Q :=
+          ((Value.FoldedSpineAlong.append_iff_tuD hrQ).mp (hP ▸ hx.1)).1
+        have hζ : ζ = none := (hrQ.anchorsHidden hspQ.bot_not_mem_tuD (hhw.2.2.2 _ _ hmem)).1
+        subst hζ
+        have hfold : (ηs, none) ∈ Ω.folds :=
+          List.mem_flatMap.mpr ⟨_, hmem, hrQ.folds_subset _ (by simp [Value.folds])⟩
+        have hno : ∀ ζ' ∈ ηs, ∀ z, (z, ζ') ∉ Ω.anchors :=
+          fun ζ' hζ' z => Env.not_anchor_target_of_fold_none hhw.1 hfold hζ' z
+        rcases ha' with ha_in | ⟨ζ', hζ', hζch⟩
+        · exact hno a ha_in c hca
+        · have hζa : Relation.TransGen (fun u v => (u, v) ∈ Ω.anchors) ζ' a :=
+            Relation.TransGen.mono (fun _ _ h => h.1) _ _ (Env.mem_chain.mp hζch)
+          obtain ⟨c'', hζc'', hc''a⟩ := Relation.TransGen.tail'_iff.mp hζa
+          obtain rfl := huniq c'' c a hc''a hca
+          have hζη : ζ' = η := by
+            rcases Relation.reflTransGen_linear_m159D huniq hηc hζc'' with h | h
+            · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
+              · exact he
+              · exact absurd hd (hno ζ' hζ' d)
+            · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
+              · exact he.symm
+              · exact absurd hd (hnoη d)
+          subst hζη
+          exact hroot ζ' hη (hrQ.hidden_subset ζ' (by simp [Value.hidden, hζ']))
 
 /-- **The member fact after the plain unfold of a reveal** (round m252B): from `sim_inv` at the
     state where the unfolded place `π` (current frame) reads the fold `(γs, none)`, through a fit

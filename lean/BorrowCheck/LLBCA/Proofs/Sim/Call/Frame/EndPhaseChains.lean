@@ -156,7 +156,7 @@ theorem Env.EndLifetimes.chainSub_tuD {Γ : LftCtx} {Ω Ω' : Env}
         (Env.outFrames^[k] Ω).bindings (Env.outFrames^[k] Ω').bindings := by
     intro k
     induction k with
-    | zero => exact hE
+    | zero => exact ⟨hE.1, hE.2.1⟩
     | succ k ih =>
         rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
         exact ⟨Call.Env.outFrames_frames_of_frames ih.1,

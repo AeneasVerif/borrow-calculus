@@ -41,15 +41,15 @@ theorem Env.RCarryF_m297A.substInj_m297A {L : Finset Lifetime} {Ξ : LftCtx} {Ω
       rw [Env.hidden_substLifetimes]
       exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
         (fun c hc => absurd hc List.not_mem_nil) hsep⟩
+    (fun c _ _ hnh hm => by
+      rw [Env.hidden_substLifetimes] at hm
+      obtain ⟨η, hη, he⟩ := List.mem_map.mp hm
+      exact hnh ((hsep η hη c.longer he.symm) ▸ hη))
   rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
   intro k F hF h
   have hfF : ∀ a ∈ F, σ a = a := fun a ha => hfix a (hF ha)
   have hS : ∀ a, σ a ∈ (Ω.substLifetimes σ).reach F ↔ a ∈ Ω.reach F := fun a =>
     Env.mem_reach_substLifetimes_fix_m262B hinj hfF
-  have hH : ∀ a, σ a ∈ (Ω.substLifetimes σ).hidden.toFinset ↔ a ∈ Ω.hidden.toFinset := by
-    intro a
-    rw [Env.hidden_substLifetimes, List.mem_toFinset, List.mem_toFinset, List.mem_map]
-    exact ⟨fun ⟨b, hb, he⟩ => (hinj he) ▸ hb, fun ha => ⟨a, ha, rfl⟩⟩
   intro x
   rw [Env.iterate_outFrames_substLifetimes]
   cases x with
@@ -57,7 +57,7 @@ theorem Env.RCarryF_m297A.substInj_m297A {L : Finset Lifetime} {Ξ : LftCtx} {Ω
       have h' := Env.CallerKillStepsV.substCompat (hcΘ := hcW)
         (P := Env.rPair_m297A ((Ω.substLifetimes σ).reach F)
           (Ω.substLifetimes σ).hidden.toFinset none) σ
-        ((h none).mono (fun α₀ a hP => ⟨(hS α₀).mp hP.1, (hH a).mp hP.2⟩) (BC.Ctx.Le.refl _))
+        ((h none).mono (fun _ a hP => (hS a).mp hP) (BC.Ctx.Le.refl _))
       exact h'.mono (fun _ _ hP => hP) hleW
   | some y' =>
       by_cases hy : ∃ y, σ y = y'
@@ -100,6 +100,10 @@ theorem Env.RCarryF_m297A.collapse_m297A {L : Finset Lifetime} {Γ : LftCtx} {Ω
       rw [Env.hidden_substLifetimes]
       exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
         (fun c hc => absurd hc List.not_mem_nil) hsep⟩
+    (fun c _ _ hnh hm => by
+      rw [Env.hidden_substLifetimes] at hm
+      obtain ⟨η, hη, he⟩ := List.mem_map.mp hm
+      exact hnh ((hsep η hη c.longer he.symm) ▸ hη))
   rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -145,10 +149,13 @@ theorem Env.RCarryF_m297A.collapse_m297A {L : Finset Lifetime} {Γ : LftCtx} {Ω
     · have hne := Env.AllValidLifetimes.anchor_ne hwf.allLive hαl hαH
       have hR0 : Ω.reach {α} ⊆ Ω.reach ∅ := Env.reach_subset_of_sources fun p hp hm =>
         absurd (Finset.mem_singleton.mp hm) (hne p hp)
-      have hS₀ : Env.RFormsS_m297A D Δ (Ω.reach {α}) Ω.hidden.toFinset (Env.hctx Γ Ω) Ω := by
-        intro π ℓ α₀ a τ_p_0 τ_p w _ _ _ hs
-        obtain ⟨ζ, hζ, -⟩ := Env.mem_reach.mp (hR0 hs)
-        exact absurd hζ (Finset.notMem_empty ζ)
+      have hS₀ : Env.RFormsS_m297A D Δ (Ω.reach {α}) Ω.hidden.toFinset (Env.hctx Γ Ω) Ω :=
+        ⟨fun _ _ _ _ _ _ _ _ _ _ hs => by
+            obtain ⟨ζ, hζ, -⟩ := Env.mem_reach.mp (hR0 hs)
+            exact absurd hζ (Finset.notMem_empty ζ),
+          fun _ _ _ _ _ _ _ _ _ _ hs => by
+            obtain ⟨ζ, hζ, -⟩ := Env.mem_reach.mp (hR0 hs)
+            exact absurd hζ (Finset.notMem_empty ζ)⟩
       exact hS₀.toX fun hr => hwf.toWellFormed.viewLe_m107B hr
   have hcomb : Env.RFormsX_m297A D Δ (Ω.reach F ∪ Ω.reach {α}) Ω.hidden.toFinset
       (Env.hctx Γ.thaw Ω) (Env.outFrames^[k] Ω) := by
@@ -157,10 +164,7 @@ theorem Env.RCarryF_m297A.collapse_m297A {L : Finset Lifetime} {Γ : LftCtx} {Ω
       ((Env.hctx_le_thaw Γ Ω).kill x)
     refine ((h x).or h₂).mono (fun α₀ a hP => ?_) (BC.Ctx.Le.refl _)
     cases x with
-    | none =>
-        rcases Finset.mem_union.mp hP.1 with h₁ | h₁
-        · exact .inl ⟨h₁, hP.2⟩
-        · exact .inr ⟨h₁, hP.2⟩
+    | none => exact Finset.mem_union.mp hP
     | some y =>
         rcases Finset.mem_union.mp hP.2 with h₁ | h₁
         · exact .inl ⟨hP.1, h₁⟩
@@ -172,7 +176,7 @@ theorem Env.RCarryF_m297A.collapse_m297A {L : Finset Lifetime} {Γ : LftCtx} {Ω
       have h' := Env.CallerKillStepsV.substCompat (hcΘ := hcW)
         (P := Env.rPair_m297A ((Ω.substLifetimes σ).reach F)
           (Ω.substLifetimes σ).hidden.toFinset none) σ
-        ((hcomb none).mono (fun α₀ a hP => ⟨hS α₀ hP.1, (hHid a hP.2).1⟩) (BC.Ctx.Le.refl _))
+        ((hcomb none).mono (fun _ a hP => hS a hP) (BC.Ctx.Le.refl _))
       exact h'.mono (fun _ _ hP => hP) hleW
   | some y' =>
       by_cases hy : y' ∈ Ω.hidden.toFinset

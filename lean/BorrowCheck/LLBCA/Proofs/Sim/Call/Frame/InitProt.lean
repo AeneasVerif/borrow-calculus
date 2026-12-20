@@ -67,6 +67,18 @@ def CallerAnchProt_m201I (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
   ∀ Z : Finset Lifetime, Z ⊆ Γ.live → Env.NamedInitRooted Z Ω → Env.NamedViewRooted_m201I Z Ω →
     Env.NamedAnchRooted_m201I Z Ω → u.AnchStoredP_m155I (Z ∪ Ω'.reach Z)
 
+/-- Proof-only (TRAP #4B): per-binding outer facts of a caller binding `u` kept across a call
+    `(Γ, Ω) ↦ (Γ', Ω')`, inherited directly from the callee return invariant `hi_b` (where
+    `Γ_l_b.frozen = Γ.live` and `Γ_l_b.live = Γ'.live`) for the callee-added eliminated lifetimes
+    `Γ'.live \ Γ.live`. -/
+def CallerElimFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.LftCtx) (Ω' : Env)
+    (u : Value) : Prop :=
+  u.FreshCovered D Δ (Env.hctx Γ' Ω') (Γ'.live \ Γ.live) ∧
+  u.ContainerViewKS_m395A D Δ (Env.hctx Γ' Ω')
+    (fun α₀ a => a ∈ Γ'.live \ Γ.live ∨
+      (a ∈ Ω'.hidden ∧ a ∈ Env.prot Γ' Ω' ∧ a ∉ Ω'.reach Γ.live ∧ a ≠ α₀)) ∧
+  u.ContainerSelfViewKS D Δ (Env.hctx Γ' Ω') Γ' Ω' Γ.live
+
 /-- Proof-only: the facts carried at a named binding of the caller's frame after a call: the
     container facts (`CallerFreshFacts`), the G-19 carry (`CallerInitProt`), round m205B (plan
     7c′ step C, `reports/bc3-wI-m201.md`) its anchor half (`CallerAnchProt_m201I`) and, round
@@ -78,12 +90,13 @@ def CallerAnchProt_m201I (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
     set of live lifetimes whose rest is fresh at the call (`CallerMbSyn_m443A`, read by the same
     `End {γ}`: its new subjects sit at no pinnable position at the End's entry) and, round m537A
     (`reports/bc3-wA-m537.md`), its loan twin (`CallerNfSyn_m537`, read by the same `End {γ}`: its
-    landing sites at the caller's relevant roots are off the folded spines). -/
-def CallerFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
-    Prop :=
-  CallerFreshFacts D Δ Γ Ω Ω' u ∧ CallerInitProt Γ Ω Ω' u ∧ CallerAnchProt_m201I Γ Ω Ω' u ∧
-    CallerViewKS_m395A D Δ Γ Ω Ω' u ∧ CallerLiveForms_m401 D Δ Γ Ω Ω' u ∧
-    CallerMbSyn_m443A Γ Ω Ω' u ∧ CallerNfSyn_m537 Γ Ω Ω' u
+    landing sites at the caller's relevant roots are off the folded spines), and the per-binding
+    outer facts for callee-eliminated lifetimes `Γ'.live \ Γ.live` (`CallerElimFacts`). -/
+def CallerFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (Γ' : BC.LftCtx) (Ω' : Env) (u : Value) : Prop :=
+  CallerFreshFacts D Δ Γ Ω Γ' Ω' u ∧ CallerInitProt Γ Ω Ω' u ∧ CallerAnchProt_m201I Γ Ω Ω' u ∧
+    CallerViewKS_m395A D Δ Γ Ω Γ' Ω' u ∧ CallerLiveForms_m401 D Δ Γ Ω Γ' Ω' u ∧
+    CallerMbSyn_m443A Γ Ω Ω' u ∧ CallerNfSyn_m537 Γ Ω Ω' u ∧ CallerElimFacts D Δ Γ Γ' Ω' u
 
 /-- The rooted form gives `Env.InitProtAt` when `Z` holds no hidden lifetime. -/
 theorem Env.InitRootedAt.initProtAt {Z : Finset Lifetime} {Ω : Env} {u : Value}

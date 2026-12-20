@@ -23,7 +23,7 @@ theorem Env.update_overwrite (Ω : Env) (i : Nat) (v w : Value) :
             cases i with
             | zero => rfl
             | succ i => exact congrArg (EnvElem.binding b old :: ·) (ih i)
-  exact congrArg Env.mk (h Ω.elems i)
+  exact congrArg (fun es => Env.mk es Ω.upConstraints) (h Ω.elems i)
 
 /-- Changing the current type along the canonical spine preserves local WF
     when the replacement borrow is locally WF. Compatibility transports the
@@ -180,6 +180,7 @@ theorem EnvWrite.currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hlive : τ'.ValidLifetimes Γ)
+    (hlft : τ'.lifetimes ⊆ τ.lifetimes)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω')
     (hvf : Env.VarPayloadsFrozen Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
@@ -226,7 +227,7 @@ theorem EnvWrite.currentRefine
             exact hr
       refine .step (.current hlook hs hnonempty hinitial hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
         rw [hn] at hAnon
@@ -260,6 +261,14 @@ theorem EnvWrite.currentRefine
         rw [Write.varPayloads_eq_of_no_var hrd hw hs.var_not_mem
           (by simp only [Call.varPayloads])] at hm
         exact hvf.read hroot w hm
+      · intro z hzo
+        rcases Finset.mem_union.mp (hw.toBC_lifetimes_subset hzo) with hzr | hzn
+        · exact hzr
+        · have hzn' : α = some z ∨ z ∈ τ'.lifetimes := by
+            simpa [Value.toBC, BC.Ty.lifetimes] using hzn
+          rcases hzn' with hα | hzl
+          · exact hs.toBC_lifetimes_subset (by simp [Value.toBC, BC.Ty.lifetimes, hα])
+          · exact hs.toBC_lifetimes_subset (by simp [Value.toBC, BC.Ty.lifetimes, hlft hzl])
 
 /-- Complete the selected shared constructor write once its existing initial
     view has been prepared. The exact BC access/write supplies the current
@@ -311,8 +320,25 @@ theorem EnvWrite.current_constructor_refines
   obtain ⟨hcurrent, hlive⟩ :=
     hacc.write_constructor_refinement hT hc
       (by simpa only [List.length_map] using hlenα.symm) hlenτ hex hwr hτ hborrowWf.2.2.2
+  have hlft : τ'.lifetimes ⊆ τ.lifetimes := by
+    refine hacc.write_lifetimes_subset hwr fun a ha => ?_
+    let Γ₀ : BC.LftCtx :=
+      { live := (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes,
+        frozen := ∅, constraints := ∅,
+        frozenLive := fun _ h => absurd h (Finset.notMem_empty _),
+        liveValid := fun _ h => absurd h (Finset.notMem_empty _) }
+    have hadt : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).ValidLifetimes Γ₀ :=
+      BC.Ty.allValidLifetimes_iff_lifetimes.mpr fun _ h => h
+    have hcons : (BC.Ty.cons T c τs (T_d.fieldTypes c αs τs)).ValidLifetimes Γ₀ := by
+      rw [BC.Ty.ValidLifetimes_cons]
+      intro σ hσ
+      exact BC.TypeDecl.fieldTypes_allLive
+        (fun _ hα => BC.LftValidV_ofOpt.mp ((BC.Ty.ValidLifetimes_adt.mp hadt).1 _
+          (List.mem_map_of_mem hα)))
+        (BC.Ty.ValidLifetimes_adt.mp hadt).2 c hσ
+    exact BC.Ty.allValidLifetimes_iff_lifetimes.mp hcons a ha
   have href := hwrite.currentRefine hwf hhw hfind hborrow hspine hnonempty
-    hprepared hcurrent hlive (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
+    hprepared hcurrent hlive hlft (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   exact ⟨href, href.preserves hinv⟩
 
 end BorrowCheck.LLBCA

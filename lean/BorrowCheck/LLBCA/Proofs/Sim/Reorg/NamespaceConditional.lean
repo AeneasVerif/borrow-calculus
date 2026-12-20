@@ -29,7 +29,7 @@ private def conditionalFixtureEnv (b wrapped : Bool) : Env := ⟨[
   .binding (.named "x") (conditionalFixtureHead b wrapped),
   .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool b⟩),
   .frame,
-  .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)]⟩
+  .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)], ∅⟩
 
 private theorem conditionalFixture_compat (b : Bool) :
     BC.Compat BC.DeclCtx.empty (.symbolic ⟨0⟩ (.val (.bool b)))
@@ -289,6 +289,9 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
     (hrb := by
       rw [Env.consAnonList_nil]
       exact fun π res ℓ a₀ α τ_p τs b₀ β g f hr _ => absurd hr (hnrb π res ℓ a₀ α τ_p τs b₀ β g f))
+    (hpin2V := by
+      rw [Env.consAnonList_nil]
+      exact fun π ℓ α₀ a τ_p_0 τ_p w hr _ _ _ => absurd hr (hnmb π ℓ α₀ (some a) τ_p_0 τ_p w))
     ?_
   refine ⟨⟨hfull, ?_, ?_, fun x root hmem => by
       simp [Env.consAnonList, conditionalFixtureEnv, Env.outFrames, Env.bindings] at hmem⟩,
@@ -318,7 +321,8 @@ private theorem conditionalFixture_invariant (b wrapped : Bool) :
       · cases h
       · cases h
       · cases h
-      · cases h)⟩
+      · cases h),
+    Env.UpWf.empty (by simp [conditionalFixtureEnv, Env.consAnonList])⟩
   · intro binder v hm he
     subst binder
     simp only [conditionalFixtureEnv, Env.bindings, List.filterMap_cons,
@@ -378,7 +382,7 @@ theorem conditional_overlap_namespace_regression (b : Bool) :
       .binding (.named "x") (.lit (some (⟨0⟩, true)) ⟨true, .bool b⟩),
       .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool b⟩),
       .frame,
-      .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)]⟩
+      .binding .anon (.lit (some (⟨2⟩, true)) ⟨false, .bool b⟩)], ∅⟩
     let σ : SymbolicId → SymbolicId := fun s => ⟨2 * s.id⟩
     let target : BC.Env := ⟨[
       ("x", if b then .ifThenElse ⟨0⟩ (.symbolic ⟨0⟩ (.val (.bool b))) (.symbolic ⟨4⟩ .bool)

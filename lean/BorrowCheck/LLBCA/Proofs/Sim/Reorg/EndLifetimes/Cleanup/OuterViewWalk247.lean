@@ -223,7 +223,8 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
     obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside_m332A hout
     have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=
-      LLBCA.Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+      LLBCA.Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+        (by obtain ⟨_, _, _, _, _, _, _, rfl⟩ := hs.rootData; rfl)
     rw [hW]
     rw [hh] at hα₀ hα
     exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,
@@ -232,7 +233,8 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
     obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside hout
     have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=
-      LLBCA.Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+      LLBCA.Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+        (by obtain ⟨_, _, _, _, _, _, _, rfl⟩ := hs.rootData; rfl)
     rw [hW]
     rw [hh] at hα₀ hα
     exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,
@@ -241,7 +243,8 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
     obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside hout
     have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=
-      LLBCA.Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+      LLBCA.Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+        (by obtain ⟨_, _, _, _, _, _, _, rfl⟩ := hs.rootData; rfl)
     rw [hW]
     rw [hh] at hα₀ hα
     exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,
@@ -250,7 +253,8 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
     obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside hout
     have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=
-      LLBCA.Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+      LLBCA.Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+        (by obtain ⟨_, _, _, _, _, _, _, rfl⟩ := hs.rootData; rfl)
     rw [hW]
     rw [hh] at hα₀ hα
     exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,

@@ -628,7 +628,7 @@ theorem Env.RunNodeEq_m374A.endLifetimes_m374A {D : BC.DeclCtx} {Γk : BC.LftCtx
     (hmeta : Env.EndLifetimes D Γk Ω_f Ω') : Env.RunNodeEq_m374A Ω₀ Ω' A := by
   intro p n hp hr
   obtain ⟨b', r', hb', hrd⟩ := hr.binding_m47w3
-  obtain ⟨⟨b₀, r₀⟩, hsrc, -, hR⟩ := List.Forall₂.exists_of_getElem?_right hmeta.2 hb'
+  obtain ⟨⟨b₀, r₀⟩, hsrc, -, hR⟩ := List.Forall₂.exists_of_getElem?_right hmeta.2.1 hb'
   obtain ⟨m₀, hm₀, hrel⟩ := Value.EndLifetimes.read_back_tu p.projs hR hrd
   exact (h p m₀ hp (.of_binding_m47w3 hsrc hm₀)).imp_left fun h₀ => h₀.of_hid hrel.hidShrId_m374A
 

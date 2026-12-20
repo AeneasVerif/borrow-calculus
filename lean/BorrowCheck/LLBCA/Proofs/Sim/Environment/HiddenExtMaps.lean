@@ -97,7 +97,7 @@ end
 
 theorem Env.bindings_substLifetimes' (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).bindings = Ω.bindings.map (fun p => (p.1, p.2.substLifetimes σ)) := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, U⟩ := Ω
   induction es with
   | nil => rfl
   | cons e es ih =>
@@ -109,7 +109,7 @@ theorem Env.bindings_substLifetimes' (σ : Lifetime → Lifetime) (Ω : Env) :
 
 private theorem Env.bindings_rename_maps (ρ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.rename ρ).bindings = Ω.bindings.map (fun p => (p.1, p.2.rename ρ)) := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, U⟩ := Ω
   induction es with
   | nil => rfl
   | cons e es ih =>
@@ -434,7 +434,9 @@ theorem Env.frz_collapse {σ : Lifetime → Lifetime} {α β : Lifetime} {Γ : B
     `Ω` (`lsubst`, `rename`). The frozen components may differ (Collapse onto a frozen lifetime);
     `BC.Ctx.Le` ignores them. -/
 theorem Env.hctx_map_le {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hh : Ω'.hidden = Ω.hidden.map σ) (ha : Ω'.anchors = Ω.anchors.map (Prod.map σ σ)) :
+    (hh : Ω'.hidden = Ω.hidden.map σ) (ha : Ω'.anchors = Ω.anchors.map (Prod.map σ σ))
+    (hu : Ω'.upConstraints = Ω.upConstraints.image (BC.LftConstraint.substLifetimes σ))
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden → σ c.longer ∉ Ω'.hidden) :
     BC.Ctx.Le ((Env.hctx Γ Ω).substLifetimes σ) (Env.hctx (Γ.substLifetimes σ) Ω') := by
   have hlive : ∀ x, x ∈ ((Env.hctx Γ Ω).substLifetimes σ).live ↔
       x ∈ (Env.hctx (Γ.substLifetimes σ) Ω').live := by
@@ -446,24 +448,34 @@ theorem Env.hctx_map_le {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω Ω' : 
     simp only [Finset.mem_image, List.mem_toFinset]
   refine ⟨fun c hc => .assum ?_, fun x hx => .dead rfl fun hl => hx ((hlive x).mpr hl)⟩
   obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc
-  rcases Env.mem_hctx_constraints.mp hc₀ with hc₀ | ⟨hp, hs⟩
+  rcases Env.mem_hctx_constraints.mp hc₀ with hc₀ | ⟨hp, hs⟩ | ⟨hcu, hsh, hll, hcnh⟩
   · exact Env.mem_hctx_constraints.mpr (.inl (Finset.mem_image_of_mem _ hc₀))
-  · refine Env.mem_hctx_constraints.mpr (.inr ⟨?_, ?_⟩)
+  · refine Env.mem_hctx_constraints.mpr (.inr (.inl ⟨?_, ?_⟩))
     · rw [ha]
       exact List.mem_map.mpr ⟨_, hp, rfl⟩
     · rcases hs with hs | hs
       · exact .inl (Finset.mem_image_of_mem σ hs)
       · exact .inr (hh ▸ List.mem_map_of_mem hs)
+  · refine Env.mem_hctx_constraints.mpr (.inr (.inr ⟨?_, ?_, ?_, ?_⟩))
+    · rw [hu]
+      exact Finset.mem_image_of_mem _ hcu
+    · exact hh ▸ List.mem_map_of_mem hsh
+    · exact Finset.mem_image_of_mem σ hll
+    · exact hnh c₀ hcu hll hcnh
 
-theorem Env.hctx_substLifetimes_le (σ : Lifetime → Lifetime) (Γ : BC.LftCtx) (Ω : Env) :
+theorem Env.hctx_substLifetimes_le (σ : Lifetime → Lifetime) (Γ : BC.LftCtx) (Ω : Env)
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      σ c.longer ∉ (Ω.substLifetimes σ).hidden) :
     BC.Ctx.Le ((Env.hctx Γ Ω).substLifetimes σ)
       (Env.hctx (Γ.substLifetimes σ) (Ω.substLifetimes σ)) :=
   Env.hctx_map_le (Env.hidden_anchors_substLifetimes σ Ω).1
-    (Env.hidden_anchors_substLifetimes σ Ω).2
+    (Env.hidden_anchors_substLifetimes σ Ω).2 rfl hnh
 
-theorem Env.hctx_rename_le (ρ : Lifetime → Lifetime) (Γ : BC.LftCtx) (Ω : Env) :
+theorem Env.hctx_rename_le (ρ : Lifetime → Lifetime) (Γ : BC.LftCtx) (Ω : Env)
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      ρ c.longer ∉ (Ω.rename ρ).hidden) :
     BC.Ctx.Le ((Env.hctx Γ Ω).substLifetimes ρ) (Env.hctx (Γ.substLifetimes ρ) (Ω.rename ρ)) :=
-  Env.hctx_map_le (Env.hidden_anchors_rename ρ Ω).1 (Env.hidden_anchors_rename ρ Ω).2
+  Env.hctx_map_le (Env.hidden_anchors_rename ρ Ω).1 (Env.hidden_anchors_rename ρ Ω).2 rfl hnh
 
 end BorrowCheck.LLBCA
 

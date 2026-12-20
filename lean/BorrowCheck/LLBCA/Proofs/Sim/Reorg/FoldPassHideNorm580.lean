@@ -357,7 +357,7 @@ theorem rider_mb {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifeti
             simp only [Value.childAt, Option.some.injEq] at hc2
             subst hc2
             obtain ⟨R2', w0, hR2', hty, hins⟩ := hr.1 R2 ℓ' b₀ b τ0 τ w2 hR2
-            refine ⟨.deref :: R2', w0, Read.cons_iff.mpr ⟨_, rfl, hR2'⟩, hty, fun ch hin => ?_⟩
+            refine ⟨.deref :: R2', w0, Read.cons_iff.mpr ⟨_, rfl, hR2'⟩, hty, fun μ ch hin => ?_⟩
             obtain ⟨Q_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrd, hη⟩ := hin
             cases Q_f with
             | nil => cases hrd.det (.base rfl rfl)
@@ -368,7 +368,7 @@ theorem rider_mb {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifeti
                 simp only [Value.childAt, Option.some.injEq] at hc
                 subst hc
                 obtain ⟨Q_f', e', S', T', n', αs', τs', υs', ηs', ζ', φ', hQ', hrd', hη'⟩ :=
-                  hins ch ⟨Q1, e, S, T, n, αs, τs, υs, ηs, ζ, φ, rfl, hr1, hη⟩
+                  hins μ ch ⟨Q1, e, S, T, n, αs, τs, υs, ηs, ζ, φ, rfl, hr1, hη⟩
                 exact ⟨.deref :: Q_f', e', S', T', n', αs', τs', υs', ηs', ζ', φ', by simp [hQ'],
                   Read.cons_iff.mpr ⟨_, rfl, hrd'⟩, hη'⟩
   · cases R with
@@ -384,6 +384,92 @@ theorem rider_mb {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifeti
             exact ⟨.deref :: R2', Read.cons_iff.mpr ⟨_, rfl, hR2'⟩⟩
 
 end M584A
+
+private theorem curHiddenPinned2V_of_rider_m580 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out old nt : Value} {W : PathElems}
+    (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrW : Read root W old) (hwW : Write root W nt out)
+    (hb : RetargetedBindings D Δ Γ₀ Ω Ω.loanSet Ω.bindings (Ω.update i out).bindings)
+    (hf : Env.RetargetFacts D Δ Γ₀ Ω (Ω.update i out))
+    (hrider : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ₀ Ω) old nt) :
+    Env.CurHiddenPinned2V Γ₀ (Ω.update i out) := by
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hp2V₀ : Env.CurHiddenPinned2V Γ₀ Ω := hcons ▸ hinv.curHiddenPinned2V
+  have hhid : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
+  have hancE : (Ω.update i out).anchors = Ω.anchors := hb.anchors_eq
+  have hlen : (Ω.update i out).curFrame.bindings.length = Ω.curFrame.bindings.length := hf.curLen
+  have hrest : ∀ j, j ≠ i → (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => by
+    rw [Env.bindings_update Ω i out hget]
+    exact List.getElem?_set_ne (Ne.symm hj)
+  have hrev := Write.reverse_tuD hwW hrW
+  refine hp2V₀.transport ?_ (fun a ha => hhid ▸ ha)
+    (Env.prot_congr rfl hhid.symm hancE.symm).subset
+  rintro ⟨pos, P'⟩ ℓ α₀ a τ_p_0 τ_p w' hr hnotcur ⟨x', root', hb', hal'⟩ _
+  have hrd : Read root' P' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := by
+    cases hr with
+    | base hl' hrd =>
+        have hlk : (Ω.update i out).lookup pos = some root' := by simp [Env.lookup, hb']
+        rw [Option.some.inj (hl'.symm.trans hlk)] at hrd
+        exact hrd
+  obtain ⟨⟨b₀, v⟩, hsb, hb₀, -, hsub, -⟩ :=
+    List.Forall₂.exists_of_getElem?_right hb.forall₂ hb'
+  simp only at hb₀
+  subst hb₀
+  have hvl : v.VmlLive (Env.hctx Γ₀ Ω) :=
+    VmlLive.of_allValidLifetimes (hwf.allLive _ (List.mem_of_getElem? hsb))
+  have hc : Ω.chain a = (Ω.update i out).chain a := Env.chain_congr hhid.symm hancE.symm a
+  obtain ⟨P₁, w₁, hrP₁⟩ : ∃ P₁ w₁, Read v P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₁) := by
+    by_cases hpos : pos = i
+    · subst hpos
+      obtain rfl : root = v := by
+        rw [hget] at hsb
+        exact (Prod.mk.inj (Option.some.inj hsb)).2
+      obtain rfl : out = root' := by
+        rw [Env.bindings_update Ω pos out hget,
+          List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hb'
+        exact (Prod.mk.inj (Option.some.inj hb')).2
+      by_cases hpre : W <+: P'
+      · obtain ⟨R, rfl⟩ := hpre
+        obtain ⟨R', w₁, hrN', -⟩ := hrider.1 R ℓ α₀ a τ_p_0 τ_p w' (Read.down_m18 hwW.readback hrd)
+        exact ⟨W ++ R', w₁, hrW.append hrN'⟩
+      · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hrd hpre
+        rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
+        · exact ⟨P', w', hrn'⟩
+        · obtain ⟨w₁, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
+          exact ⟨P', w₁, hrn'⟩
+    · rw [hrest pos hpos, hsb] at hb'
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+      exact ⟨P', w', hrd⟩
+  obtain ⟨P₂, α₁, τ₁, w₂, hrP₂, hpP₂, hrl⟩ :=
+    (hsub.pinOriginW (fun η => η = a ∨ η ∈ (Ω.update i out).chain a) hvl).2
+      P' ℓ α₀ (some a) τ_p_0 τ_p w' hrd
+      (fun Q₁ e₁ Q₂ u₁ hP hu₁ hblk => hal' Q₁ e₁ Q₂ u₁ hP hu₁ hblk.1)
+  have hkeep := hb.keep_of_resKept hinv.toNoP3 hf.res pos _ v root' hsb hb'
+  have hpin₂ : Ω.PinnablePath a ⟨pos, P₂⟩ := by
+    refine ⟨x', v, hsb, fun Q₁ e₁ Q₂ u₁ hP hu₁ hblk => ?_⟩
+    rw [hc] at hblk
+    by_cases hid : u₁.resLoanId = none
+    · exact hpP₂ Q₁ e₁ Q₂ u₁ hP hu₁ ⟨hblk, hid⟩
+    · obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.mp hid
+      obtain ⟨R₁, e', R₂, u'', hR, hu', hr'⟩ := hrl r ⟨Q₁, e₁, Q₂, u₁, hP, hu₁, hr⟩
+      exact hkeep r Q₁ R₁ u₁ u'' hu₁ (Value.resLoanFlag_of_pinBlocks hr hblk) hu'
+        (Value.resLoanFlag_of_not_pinBlocks hr' (hal' R₁ e' R₂ u'' hR hu'))
+  have hr₁ : EnvRead Ω ⟨pos, P₁⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₁) :=
+    .base (by simp [Env.lookup, hsb]) hrP₁
+  have hr₂ : EnvRead Ω ⟨pos, P₂⟩ (.mutBorrow ℓ α₀ α₁ τ_p_0 τ₁ w₂) :=
+    .base (by simp [Env.lookup, hsb]) hrP₂
+  have hpath := hwf.toWellFormed.borrowUnique hr₁ hr₂ rfl rfl
+  have hPeq : P₁ = P₂ := (congrArg Path.projs hpath).symm
+  subst hPeq
+  have hcur₀ : ¬ Ω.OutsideCurFrame ⟨pos, P₁⟩ := by
+    intro hout
+    apply hnotcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [hlen]
+  cases EnvRead.det hr₁ hr₂
+  exact ⟨⟨pos, P₁⟩, ℓ, α₀, τ_p_0, τ_p, w₁, hr₁, hcur₀, hpin₂⟩
 
 /-! ### HIDE-NORM below an activated node (any depth) -/
 
@@ -527,11 +613,14 @@ theorem fold_pass_hideNorm_m584A {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD hwfRoot) hget
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewrite_m119D hp2 hp2V (Value.WellFormed.cons_hidden hD hwfRoot) hcur hget
       (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp hnvR hrAll hwAll hrider
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update π_b.pos out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := curHiddenPinned2V_of_rider_m580 hinv hget hrAll hwAll hb hf hrider)
   have hewQ : EnvWrite Ω ⟨π_b.pos, Q⟩ (u.actSet c') (Ω.update π_b.pos out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -730,11 +819,14 @@ theorem fold_pass_hideNormF_m584A {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD hwfRoot) hget
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewrite_m119D hp2 hp2V (Value.WellFormed.cons_hidden hD hwfRoot) hcur hget
       (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp hnvR hrAll hwAll hrider
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update π_b.pos out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := curHiddenPinned2V_of_rider_m580 hinv hget hrAll hwAll hb hf hrider)
   have hew : EnvWrite Ω ⟨π_b.pos, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) (Ω.update π_b.pos out) :=
     .base hl hwK rfl

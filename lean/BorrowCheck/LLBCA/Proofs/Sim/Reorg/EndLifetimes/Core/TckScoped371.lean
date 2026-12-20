@@ -702,7 +702,8 @@ theorem Env.killStep_of_rootEvidenceScoped_m371A {Δ : TyVarCtx} {Γ Γs Ξ : BC
     {pos : Nat} {b : BC.Binder} {root : Value} (hget : u.bindings[pos]? = some (b, root))
     (hsrc : BCValueEndableSource D Δ Γ Γs Alpha root.toBC)
     {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
-    {w : Value} (hr : Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hnf : α₀ ∉ Ξ.frozen) :
+    {w : Value} (hr : Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hnf : α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) :
     HasType D Δ (Ξ.killOpt α) ∅ w τ_p ∨
       ∃ b' : Option Lifetime, ¬ BC.LftDead Ξ b' ∧ BC.LftGe Ξ α b' ∧
         ∀ z, b' = some z → BC.LftLive Γs z ∨ u.InsideFoldedHiding ⟨pos, P⟩ z := by
@@ -738,7 +739,9 @@ theorem Env.killStep_of_rootEvidenceScoped_m371A {Δ : TyVarCtx} {Γ Γs Ξ : BC
       rcases hsc z (hlv z hz) with h | h
       · exact .inl h
       · exact .inr (by simpa using h)
-  · exact absurd (hfr hfz.1) hnf
+  · rcases hnf with h | ⟨a, rfl, ha⟩
+    · exact absurd (hfr hfz.1) h
+    · exact absurd (hfr hfz.2.1) ha
 
 /-! ### The hidden-free source of the endable named roots -/
 
@@ -747,11 +750,13 @@ theorem Env.killStep_of_rootEvidenceScoped_m371A {Δ : TyVarCtx} {Γ Γs Ξ : BC
     from the `sim_inv` state, with the hidden-free validity context. -/
 theorem Env.SimInvariant.sourceAtScoped_m371A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {S : Set Nat}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) {S : Set Nat}
     (hSE : S ⊆ Env.endableRootPos D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω) :
     Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S Ω := by
   intro pos x v hpos hm
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hup : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hD := hwf.declsWf
@@ -766,7 +771,7 @@ theorem Env.SimInvariant.sourceAtScoped_m371A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hw := hwf.bindingsWf _ hmem
   have hr : EnvRead Ω ⟨pos, []⟩ v := .base (by simp [Env.lookup, hget]) (.base rfl rfl)
   have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
-    Env.hctx_killSet_filter hhw.not_live hgroup
+    Env.hctx_killSet_filter hhw.not_live hgroup hup hup_live
   have hend' : v.Endable D Δ ((Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden))) := by
     rw [hKΞ]
     exact hend

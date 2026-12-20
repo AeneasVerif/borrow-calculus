@@ -213,6 +213,7 @@ theorem Env.FksViewUnprot_m112D.of_hidden_freeze_m112D {Γ : BC.LftCtx} {Ω : En
     hidden (`Env.SimInvariant.view_unprot_m99B`): the first disjunct of F‴'s gate. -/
 theorem ReorgEnd.EntryViewFormsH_m19.of_unprot_m112D {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hU : Env.FksViewUnprot_m112D D Δ Γ Ω) :
     ReorgEnd.EntryViewFormsH_m19 D Δ Γ Alpha Ω := by
   classical
@@ -220,6 +221,7 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_unprot_m112D {Γ : BC.LftCtx}
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hc ha hh
   rcases hc.1 with hc₁ | ⟨-, hnf⟩
   · have hnp := (Finset.mem_sdiff.mp hc₁).2
@@ -227,48 +229,16 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_unprot_m112D {Γ : BC.LftCtx}
     have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv hh ha (Env.not_ifhChain_m231B hc.2) (.inl ⟨hv.1, hnp⟩)
     unfold HasType at hf ⊢
     exact hf.mono (hle.kill (some a))
-  · exact absurd (Finset.mem_union_right _ hh) hnf
+  · exact absurd (Finset.mem_union_right _ hh) hnf.1
 
 /-- **Consumer C2 from F‴** (the twin of `ReorgEnd.ksClassAF_entry_m107B`, class unchanged): the
     outer protected class has its initial lifetime neither frozen nor frozen-reached, so at a
     view `a ≠ α₀` that is not frozen it is a subject of the second disjunct of F‴'s gate. -/
 theorem ReorgEnd.ksClassAF_entry_m112D {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hU : Env.FksViewUnprot_m112D D Δ Γ Ω) :
-    Env.ClassKillForms D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSClassAF_m107B Γ Ω) Ω := by
-  classical
-  have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
-  have hop : Env.OuterProtForms D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.outerProtForms
-  have hok : Env.OuterProtKillForms D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
-  have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
-    Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
-  intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
-  obtain ⟨⟨hout, hh, hp, hfz, hex⟩, hview⟩ := hc
-  have hnv' : ¬ Ω.VisiblePath π := hnv.resolve_right id
-  cases α with
-  | none =>
-      have h := hop π ℓ α₀ τ_p_0 τ_p w hr (Env.not_ifhChain_m231B hex) hout hnv' hh hp hfz
-      unfold HasType at h ⊢
-      exact h.mono (hle.kill none)
-  | some a =>
-      by_cases ha : a = α₀
-      · subst ha
-        have h := hok π ℓ a a τ_p_0 τ_p w hr (Env.not_ifhChain_m231B hex) hout hnv' hh hp hfz
-        unfold HasType at h ⊢
-        exact h.mono (hle.kill (some a))
-      · have hnf : a ∉ Γ.frozen := by
-          rcases hview with h | h | ⟨a', h, hnf⟩
-          · cases h
-          · exact absurd (Option.some.inj h) ha
-          · obtain rfl := Option.some.inj h
-            exact hnf
-        have h := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv' hh ha (Env.not_ifhChain_m231B hex)
-          (.inr ⟨hout, hnf, fun _ hz => hfz (Finset.mem_union_right _ hz)⟩)
-        unfold HasType at h ⊢
-        exact h.mono (hle.kill (some a))
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
+    Env.ClassKillForms D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSClassAF_m107B Γ Ω) Ω :=
+  ReorgEnd.ksClassAF_entry_m287A hinv hup_live
 
 /-- Proof-only (round m112D): **M5's class under F‴** — `ReorgEnd.KSClassM41F_m107B` whose hidden
     views are asked only when the initial lifetime is not frozen-reached. It contains every
@@ -283,6 +253,7 @@ def ReorgEnd.KSClassM41U_m112D (Γ : BC.LftCtx) (Ω₀ : Env) :
     `ReorgEnd.KSClassM41U_m112D`). -/
 theorem ReorgEnd.ksClassM41U_entry_m112D {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hIF : ReorgEnd.EntryIFHCM41 D Δ Γ Alpha Ω) (hU : Env.FksViewUnprot_m112D D Δ Γ Ω) :
     Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ => False)
       (fun _ π α₀ α => ReorgEnd.KSClassM41U_m112D Γ Ω π α₀ α) Ω := by
@@ -291,6 +262,7 @@ theorem ReorgEnd.ksClassM41U_entry_m112D {Γ : BC.LftCtx}
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
   obtain ⟨hout, hh, a, rfl, ha, hnf, hfz⟩ := hc
   have hnv' : ¬ Ω.VisiblePath π := hnv.resolve_right id
@@ -314,13 +286,21 @@ theorem ReorgEnd.dead_not_hidden_m112D {Γ : BC.LftCtx} {Alpha : Finset Lifetime
    m114D moved it into `Invariant.lean` (name and statement unchanged), where it is the conjunct
    `fksViewHidUnprot` of `Env.SimInvariant`. -/
 
-/-- F‴ implies its hidden part (the view of a subject is hidden). -/
+/-- F‴ implies the initial-lifetime disjunct of its hidden part, and together with the
+    hidden-view disjunct implies `Env.FksViewHidUnprot_m112D`. -/
 theorem Env.FksViewUnprot_m112D.hidUnprot_m112D {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (h : Env.FksViewUnprot_m112D D Δ Γ Ω) : Env.FksViewHidUnprot_m112D D Δ Γ Ω :=
-  fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hex =>
-    h π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hne hex
+    (h : Env.FksViewUnprot_m112D D Δ Γ Ω)
+    (hview : ∀ π ℓ α₀ a τ_p_0 τ_p w,
+      EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π →
+      a ≠ α₀ → a ∈ Ω.hidden.toFinset → a ∉ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain π a →
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hne hgate
+  rcases hgate with ⟨hh, hnp, hex⟩ | ⟨ha, hnp, hex⟩
+  · exact h π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hne hex
       (.inl ⟨(hwf.view_unprot_m107B hhw hr (List.mem_toFinset.mp hh) hnp).1, hnp⟩)
+  · exact hview π ℓ α₀ a τ_p_0 τ_p w hr hnv hne ha hnp hex
 
 /-- **The hidden part is moved by a context order that does not enlarge the protected set**
     (call entry `Γ ↦ Γ.freeze`, context restoration at a return: same live lifetimes): no carry
@@ -328,8 +308,10 @@ theorem Env.FksViewUnprot_m112D.hidUnprot_m112D {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.FksViewHidUnprot_m112D.restore_m112D {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω)) (hprot : Env.prot Γ Ω ⊆ Env.prot Γ' Ω)
     (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) : Env.FksViewHidUnprot_m112D D Δ Γ' Ω := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp hne hex
-  have hf := h π ℓ α₀ a τ_p_0 τ_p w hr hnv hh (fun hp => hnp (hprot hp)) hne hex
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hne hgate
+  have hf := h π ℓ α₀ a τ_p_0 τ_p w hr hnv hne
+    (hgate.imp (fun ⟨h1, h2, h3⟩ => ⟨h1, fun hp => h2 (hprot hp), h3⟩)
+      (fun ⟨h1, h2, h3⟩ => ⟨h1, fun hp => h2 (hprot hp), h3⟩))
   unfold HasType at hf ⊢
   exact hf.mono (hle.kill (some a))
 
@@ -337,6 +319,7 @@ theorem Env.FksViewHidUnprot_m112D.restore_m112D {Γ Γ' : BC.LftCtx} {Ω : Env}
     hidden part is exactly the gate of `Env.FksViewHidUnprot_m112D`. -/
 theorem ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m112D {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hU : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     ReorgEnd.EntryViewFormsH_m19 D Δ Γ Alpha Ω := by
   classical
@@ -344,13 +327,14 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_hidUnprot_m112D {Γ : BC.LftCtx}
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hc ha hh
   rcases hc.1 with hc₁ | ⟨-, hnf⟩
-  · have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv hh (Finset.mem_sdiff.mp hc₁).2 ha
-      (Env.not_ifhChain_m231B hc.2)
+  · have hf := hU π ℓ α₀ a τ_p_0 τ_p w hr hnv ha
+      (.inl ⟨hh, (Finset.mem_sdiff.mp hc₁).2, Env.not_ifhChain_m231B hc.2⟩)
     unfold HasType at hf ⊢
     exact hf.mono (hle.kill (some a))
-  · exact absurd (Finset.mem_union_right _ hh) hnf
+  · exact absurd (Finset.mem_union_right _ hh) hnf.1
 
 /- Round m119D: `Value.FoldedSpineAlong.pinBlocks_fold_m112D` and
    `Value.FoldedSpineAlong.blocker_ownHidden_m112D` (names and statements unchanged) moved upstream

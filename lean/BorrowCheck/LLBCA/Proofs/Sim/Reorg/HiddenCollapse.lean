@@ -144,18 +144,90 @@ noncomputable def Env.anchorRoot (Γ : BC.LftCtx) (Ω : Env) (x₀ : Lifetime) :
     Lifetime → Lifetime :=
   root (Env.anchorParent Γ Ω) x₀
 
+/-- A lifetime outside `Γ.live` (used as the cycle fallback of `Env.anchorRoot`). -/
+def Env.freshOut (Γ : BC.LftCtx) : Lifetime :=
+  ⟨String.ofList (List.replicate (Γ.live.sup (fun l => l.name.length) + 1) '#')⟩
+
+theorem Env.freshOut_not_mem (Γ : BC.LftCtx) : Env.freshOut Γ ∉ Γ.live := by
+  intro hm
+  have hle : (Env.freshOut Γ).name.length ≤ Γ.live.sup (fun l => l.name.length) :=
+    Finset.le_sup (f := fun l => l.name.length) hm
+  simp only [Env.freshOut, String.length_ofList, List.length_replicate] at hle
+  omega
+
+/-- Iterating `Env.anchorParent` either stays at `x` or reaches `x` in `Ω.reach` from the iterate. -/
+theorem Env.anchorParent_iterate_mem_reach {Γ : BC.LftCtx} {Ω : Env} :
+    ∀ (k : Nat) (x : Lifetime),
+      (Env.anchorParent Γ Ω)^[k] x = x ∨ x ∈ Env.reach Ω {(Env.anchorParent Γ Ω)^[k] x}
+  | 0, _ => .inl rfl
+  | k + 1, x => by
+      rw [Function.iterate_succ_apply]
+      rcases Env.anchorParent_iterate_mem_reach k (Env.anchorParent Γ Ω x) with he | hr
+      · rw [he]
+        by_cases h : ∃ c ∈ Env.hctxAnchors Γ Ω, c.longer = x
+        · right
+          let c := Classical.choose h
+          have hc : c ∈ Env.hctxAnchors Γ Ω := (Classical.choose_spec h).1
+          have hcl : c.longer = x := (Classical.choose_spec h).2
+          have hp : Env.anchorParent Γ Ω x = c.shorter := by
+            rw [Env.anchorParent, dif_pos h]
+          rw [hp]
+          have ha : (c.shorter, x) ∈ Ω.anchors := by
+            rw [← hcl]; exact (Env.mem_hctxAnchors.mp hc).1
+          exact Env.mem_reach.mpr ⟨c.shorter, Finset.mem_singleton_self _,
+            .single ⟨ha, Env.mem_hidden_of_mem_anchors ha⟩⟩
+        · left
+          rw [Env.anchorParent, dif_neg h]
+      · by_cases h : ∃ c ∈ Env.hctxAnchors Γ Ω, c.longer = x
+        · right
+          let c := Classical.choose h
+          have hc : c ∈ Env.hctxAnchors Γ Ω := (Classical.choose_spec h).1
+          have hcl : c.longer = x := (Classical.choose_spec h).2
+          have hp : Env.anchorParent Γ Ω x = c.shorter := by
+            rw [Env.anchorParent, dif_pos h]
+          have ha : (c.shorter, x) ∈ Ω.anchors := by
+            rw [← hcl]; exact (Env.mem_hctxAnchors.mp hc).1
+          obtain ⟨ζ, hζ, ht⟩ := Env.mem_reach.mp hr
+          rw [Finset.mem_singleton.mp hζ] at ht
+          exact Env.mem_reach.mpr ⟨_, Finset.mem_singleton_self _,
+            ht.tail ⟨by rw [hp]; exact ha, Env.mem_hidden_of_mem_anchors ha⟩⟩
+        · have hp : Env.anchorParent Γ Ω x = x := by rw [Env.anchorParent, dif_neg h]
+          rw [hp] at hr ⊢
+          exact .inr hr
+
+/-- If `Env.anchorRoot Γ Ω (Env.freshOut Γ) x ∈ Γ.live` for a hidden `x` (not live in `Γ`),
+    then `x` is reachable from that root along anchor edges. -/
+theorem Env.anchorRoot_mem_reach {Γ : BC.LftCtx} {Ω : Env}
+    (hX : ∀ y ∈ Ω.hidden, y ∉ Γ.live) {x : Lifetime} (hx : x ∈ Ω.hidden)
+    (hl : Env.anchorRoot Γ Ω (Env.freshOut Γ) x ∈ Γ.live) :
+    x ∈ Env.reach Ω {Env.anchorRoot Γ Ω (Env.freshOut Γ) x} := by
+  unfold Env.anchorRoot root at hl ⊢
+  by_cases hex : ∃ k, Env.anchorParent Γ Ω ((Env.anchorParent Γ Ω)^[k] x) =
+      (Env.anchorParent Γ Ω)^[k] x
+  · rw [dif_pos hex] at hl ⊢
+    rcases Env.anchorParent_iterate_mem_reach (Γ := Γ) (Ω := Ω) (Classical.choose hex) x with
+        he | hr
+    · exfalso
+      rw [he] at hl
+      exact hX x hx hl
+    · exact hr
+  · rw [dif_neg hex] at hl
+    exact absurd hl (Env.freshOut_not_mem Γ)
+
 /-- **The collapse morphism.** A map that fixes the non-hidden lifetimes and identifies the two
     ends of every kept anchor pair sends `Γ^Ω` into any context `Ξ'` with the constraints of `Γ`
-    and no live lifetime outside `Γ` and the hidden ones. -/
+    and no live lifetime outside `Γ` and the hidden ones, provided every kept upward constraint
+    holds under the map in `Ξ'`. -/
 theorem Env.hctx_collapse_lftMorph {Γ Ξ' : BC.LftCtx} {Ω : Env} (ρ : Lifetime → Lifetime)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
     (hc : ∀ k ∈ Γ.constraints, k ∈ Ξ'.constraints)
     (hl : ∀ x, x ∉ Γ.live → x ∉ Ω.hidden → x ∉ Ξ'.live)
     (hfix : ∀ x, x ∉ Ω.hidden → ρ x = x)
-    (hedge : ∀ c ∈ Env.hctxAnchors Γ Ω, ρ c.shorter = ρ c.longer) :
+    (hedge : ∀ c ∈ Env.hctxAnchors Γ Ω, ρ c.shorter = ρ c.longer)
+    (hup : ∀ c ∈ Env.hctxUp Γ Ω, BC.LftLe Ξ' (some (ρ c.shorter)) (some (ρ c.longer))) :
     LftMorph (Option.map ρ) (Env.hctx Γ Ω) Ξ' := by
   refine ⟨fun k hk => ?_, fun x hx => ?_, rfl, ?_⟩
-  · rcases Env.mem_hctx_constraints.mp hk with hk | ⟨hk, hs⟩
+  · rcases Env.mem_hctx_constraints.mp hk with hk | ⟨hk, hs⟩ | ⟨hk, hs, hl', hnh⟩
     · have hs : ρ k.shorter = k.shorter := hfix _ fun hm => hX _ hm (Γ.liveValid k hk).1
       have hl : ρ k.longer = k.longer := hfix _ fun hm => hX _ hm (Γ.liveValid k hk).2
       simp only [Option.map_some, hs, hl]
@@ -163,6 +235,8 @@ theorem Env.hctx_collapse_lftMorph {Γ Ξ' : BC.LftCtx} {Ω : Env} (ρ : Lifetim
     · simp only [Option.map_some]
       rw [hedge k (Env.mem_hctxAnchors.mpr ⟨hk, hs⟩)]
       exact .reflOld rfl
+    · simp only [Option.map_some]
+      exact hup k (Env.mem_hctxUp.mpr ⟨hk, hs, hl', hnh⟩)
   · have hxΓ : x ∉ Γ.live := fun h => hx (Finset.mem_union_left _ h)
     have hxH : x ∉ Ω.hidden := fun h => hx (Finset.mem_union_right _ (List.mem_toFinset.mpr h))
     simp only [Option.map_some, hfix x hxH]
@@ -189,13 +263,17 @@ theorem BC.Subtype.hctx_reflect_extend {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
     {Ω : Env} {γs : List Lifetime} (hD : D.WellFormed) (hnd : Ω.hidden.Nodup)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hγh : ∀ a ∈ γs, a ∈ Ω.hidden)
     (hγ : ∀ c ∈ Env.hctxAnchors Γ Ω, c.longer ∉ γs)
+    (hup : ∀ c ∈ Env.hctxUp Γ Ω,
+      BC.LftLe (Γ.extend γs [])
+        (some (Env.anchorRoot Γ Ω (Env.freshOut Γ) c.shorter))
+        (some (Env.anchorRoot Γ Ω (Env.freshOut Γ) c.longer)))
     {τ₀ τ₁ : BC.Ty}
     (h₀ : ∀ x ∈ τ₀.lifetimes, x ∈ Ω.hidden → x ∈ γs)
     (h₁ : ∀ x ∈ τ₁.lifetimes, x ∈ Ω.hidden → x ∈ γs)
     (hw₀ : τ₀.WellFormed D Δ) (hw₁ : τ₁.WellFormed D Δ)
     (h : BC.Subtype D Δ (Env.hctx Γ Ω) ∅ τ₀ τ₁) :
     BC.Subtype D Δ (Γ.extend γs []) ∅ τ₀ τ₁ := by
-  set ρ := Env.anchorRoot Γ Ω ⟨""⟩
+  set ρ := Env.anchorRoot Γ Ω (Env.freshOut Γ)
   have hfix : ∀ x, x ∉ Ω.hidden → ρ x = x := fun x hx =>
     root_of_fixed (Env.anchorParent_fix hx)
   have hfixγ : ∀ x ∈ γs, ρ x = x := fun x hx =>
@@ -210,7 +288,7 @@ theorem BC.Subtype.hctx_reflect_extend {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
         rcases (BC.LftCtx.extend_nil_live Γ γs x).1 hl with h | h
         · exact hxΓ h
         · exact hxH (hγh x h))
-      hfix hedge
+      hfix hedge hup
   have hfix₀ : ∀ a ∈ τ₀.lifetimes, ρ a = id a := fun a ha => by
     by_cases hH : a ∈ Ω.hidden
     · exact hfixγ a (h₀ a ha hH)

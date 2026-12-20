@@ -45,7 +45,7 @@ theorem Value.VGE_m123D.riderK_m126D (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : B
     simp only [Value.toBC] at hxw
     have hdown := hvw.viewDown hD (BC.Ty.WellFormed.mutBorrow_iff.mp hxw).2.2.1
     refine ⟨R, w, hrx, fun τ hτ => .trans (BC.Subtype.kill_mono (some a) hdown) hτ,
-      fun ch hin => ?_⟩
+      fun μ ch hin => ?_⟩
     obtain ⟨Q_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hR, hrf, hη⟩ := hin
     have hne : ηs ≠ [] := by
       rintro rfl

@@ -1308,7 +1308,8 @@ theorem Env.hctx_move (Γ : LftCtx) {Ω : Env} {i : Nat} {old v nt out : Value} 
 /-- **P5 (anchor-set invariance), base case.** A write keeps the hidden lifetimes and the anchor
     pairs of the environment when the written value has the folds of the overwritten one, up to
     permutation. -/
-theorem Env.hctx_eq_of_folds_perm {Γ : LftCtx} {Ω₁ Ω₂ : Env} (h : Ω₁.folds.Perm Ω₂.folds) :
+theorem Env.hctx_eq_of_folds_perm {Γ : LftCtx} {Ω₁ Ω₂ : Env} (h : Ω₁.folds.Perm Ω₂.folds)
+    (hu : Ω₁.upConstraints = Ω₂.upConstraints := by rfl) :
     Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ :=
   Env.hctx_congr (fun x => by
       rw [Env.hidden_eq_folds, Env.hidden_eq_folds, List.mem_flatMap, List.mem_flatMap]
@@ -1317,7 +1318,7 @@ theorem Env.hctx_eq_of_folds_perm {Γ : LftCtx} {Ω₁ Ω₂ : Env} (h : Ω₁.f
     (fun p => by
       simp only [Env.anchors, List.mem_flatMap]
       exact ⟨fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mp hf, hx⟩,
-        fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mpr hf, hx⟩⟩)
+        fun ⟨f, hf, hx⟩ => ⟨f, h.mem_iff.mpr hf, hx⟩⟩) hu
 
 /-- A write whose new value has the folds of the overwritten one keeps `Γ^Ω`. -/
 theorem EnvWrite.hctx_eq {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
@@ -1338,7 +1339,8 @@ theorem EnvWrite.hctx_eq {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {old new : Val
     anchor pairs). -/
 theorem Env.hctx_eq_of_folds_perm_nil {Γ : LftCtx} {Ω₁ Ω₂ : Env}
     {L : List (List Lifetime × Option Lifetime)}
-    (h : Ω₁.folds.Perm (L ++ Ω₂.folds)) (hL : ∀ f ∈ L, f.1 = []) :
+    (h : Ω₁.folds.Perm (L ++ Ω₂.folds)) (hL : ∀ f ∈ L, f.1 = [])
+    (hu : Ω₁.upConstraints = Ω₂.upConstraints := by rfl) :
     Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ :=
   Env.hctx_congr
     (fun x => by
@@ -1359,7 +1361,7 @@ theorem Env.hctx_eq_of_folds_perm_nil {Γ : LftCtx} {Ω₁ Ω₂ : Env}
         · simp [foldAnchors, hL f hf'] at hx
         · exact ⟨f, hf', hx⟩
       · rintro ⟨f, hf, hx⟩
-        exact ⟨f, h.mem_iff.mpr (List.mem_append_right _ hf), hx⟩)
+        exact ⟨f, h.mem_iff.mpr (List.mem_append_right _ hf), hx⟩) hu
 
 /-- The folds of a value without hidden lifetimes have empty hidden lists. -/
 theorem Value.folds_fst_nil_of_hidden_nil {v : Value} (h : v.hidden = []) :
@@ -1475,9 +1477,12 @@ theorem Env.AllValidLifetimes.anchor_ne {Γ : BC.LftCtx} {Ω : Env} {α : Lifeti
   · exact hα hl
   · exact hαX (List.mem_toFinset.mp hl)
 
-/-- Adding a live lifetime that anchors no fold commutes with the hidden extension. -/
+/-- Adding a live lifetime that anchors no fold and is no upward hidden target commutes with the
+    hidden extension. -/
 theorem Env.hctx_addLive {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
-    (hanch : ∀ p ∈ Ω.anchors, p.1 ≠ α) : Env.hctx (Γ.addLive α) Ω = (Env.hctx Γ Ω).addLive α := by
+    (hanch : ∀ p ∈ Ω.anchors, p.1 ≠ α)
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ≠ α) :
+    Env.hctx (Γ.addLive α) Ω = (Env.hctx Γ Ω).addLive α := by
   apply BC.LftCtx.ext
   · ext x
     change x ∈ insert α Γ.live ∪ Ω.hidden.toFinset ↔ x ∈ insert α (Γ.live ∪ Ω.hidden.toFinset)
@@ -1485,24 +1490,28 @@ theorem Env.hctx_addLive {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
     tauto
   · rfl
   · ext c
-    change c ∈ Γ.constraints ∪ Env.hctxAnchors (Γ.addLive α) Ω ↔
-      c ∈ Γ.constraints ∪ Env.hctxAnchors Γ Ω
-    simp only [Finset.mem_union, Env.mem_hctxAnchors]
+    change c ∈ (Env.hctx (Γ.addLive α) Ω).constraints ↔ c ∈ (Env.hctx Γ Ω).constraints
+    simp only [Env.mem_hctx_constraints]
     constructor
-    · rintro (hc | ⟨hp, hs⟩)
+    · rintro (hc | ⟨hp, hs⟩ | ⟨hcu, hsh, hll, hnh⟩)
       · exact .inl hc
-      · refine .inr ⟨hp, ?_⟩
+      · refine .inr (.inl ⟨hp, ?_⟩)
         rcases hs with hs | hs
         · rcases Finset.mem_insert.mp hs with hs | hs
           · exact absurd hs (hanch _ hp)
           · exact .inl hs
         · exact .inr hs
-    · rintro (hc | ⟨hp, hs⟩)
+      · refine .inr (.inr ⟨hcu, hsh, ?_, hnh⟩)
+        rcases Finset.mem_insert.mp hll with hll | hll
+        · exact absurd hll (hup c hcu)
+        · exact hll
+    · rintro (hc | ⟨hp, hs⟩ | ⟨hcu, hsh, hll, hnh⟩)
       · exact .inl hc
-      · refine .inr ⟨hp, ?_⟩
+      · refine .inr (.inl ⟨hp, ?_⟩)
         rcases hs with hs | hs
         · exact .inl (Finset.mem_insert_of_mem hs)
         · exact .inr hs
+      · exact .inr (.inr ⟨hcu, hsh, Finset.mem_insert_of_mem hll, hnh⟩)
 
 /-- A fresh lifetime that is not hidden and anchors no fold is fresh in `Γ^Ω`. -/
 theorem Env.hctx_fresh {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime} (hfresh : Γ.fresh α)
@@ -1514,15 +1523,16 @@ theorem Env.hctx_fresh {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime} (hfresh : Γ.
   · rcases Finset.mem_union.mp hf with hf | hf
     · exact hfresh.2.1 hf
     · exact hαX (List.mem_toFinset.mp (Env.frz_subset_hidden Γ Ω hf))
-  · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hp, -⟩
+  · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hp, -⟩ | ⟨-, hsh, hll, -⟩
     · exact hfresh.2.2 c hc
     · exact ⟨hanch _ hp, fun he => hαX (he ▸ Env.mem_hidden_of_mem_anchors hp)⟩
+    · exact ⟨fun he => hαX (he ▸ hsh), fun he => hfresh.1 (he ▸ hll)⟩
 
 /-- Ending lifetimes keeps the hidden list of the environment. -/
 theorem Env.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
   unfold Env.hidden
-  obtain ⟨-, h⟩ := h
+  obtain ⟨-, h, -⟩ := h
   generalize Ω.bindings = bs at h ⊢
   generalize Ω'.bindings = bs' at h ⊢
   induction h with

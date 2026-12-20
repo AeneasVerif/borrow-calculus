@@ -265,7 +265,78 @@ theorem Env.LeafStepAtDepthF.simInvariant_cur {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact ⟨hr, hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
         (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
-        ((Value.MbFoldBack_m119D.same hch hnmb hfold hnvar).toK_m126D _)),
+        ((Value.MbFoldBack_m119D.same hch hnmb hfold hnvar).toK_m126D _)
+        (fun hle => absurd hcur (Nat.not_lt.mpr hle)))
+      (hpin2V := by
+        have hp2V₀ : Env.CurHiddenPinned2V Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+        have hwal : Env.WellFormedAndLive D Δ Γ Ω := by
+          simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+        refine hp2V₀.transport ?_ (fun a ha' => by rwa [hf.hidden] at ha')
+          (Env.prot_congr rfl hf.hidden.symm ha.symm).subset
+        rintro ⟨j, P'⟩ ℓ' α₀' a' τ0' τ' w' hr' hcur' ⟨x', r', hb', hal'⟩ -
+        have hrd' : Read r' P' (.mutBorrow ℓ' α₀' (some a') τ0' τ' w') := by
+          cases hr' with
+          | base hl' hrd =>
+              have hlk : (Ω.update i out).lookup j = some r' := by simp [Env.lookup, hb']
+              rw [Option.some.inj (hl'.symm.trans hlk)] at hrd
+              exact hrd
+        have hcur₀ : ¬ Ω.OutsideCurFrame ⟨j, P'⟩ := fun ho => hcur' (by
+          unfold Env.OutsideCurFrame at ho ⊢; rwa [Env.curFrame_bindings_length_update])
+        by_cases hji : j = i
+        · rcases hji with rfl
+          have hlt : j < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+          rw [Env.bindings_update Ω j out hget, List.getElem?_set_self hlt] at hb'
+          obtain ⟨hx', rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+          cases hx'
+          have hrAll : Read root (Q ++ .field k :: P) u :=
+            hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)
+          have hwAll : Write root (Q ++ .field k :: P) u' out :=
+            Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
+          have hwr := Write.reverse_tuD hwAll hrAll
+          obtain ⟨m', hrm', hk'⟩ := Write.read_same_tuD hwr hwAll.readback (fun e => (hch e).symm) hrd'
+          have hm₁ : ∃ w₁, Read root P' (.mutBorrow ℓ' α₀' (some a') τ0' τ' w₁) := by
+            rcases hk' with ⟨-, hmx, -⟩ | hmm | ⟨Z, -, hZ, hwZ⟩
+            · exact absurd hmx.symm (hnmb ℓ' α₀' (some a') τ0' τ' w')
+            · rw [hmm] at hrm'; exact ⟨w', hrm'⟩
+            · obtain ⟨w₁, hw₁⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
+              rw [hw₁] at hrm'; exact ⟨w₁, hrm'⟩
+          obtain ⟨w₁, hm₁⟩ := hm₁
+          have hget' : (Ω.update j out).bindings[j]? = some (.named x, out) := by
+            rw [Env.bindings_update Ω j out hget, List.getElem?_set_self hlt]
+          obtain ⟨-, -, hsub, -, -, -, -, -, -⟩ :=
+            List.Forall₂.rel_of_getElem? hf.bindings.forall₂ hget hget'
+          have hvl : root.VmlLive (Env.hctx Γ Ω) :=
+            VmlLive.of_allValidLifetimes (hwal.allLive _ (List.mem_of_getElem? hget))
+          have hc : Ω.chain a' = (Ω.update j out).chain a' :=
+            Env.chain_congr hf.hidden.symm ha.symm a'
+          obtain ⟨P₂, α₁, τ₁, w₂, hrP₂, hpP₂, hrl⟩ :=
+            (hsub.pinOriginW (fun η => η = a' ∨ η ∈ (Ω.update j out).chain a') hvl).2
+              P' ℓ' α₀' (some a') τ0' τ' w' hrd'
+              (fun Q₁ e Q₂ w_q hP_q hu_q hb_q => hal' Q₁ e Q₂ w_q hP_q hu_q hb_q.1)
+          have hkeep := hf.bindings.keep_of_resKept hinv.toNoP3 hf.res j _ root out hget hget'
+          have hpin₂ : Ω.PinnablePath a' ⟨j, P₂⟩ := by
+            refine ⟨x, root, hget, fun Q₁ e Q₂ w_q hP_q hu_q hblk => ?_⟩
+            rw [hc] at hblk
+            by_cases hid : w_q.resLoanId = none
+            · exact hpP₂ Q₁ e Q₂ w_q hP_q hu_q ⟨hblk, hid⟩
+            · obtain ⟨r_id, hr_id⟩ := Option.ne_none_iff_exists'.mp hid
+              obtain ⟨R₁, e', R₂, u_q', hR_q, hu_q', hr_q'⟩ :=
+                hrl r_id ⟨Q₁, e, Q₂, w_q, hP_q, hu_q, hr_id⟩
+              exact hkeep r_id Q₁ R₁ w_q u_q' hu_q (Value.resLoanFlag_of_pinBlocks hr_id hblk)
+                hu_q' (Value.resLoanFlag_of_not_pinBlocks hr_q' (hal' R₁ e' R₂ u_q' hR_q hu_q'))
+          have hr₁ : EnvRead Ω ⟨j, P'⟩ (.mutBorrow ℓ' α₀' (some a') τ0' τ' w₁) :=
+            .base (by simp [Env.lookup, hget]) hm₁
+          have hr₂ : EnvRead Ω ⟨j, P₂⟩ (.mutBorrow ℓ' α₀' α₁ τ0' τ₁ w₂) :=
+            .base (by simp [Env.lookup, hget]) hrP₂
+          have hPeq : P' = P₂ :=
+            (congrArg Path.projs (hwal.toWellFormed.borrowUnique hr₁ hr₂ rfl rfl)).symm
+          subst hPeq
+          exact ⟨⟨j, P'⟩, ℓ', α₀', τ0', τ', w₁, hr₁, hcur₀, hpin₂⟩
+        · rw [Env.bindings_update Ω i out hget, List.getElem?_set_ne (Ne.symm hji)] at hb'
+          rw [Env.chain_congr hf.hidden ha] at hal'
+          exact ⟨⟨j, P'⟩, ℓ', α₀', τ0', τ', w', .base (by simp [Env.lookup, hb']) hrd', hcur₀,
+            x', r', hb', hal'⟩),
     hto, hf.hidden, ha⟩
 
 /-- **A leaf rewrite at depth of the current frame is a step of the fold's pass** keeping the

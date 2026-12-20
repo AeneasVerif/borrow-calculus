@@ -691,46 +691,48 @@ theorem Env.OuterFormsF.back_noMB_oft {K' : LftCtx} {Ω Ω₁ : Env} {π : Path}
 
 /-! ### Up to the sets of the cyclic values -/
 
-private theorem Env.depthAt_eraseCyclicSets_oft : ∀ (es : List EnvElem) (i : Nat),
-    Env.depthAt (Env.mk es).eraseCyclicSets.elems i = Env.depthAt es i
+private theorem Env.depthAt_eraseCyclicSets_oft (U : Finset BC.LftConstraint) :
+    ∀ (es : List EnvElem) (i : Nat),
+    Env.depthAt (Env.mk es U).eraseCyclicSets.elems i = Env.depthAt es i
   | [], _ => rfl
   | .frame :: es, i => by
-      have ih := Env.depthAt_eraseCyclicSets_oft es i
+      have ih := Env.depthAt_eraseCyclicSets_oft U es i
       simp only [Env.eraseCyclicSets, List.map_cons] at ih ⊢
       simp only [Env.depthAt, ih]
   | .binding _ _ :: _, 0 => rfl
   | .binding _ _ :: es, i + 1 => by
-      have ih := Env.depthAt_eraseCyclicSets_oft es i
+      have ih := Env.depthAt_eraseCyclicSets_oft U es i
       simp only [Env.eraseCyclicSets, List.map_cons] at ih ⊢
       simp only [Env.depthAt, ih]
 
 /-- Equal up to cyclic sets, the frame depths agree. -/
 theorem Env.CyclicSetsEq.frameDepth_oft {Ω Ω' : Env} (heq : Env.CyclicSetsEq Ω Ω') (i : Nat) :
     Ω'.frameDepth i = Ω.frameDepth i := by
-  obtain ⟨es⟩ := Ω
-  obtain ⟨es'⟩ := Ω'
+  obtain ⟨es, U⟩ := Ω
+  obtain ⟨es', U'⟩ := Ω'
   have h := congrArg (fun E : Env => Env.depthAt E.elems i) heq
   simp only [Env.depthAt_eraseCyclicSets_oft] at h
   exact h.symm
 
-private theorem Env.depthAt_dropDeadHidden_oft : ∀ (es : List EnvElem) (i : Nat),
-    Env.depthAt (Env.mk es).dropDeadHidden.elems i = Env.depthAt es i
+private theorem Env.depthAt_dropDeadHidden_oft (U : Finset BC.LftConstraint) :
+    ∀ (es : List EnvElem) (i : Nat),
+    Env.depthAt (Env.mk es U).dropDeadHidden.elems i = Env.depthAt es i
   | [], _ => rfl
   | .frame :: es, i => by
-      have ih := Env.depthAt_dropDeadHidden_oft es i
+      have ih := Env.depthAt_dropDeadHidden_oft U es i
       simp only [Env.dropDeadHidden, List.map_cons] at ih ⊢
       simp only [Env.depthAt, ih]
   | .binding _ _ :: _, 0 => rfl
   | .binding _ _ :: es, i + 1 => by
-      have ih := Env.depthAt_dropDeadHidden_oft es i
+      have ih := Env.depthAt_dropDeadHidden_oft U es i
       simp only [Env.dropDeadHidden, List.map_cons] at ih ⊢
       simp only [Env.depthAt, ih]
 
 /-- The drop of the dead hidden loans keeps the frame depths. -/
 theorem Env.frameDepth_dropDeadHidden_oft (Ω : Env) (i : Nat) :
     Ω.dropDeadHidden.frameDepth i = Ω.frameDepth i := by
-  obtain ⟨es⟩ := Ω
-  exact Env.depthAt_dropDeadHidden_oft es i
+  obtain ⟨es, U⟩ := Ω
+  exact Env.depthAt_dropDeadHidden_oft U es i
 
 /-- The chain exemption along `Env.CyclicSetsEq`. -/
 private theorem Env.InsideFoldedHidingChain.of_cyclicSetsEq_oft {Ω Ω' : Env}
@@ -941,7 +943,7 @@ theorem Env.OuterFormsCarry.write_oft {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {
     (hh : ∀ x, x ∈ Ω'.hidden ↔ x ∈ Ω.hidden) (ha : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) :
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
-    Env.hctx_congr hh ha
+    Env.hctx_congr hh ha (by cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _)
   intro _ _ _ h
   refine Env.OuterFormsF.write_ofc hr hw (by rw [hctx]; exact hsub) hvw (by rw [hctx]; exact hin) hh
     ha ?_ h
@@ -1105,6 +1107,7 @@ theorem Env.OuterFormsCarry.outerWrapAt_oftCT {Ξ Θ : LftCtx} {Ω Ω' : Env} {p
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
     Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+      (by cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _)
   obtain ⟨hrW, hwW⟩ := EnvWrite.wrapAt_insert hk hr hw hrc hwP
   have hbe : (Value.adt T n false h τs (vs.set k f') ηs ζ φ).toBC =
       (Value.adt T n false h τs vs ηs ζ φ).toBC := by
@@ -1299,6 +1302,10 @@ theorem Env.OuterFormsCarry.substCompat_oft {Ξ : LftCtx} {Ω : Env} (σ : Lifet
       rw [Env.hidden_substLifetimes]
       exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
         (fun c hc => absurd hc List.not_mem_nil) hsep⟩
+    (fun c _ _ hnh hm => by
+      rw [Env.hidden_substLifetimes] at hm
+      obtain ⟨η, hη, he⟩ := List.mem_map.mp hm
+      exact hnh (hsep η hη c.longer he.symm ▸ hη))
   rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
   intro k F hF h π ℓ α₀ τ_p_0 τ_p w hd hr hex hhid
   obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
@@ -1323,16 +1330,17 @@ theorem Env.OuterFormsCarry.substCompat_oft {Ξ : LftCtx} {Ω : Env} (σ : Lifet
     · exact Finset.mem_union_right _
         (Env.reach_substLifetimes_of (fun b hb => by rw [hfixL k b (hF hb)]; exact hb) hR)
 
-private theorem Env.depthAt_expandFn_oft (s : SymbolicId) (c : Bool) : ∀ (es : List EnvElem) (i : Nat),
-    Env.depthAt ((Env.mk es).expandFn s c).elems i = Env.depthAt es i
+private theorem Env.depthAt_expandFn_oft (s : SymbolicId) (c : Bool)
+    (U : Finset BC.LftConstraint) : ∀ (es : List EnvElem) (i : Nat),
+    Env.depthAt ((Env.mk es U).expandFn s c).elems i = Env.depthAt es i
   | [], _ => rfl
   | .frame :: es, i => by
-      have ih := Env.depthAt_expandFn_oft s c es i
+      have ih := Env.depthAt_expandFn_oft s c U es i
       simp only [Env.expandFn, List.map_cons] at ih ⊢
       simp only [Env.depthAt, ih]
   | .binding _ _ :: _, 0 => rfl
   | .binding _ _ :: es, i + 1 => by
-      have ih := Env.depthAt_expandFn_oft s c es i
+      have ih := Env.depthAt_expandFn_oft s c U es i
       simp only [Env.expandFn, List.map_cons] at ih ⊢
       simp only [Env.depthAt, ih]
 
@@ -1349,8 +1357,8 @@ theorem Env.OuterFormsCarry.expandFn_oft {Ξ : LftCtx} {Ω : Env} {s : SymbolicI
   obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
   obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
   have hd₀ : k + 1 ≤ Ω.frameDepth π'.pos := by
-    obtain ⟨es⟩ := Ω
-    have he := Env.depthAt_expandFn_oft s c es π'.pos
+    obtain ⟨es, U⟩ := Ω
+    have he := Env.depthAt_expandFn_oft s c U es π'.pos
     unfold Env.frameDepth at hd ⊢
     exact he ▸ hd
   rcases h π' ℓ α₀ τ_p₀_0 τ_p₀ v₀ hd₀ hry (fun hi => hex hi.expandFn)
@@ -1409,15 +1417,20 @@ theorem Env.EndLifetimes.hctx_eq_of_live {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx} {
     simp only [List.mem_toFinset, hh]
   · change Γ'.frozen ∪ Ω'.reach Γ'.frozen = Γ'.frozen ∪ Ω.reach Γ'.frozen
     rw [hreach]
-  · change Γ'.constraints ∪ Env.hctxAnchors Γ' Ω' = Γ'.constraints ∪ Env.hctxAnchors Γ' Ω
+  · change (Γ'.constraints ∪ Env.hctxAnchors Γ' Ω') ∪ Env.hctxUp Γ' Ω' =
+      (Γ'.constraints ∪ Env.hctxAnchors Γ' Ω) ∪ Env.hctxUp Γ' Ω
     congr 1
-    ext c
-    simp only [Env.mem_hctxAnchors, h.mem_anchors, hh, Env.hctx_live, Finset.mem_union,
-      List.mem_toFinset, hl]
-    tauto
+    · congr 1
+      ext c
+      simp only [Env.mem_hctxAnchors, h.mem_anchors, hh, Env.hctx_live, Finset.mem_union,
+        List.mem_toFinset, hl]
+      tauto
+    · ext c
+      simp only [Env.mem_hctxUp, h.2.2, hh]
 
-private theorem Env.depthAt_of_frames_oft : ∀ (es es' : List EnvElem) (i : Nat),
-    (Env.mk es).frames = (Env.mk es').frames → Env.depthAt es' i = Env.depthAt es i
+private theorem Env.depthAt_of_frames_oft (U U' : Finset BC.LftConstraint) :
+    ∀ (es es' : List EnvElem) (i : Nat),
+    (Env.mk es U).frames = (Env.mk es' U').frames → Env.depthAt es' i = Env.depthAt es i
   | [], [], _, _ => rfl
   | [], .frame :: _, _, h => by simp [Env.frames] at h
   | [], .binding _ _ :: _, _, h => by simp [Env.frames] at h
@@ -1425,13 +1438,13 @@ private theorem Env.depthAt_of_frames_oft : ∀ (es es' : List EnvElem) (i : Nat
   | .binding _ _ :: _, [], _, h => by simp [Env.frames] at h
   | .frame :: es, .frame :: es', i, h => by
       simp only [Env.frames, List.map_cons, List.cons.injEq, true_and] at h
-      simp only [Env.depthAt, Env.depthAt_of_frames_oft es es' i h]
+      simp only [Env.depthAt, Env.depthAt_of_frames_oft U U' es es' i h]
   | .frame :: _, .binding _ _ :: _, _, h => by simp [Env.frames] at h
   | .binding _ _ :: _, .frame :: _, _, h => by simp [Env.frames] at h
   | .binding _ _ :: _, .binding _ _ :: _, 0, _ => rfl
   | .binding _ _ :: es, .binding _ _ :: es', i + 1, h => by
       simp only [Env.frames, List.map_cons, List.cons.injEq, true_and] at h
-      simp only [Env.depthAt, Env.depthAt_of_frames_oft es es' i h]
+      simp only [Env.depthAt, Env.depthAt_of_frames_oft U U' es es' i h]
 
 /-- **The BC `End` transform of the whole environment** (`Reorg-EndLifetimes`' metadata End): a
     subject after it is the End of a subject before it (same loan and initial lifetime, at the same
@@ -1444,7 +1457,9 @@ theorem Env.OuterFormsCarry.endLifetimes_oft {Ξ : LftCtx} {Ω Ω' : Env} {allow
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Ξ Ω) ∅ allowDead)
     (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') (hL : ∀ k, L k ⊆ Ξ.live) :
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
-  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
+  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' :=
+    let ⟨hfr, hbd, _⟩ := Env.EndLifetimes.iff_hctx.mp hend
+    ⟨hfr, hbd⟩
   have hch : ∀ β, ∀ η ∈ Env.chain Ω β, η ∈ Env.chain Ω' β := by
     classical
     intro β η hη
@@ -1456,10 +1471,10 @@ theorem Env.OuterFormsCarry.endLifetimes_oft {Ξ : LftCtx} {Ω Ω' : Env} {allow
   obtain ⟨src, hsrc', hendv⟩ := hrel.read_right hr
   obtain ⟨σ_p_0, σ_p, w, rfl, -, hendp, hendc⟩ := hendv.mutBorrow_right_inv
   have hd₀ : k + 1 ≤ Ω.frameDepth π.pos := by
-    obtain ⟨es⟩ := Ω
-    obtain ⟨es'⟩ := Ω'
+    obtain ⟨es, U⟩ := Ω
+    obtain ⟨es', U'⟩ := Ω'
     unfold Env.frameDepth at hd ⊢
-    rwa [Env.depthAt_of_frames_oft es es' π.pos hrel.1] at hd
+    rwa [Env.depthAt_of_frames_oft U U' es es' π.pos hrel.1] at hd
   rcases h π ℓ α₀ σ_p_0 σ_p w hd₀ hsrc'
       (fun hi => hex (Env.InsideFoldedHidingChain.transport (hch α₀)
         (fun β hβ => hrel.insideFoldedHiding hβ) hi))
@@ -1549,10 +1564,10 @@ theorem Env.OuterFormsF.pointwise_oft {K K' : LftCtx} {F : Finset Lifetime} {k :
   obtain ⟨c, hrc, hto⟩ := hmb hR hrd'
   have hr₀ : EnvRead Ω π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p c) := .base hlr hrc
   have hd₀ : k ≤ Ω.frameDepth π'.pos := by
-    obtain ⟨es⟩ := Ω
-    obtain ⟨es'⟩ := Ω'
+    obtain ⟨es, U⟩ := Ω
+    obtain ⟨es', U'⟩ := Ω'
     unfold Env.frameDepth at hd ⊢
-    rwa [Env.depthAt_of_frames_oft es es' π'.pos hfr] at hd
+    rwa [Env.depthAt_of_frames_oft U U' es es' π'.pos hfr] at hd
   have hex₀ : ¬ Ω.InsideFoldedHidingChain π' α₀ := by
     rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hη⟩
     have hne : ηs ≠ [] := by
@@ -1581,7 +1596,7 @@ theorem Env.OuterFormsCarry.initialPreparation_oft {Γ : LftCtx} {Ω Ω' : Env}
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   have ha := h.refinement.anchors_iff hD
   have hctx : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
-    Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) ha
+    Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) ha h.refinement.upConstraints_eq
   intro _ _ _ hk
   rw [hctx]
   refine Env.OuterFormsF.pointwise_oft (R := LLBCA.InitialViews D Δ (Env.hctx Γ Ω))
@@ -1608,7 +1623,7 @@ theorem Env.OuterFormsCarry.cyclicPreparation_oft {Γ : LftCtx} {Ω Ω' : Env}
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   have ha := h.refinement.anchors_iff hD
   have hctx : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
-    Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) ha
+    Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) ha h.refinement.upConstraints_eq
   let R : Value → Value → Prop := fun v v' => LLBCA.CyclicRepr D Δ (Env.hctx Γ Ω) v v' ∧
     CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v v' ∧ v.WellFormed D Δ (Env.hctx Γ Ω) ∅ false
   have hb : ∀ i : Nat, Option.Rel (fun p q : Binder × Value => p.1 = q.1 ∧ R p.2 q.2)
@@ -2063,7 +2078,9 @@ theorem ReorgEnd.tcK_mbKeepProt_oft {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
   have haf : a ∉ Γs.frozen := fun h => hanot (hinvf.group.frozen_live h)
   have hgate : Env.G2Gate Γs Ω₀ α₀ a :=
     ⟨List.mem_toFinset.mpr hh, fun h => hah (List.mem_toFinset.mp h), haf⟩
-  have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group hbatch hpre hF hSl
+  have h := ReorgEnd.p2kFormsRest_run_m21 hinv₀ hinvf.group
+    (fun c hc => hinvf.upWf.2 c ((ReorgEnd.upConstraints_eq (htr.trans hpost.toReorgEnd)).symm ▸ hc))
+    hbatch hpre hF hSl
     (Env.ClassKillFormsMovingRest.g2_m223A hSl.2.2)
     π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnv)
     ⟨Env.outsideCurFrame_of_depth hdep, a, rfl, hgate⟩

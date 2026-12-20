@@ -597,8 +597,6 @@ theorem Env.RealStepClass_m75D.ff_m490B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.RealStepClass_m75D D Δ Γ Ω Ω')
     (hff : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω' := by
   obtain ⟨-, -, hrel⟩ := h.realStep hs
-  have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hrel.2.1]) (fun q => by rw [hrel.2.2.1])
   have hd : Env.StepFF_m490B D Δ Γ Ω Ω' := by
     cases h with
     | dr _ hF => exact hF hff
@@ -609,6 +607,13 @@ theorem Env.RealStepClass_m75D.ff_m490B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     | rewriteK _ _ _ _ _ hF => exact hF hff
     | rewriteAt _ _ _ _ hF => exact hF hff
     | toBCRewrite _ _ _ _ hF => exact hF hff
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    rcases hd with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl⟩
+    · rfl
+    · rfl
+  have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hrel.2.1]) (fun q => by rw [hrel.2.2.1]) hu
   exact hd.ff hff hW
 
 /-! ## The whole EC `sim_inv` across a restricted rewrite -/
@@ -631,7 +636,11 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors)
-    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
+    (hkept : N.ResKept u)
+    (hmb : ∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨hr, hs', hrel⟩ := h.realStep_m68D hs hre hkept
@@ -655,13 +664,15 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     ⟨hI.core, hI.closedCycles, hI.borrowDepAcyclic, hI.hiddenWf, hI.hiddenPinned, hI.pinnedLinks,
       hI.frozenKillSteps, hI.outerRevealedCovered, hI.anchorsContained, hI.varFrozen,
       hI.hiddenPinned2, hI.anchorsAcyclic, hI.frozenKillSteps2, hI.pmbAnchorsHidden,
-      hI.phiFoldExists, hI.outerProtForms, hI.frozenKillStepsRef, hI.hiddenWfHeld⟩
+      hI.phiFoldExists, hI.outerProtForms, hI.frozenKillStepsRef, hI.hiddenWfHeld,
+      hI.upWf, hI.curHiddenPinned2V, hI.heldHiddenPinned2V⟩
   have hno' := hf.simInvariantKeptNoP3 hno hrest (fun _ => False)
     (fun π' ℓ α₀ α τ_p_0 τ_p w' hpos _ hout _ _ => by
       have h1 : (Ω.update i out).curFrame.bindings.length ≤ π'.pos := hout
       rw [hlen, hpos] at h1
       exact absurd h1 (by omega))
     (fun hle => absurd hcur (by omega))
+    (fun _ => hf.curHiddenPinned2V_of_writeMb hno hget hrAll hwAll hmb)
   have hout : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => hrest j (by omega)
   have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
@@ -676,9 +687,10 @@ theorem Env.FoldFieldRewrite.keepsEC_of_reorg_m75D {Δ : TyVarCtx} {Γ : BC.LftC
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_⟩, hrel⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_,
+    hno'.upWf, hno'.curHiddenPinned2V, Env.HeldHiddenPinned2V.nil Γ _⟩, hrel⟩
   · rw [hc]
-    exact hs'.2.2.2.2.2.2
+    exact hs'.2.2.2.2.2.2.1
   · rw [hc]
     exact hs'.2.2.2.2.2.1
   · rw [hc]
@@ -719,10 +731,15 @@ theorem Env.FoldFieldRewrite.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y)
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
+    (hkept : N.ResKept u)
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
   have hs := hI.realState_m68D
-  h.keepsEC_of_reorg_m75D hI (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc) hkept hfva
+  h.keepsEC_of_reorg_m75D hI (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hxr hanc) hkept
+    (fun _ ℓ α₀ a τ_p_0 τ_p w' hr =>
+      (hxr hr).elim (fun h' => absurd rfl (h'.1 ℓ α₀ (some a) τ_p_0 τ_p w'))
+        (fun ⟨R', hR'⟩ => ⟨R', w', hR'⟩))
+    hfva
 
 /-- **D-RES keeps the EC `sim_inv`, given `fks_view_all` of the target** (class `dres`). -/
 theorem Env.FoldResFlipStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -732,7 +749,11 @@ theorem Env.FoldResFlipStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
   have hs := hI.realState_m68D
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
   obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, h⟩ := h
-  exact h.keepsEC_of_reorg_m75D hI hre (fun r hr => by simp_all [Value.resFalseLoans]) hfva
+  exact h.keepsEC_of_reorg_m75D hI hre (fun r hr => by simp_all [Value.resFalseLoans])
+    (fun R ℓ' α₀' a τ_p_0 τ_p' w' hr => by
+      obtain ⟨R', hR', -⟩ := Value.MbFoldBack_m119D.resFlip_m119D.1 R ℓ' α₀' a τ_p_0 τ_p' w' hr
+      exact ⟨R', w', hR'⟩)
+    hfva
 
 /-- **ARL-WRAP keeps the EC `sim_inv`, given `fks_view_all` of the target** (class `arl`). -/
 theorem Env.FoldArlWrapStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -742,7 +763,11 @@ theorem Env.FoldArlWrapStep.keepsEC_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
   have hs := hI.realState_m68D
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
   obtain ⟨N, α', τ_p', τ_c', β', X, h⟩ := h
-  exact h.keepsEC_of_reorg_m75D hI hre (fun r hr => by simpa [Value.resFalseLoans] using hr) hfva
+  exact h.keepsEC_of_reorg_m75D hI hre (fun r hr => by simpa [Value.resFalseLoans] using hr)
+    (fun R ℓ' α₀' a τ_p_0 τ_p' w' hr => by
+      obtain ⟨R', hR', -⟩ := Value.MbFoldBack_m119D.arlWrap_m119D.1 R ℓ' α₀' a τ_p_0 τ_p' w' hr
+      exact ⟨R', w', hR'⟩)
+    hfva
 
 end BorrowCheck.LLBCA
 

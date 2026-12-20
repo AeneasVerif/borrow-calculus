@@ -1356,6 +1356,162 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     position visible in its root: the residual kill-steps come from
     `RetargetedBindings.residualKillStepsOn` with `S = {π.pos}`
     (`reports/bc3-hcs-design-v17.md` R24.2, consumer (iii-c)). -/
+theorem Write.viewKept_of_visible {Γ : LftCtx} :
+    ∀ {P : PathElems} {root old new out : Value},
+      Write root P new out → Read root P old → root.VisibleAlong P →
+      old.ViewKept Γ new → root.ViewKept Γ out
+  | [], _, _, _, _, hw, hr, _, hvk => by
+      have he := Write.det hw (.base rfl rfl)
+      subst he
+      cases Read.det hr (.base rfl rfl)
+      exact hvk
+  | e :: P, root, old, new, out, hw, hr, hvis, hvk => by
+      obtain ⟨c, hce, hcv⟩ := Value.visibleAlong_cons.mp hvis
+      obtain ⟨c₁, hc₁, hrc⟩ := Read.cons_iff.mp hr
+      cases hw with
+      | base hne => cases hne
+      | var h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | derefBox h1 h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          simp only [Value.visibleChildAt, Option.some.injEq] at hce
+          simp only [Value.childAt, Option.some.injEq] at hc₁
+          subst hce hc₁
+          exact Value.ViewKept.of_box (Write.viewKept_of_visible hw' hrc hcv hvk)
+      | derefMutBorrow h1 h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          simp only [Value.visibleChildAt, Option.some.injEq] at hce
+          simp only [Value.childAt, Option.some.injEq] at hc₁
+          subst hce hc₁
+          exact Value.ViewKept.of_mutBorrow (Write.viewKept_of_visible hw' hrc hcv hvk)
+      | cyclicMutBorrow h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | pinnedMutBorrow h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | virtualMutLoan h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | fakeMutLoan h1 h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          simp only [Value.visibleChildAt, Option.some.injEq] at hce
+          simp only [Value.childAt, Option.some.injEq] at hc₁
+          subst hce hc₁
+          exact Value.ViewKept.of_fakeMutLoan (Write.viewKept_of_visible hw' hrc hcv hvk)
+      | bot h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | deadMutBorrow h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | deadShrBorrow h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | shrLoan h1 h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          simp only [Value.visibleChildAt, Option.some.injEq] at hce
+          simp only [Value.childAt, Option.some.injEq] at hc₁
+          subst hce hc₁
+          exact Value.ViewKept.of_shrLoan (Write.viewKept_of_visible hw' hrc hcv hvk)
+      | activatedResBorrow h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | @resLoan _ _ _ _ _ res _ _ _ _ _ _ _ _ _ _ _ h1 h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          cases res with
+          | false => simp [Value.visibleChildAt] at hce
+          | true =>
+              simp only [Value.visibleChildAt, Option.some.injEq] at hce
+              simp only [Value.childAt, Option.some.injEq] at hc₁
+              subst hce hc₁
+              exact Value.ViewKept.of_resLoanTrue (Write.viewKept_of_visible hw' hrc hcv hvk)
+      | activatedResLoan h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | cyclicResLoan h1 _ _ _ =>
+          subst h1; cases e with | _ => simp [Value.visibleChildAt] at hce
+      | @fieldTuple _ _ _ w w' vs k _ _ h1 hget h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          simp only [Value.visibleChildAt, hget, Option.some.injEq] at hce
+          simp only [Value.childAt, hget, Option.some.injEq] at hc₁
+          subst hce hc₁
+          refine Value.ViewKept.of_tuple (by simp) fun j hj hj' => ?_
+          by_cases hjk : j = k
+          · subst hjk
+            rw [List.getElem_set_self]
+            have hget' : vs[j] = w := (List.getElem?_eq_some_iff.mp hget).2
+            rw [hget']
+            exact Write.viewKept_of_visible hw' hrc hcv hvk
+          · rw [List.getElem_set_ne (Ne.symm hjk)]
+            exact Value.ViewKept.refl Γ vs[j]
+      | @fieldAdt _ _ _ w w' T n cons hdr τs vs ηs ζ φ k _ _ h1 hget h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          cases cons with
+          | false => simp [Value.visibleChildAt] at hce
+          | true =>
+              simp only [Value.visibleChildAt, hget, Option.some.injEq] at hce
+              simp only [Value.childAt, hget, Option.some.injEq] at hc₁
+              subst hce hc₁
+              refine Value.ViewKept.of_fields (fun _ _ _ _ _ _ he => by cases he)
+                (fun _ => rfl) (fun _ => rfl)
+                (fun e he => by cases e with | field j => exact absurd rfl (he j) | _ => rfl)
+                List.length_set.symm
+                (fun _ hf => by
+                  rcases hf with ⟨_, _, _, _, _, _, _, _, h, -⟩
+                  cases h)
+                id (fun ⟨_, hr⟩ => by simp [Value.resLoanFlag] at hr)
+                (fun _ j hj _ ho => by simp only [Value.InOpenBC, List.getElem?_eq_getElem hj] at ho; exact ho)
+                (fun _ j hj' _ _ ho => by simp only [Value.InOpenBC, List.getElem?_eq_getElem hj']; exact ho)
+                fun j hj hj' => ?_
+              by_cases hjk : j = k
+              · subst hjk
+                rw [List.getElem_set_self]
+                have hget' : vs[j] = w := (List.getElem?_eq_some_iff.mp hget).2
+                rw [hget']
+                exact Write.viewKept_of_visible hw' hrc hcv hvk
+              · rw [List.getElem_set_ne (Ne.symm hjk)]
+                exact Value.ViewKept.refl Γ vs[j]
+      | @fieldVariants _ _ _ w w' T n τs vs V k _ _ h1 hget h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          have ⟨hnl, hce'⟩ : n < V.length ∧ vs[k]? = some c := by
+            simpa [Value.visibleChildAt] using hce
+          rw [hget, Option.some.injEq] at hce'
+          simp only [Value.childAt, hget, Option.some.injEq] at hc₁
+          subst hce' hc₁
+          refine Value.ViewKept.of_variants hnl (by simp) fun j hj hj' => ?_
+          by_cases hjk : j = k
+          · subst hjk
+            rw [List.getElem_set_self]
+            have hget' : vs[j] = w := (List.getElem?_eq_some_iff.mp hget).2
+            rw [hget']
+            exact Write.viewKept_of_visible hw' hrc hcv hvk
+          · rw [List.getElem_set_ne (Ne.symm hjk)]
+            exact Value.ViewKept.refl Γ vs[j]
+      | ifThenElse h1 h2 h3 hw' =>
+          subst h1 h3
+          cases h2
+          simp only [Value.visibleChildAt, Option.some.injEq] at hce
+          simp only [Value.childAt, Option.some.injEq] at hc₁
+          subst hce hc₁
+          exact Value.ViewKept.of_ifThenElse (Write.viewKept_of_visible hw' hrc hcv hvk)
+
+theorem BindingsViewKept.update {Γ : LftCtx} {Ω : Env} {i : Nat} {b : Binder}
+    {root out : Value} (hget : Ω.bindings[i]? = some (b, root))
+    (hvk : root.ViewKept Γ out) :
+    BindingsViewKept Γ Ω.bindings (Ω.update i out).bindings := by
+  unfold BindingsViewKept
+  rw [Env.bindings_update Ω i out hget]
+  refine List.forall₂_iff_get.mpr ⟨by simp, fun j hj hj' => ?_⟩
+  by_cases hji : j = i
+  · subst hji
+    simp only [List.get_eq_getElem, List.getElem_set_self]
+    have hget' : Ω.bindings[j] = (b, root) := (List.getElem?_eq_some_iff.mp hget).2
+    rw [hget']
+    exact hvk
+  · simp only [List.get_eq_getElem, List.getElem_set_ne (Ne.symm hji)]
+    exact Value.ViewKept.refl Γ _
+
 theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -1374,6 +1530,7 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
     (hbotFree : PathElem.bot ∉ π.projs) (hac : old.ACKept new)
     (hff : old.FoldFieldsKept new)
+    (hvk : old.ViewKept (Env.hctx Γ Ω) new)
     (hvis : ∀ root, Ω.lookup π.pos = some root → root.VisibleAlong π.projs) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -1444,10 +1601,43 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     | base _ _ hΩ =>
         subst hΩ
         exact Env.outFrames_update_of_lt_cur_kst Ω _ _ hlt
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    cases hwrite with
+    | base _ _ hΩ => subst hΩ; rfl
+  have hvkB : BindingsViewKept (Env.hctx Γ Ω) Ω.bindings Ω'.bindings := by
+    cases hwrite with
+    | base hlook hw hΩ =>
+        subst Ω'
+        obtain ⟨⟨b, r⟩, hget, hr⟩ := Option.map_eq_some_iff.mp hlook
+        simp only at hr
+        subst r
+        exact BindingsViewKept.update hget
+          (Write.viewKept_of_visible hw (hread _ hlook).toRead (hvis _ hlook) hvk)
+  have hup' : Env.UpWf Γ Ω' := by
+    refine (show Env.UpWf Γ Ω by simpa only [Env.consAnonList_nil] using hinv.upWf).congr
+      (by rw [hu]) (fun _ h => heq.symm ▸ h) (fun _ h => hbindings.anchors_eq ▸ h) ?_
+    cases hwrite with
+    | @base root _ hlook hw hΩ =>
+        subst Ω'
+        obtain ⟨⟨b, r⟩, hget, hr⟩ := Option.map_eq_some_iff.mp hlook
+        simp only at hr
+        subst r
+        intro y v' hb β hβ
+        rw [Env.bindings_update Ω π.pos _ hget] at hb
+        obtain ⟨j, hgetj⟩ := List.mem_iff_getElem?.mp hb
+        by_cases hjp : j = π.pos
+        · subst hjp
+          have hltj : π.pos < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
+          rw [List.getElem?_set_self hltj] at hgetj
+          cases hgetj
+          exact ⟨y, root, List.mem_of_getElem? hget,
+            Write.toBC_lifetimes_mono hw (hread _ hlook).toRead hlft hβ⟩
+        · rw [List.getElem?_set_ne (Ne.symm hjp)] at hgetj
+          exact ⟨y, v', List.mem_of_getElem? hgetj, hβ⟩
   have hdo : Env.OuterProtForms D Δ Γ Ω' :=
     Env.OuterProtForms.of_outerSame (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)
       hwrite.curFrame_bindings_length hout
-      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq])
+      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]) hu
   -- the stored landing clauses likewise (no row `Env.SimKitOpen.subtypeRetarget`, round m197A)
   have hland := hinv.outerSame_m197A hwrite.curFrame_bindings_length hout
     (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq])
@@ -1455,12 +1645,12 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     hwrite.curFrame_bindings_length
     (hinv.outerRevealedCovered.envWrite_of_lt_hctx hwrite hlt (fun a => by
       simp only [Env.consAnonList_nil, heq])
-      (by simpa only [Env.consAnonList_nil] using hbindings.hctx_eq))
-    hresB {π.pos} hrest hder
+      (by simpa only [Env.consAnonList_nil] using hbindings.hctx_eq hu))
+    hresB hvkB hview {π.pos} hrest hder
     (.of_curFrame hwrite.curFrame_bindings_length fun j hj => (Finset.mem_singleton.mp hj) ▸ hlt)
     hdo (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv hwrite.curFrame_bindings_length hout
-      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
+      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]) hu)
     /- round m248B: `outer_unexposed` (a current-frame write) -/
     (houf := fun _ => hinv.outerUnexposed_outerSame_m248B hwrite.curFrame_bindings_length hout
       (fun p => by rw [hbindings.anchors_eq]))
@@ -1468,7 +1658,7 @@ theorem EnvWrite.retarget_preservesOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (hnff := fun _ => hinv.outerNFSyn_outerSame_m354A hwrite.curFrame_bindings_length hout
       (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
     (hmbf := fun _ => hinv.outerMbSyn_outerSame_m367B hwrite.curFrame_bindings_length hout
-      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq]))
+      (fun a => by rw [heq]) (fun p => by rw [hbindings.anchors_eq])) hup' hu
 
 end BorrowCheck.LLBCA
 

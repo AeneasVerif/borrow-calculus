@@ -50,18 +50,15 @@ theorem Env.FksViewHidUnprot_m112D.rewriteCF_m590A {Δ : TyVarCtx} {Γ : BC.LftC
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   have hgeti : (Ω.update i out).bindings[i]? = some (.named x, out) := by
     rw [hbind, List.getElem?_set_self hlt]
-  intro π_b ℓ α₀ a τ_p_0 τ_p w' hrd hvis hh hnp ha hf
-  rw [hPr] at hnp
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hrd hvis hne hcase
   rw [hK]
-  have hhl : α₀ ∈ Ω.hidden := (hH α₀).mp (List.mem_toFinset.mp hh)
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := List.mem_toFinset.mpr hhl
   /- a fold of the new binding hiding the chain gives the target's exemption -/
-  have hfi : ∀ {S' : PathElems}, out.InsideFoldedHidingIn α₀ (Env.chain Ω α₀) S' →
-      (Ω.update i out).InsideFoldedHidingChain ⟨i, S'⟩ α₀ := fun hin =>
+  have hfi : ∀ {z : Lifetime} {S' : PathElems}, out.InsideFoldedHidingIn z (Env.chain Ω z) S' →
+      (Ω.update i out).InsideFoldedHidingChain ⟨i, S'⟩ z := fun hin =>
     Env.insideFoldedHidingChain_iff_value.mpr ⟨_, out, hgeti, by rw [hC]; exact hin⟩
   /- a fold of the old binding hiding the chain -/
-  have hfo : ∀ {S' : PathElems}, Ω.InsideFoldedHidingChain ⟨i, S'⟩ α₀ →
-      root.InsideFoldedHidingIn α₀ (Env.chain Ω α₀) S' := fun hi => by
+  have hfo : ∀ {z : Lifetime} {S' : PathElems}, Ω.InsideFoldedHidingChain ⟨i, S'⟩ z →
+      root.InsideFoldedHidingIn z (Env.chain Ω z) S' := fun hi => by
     obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
     have hb₀' : Ω.bindings[i]? = some (b₀, v₀) := hb₀
     rw [hget] at hb₀'
@@ -77,51 +74,78 @@ theorem Env.FksViewHidUnprot_m112D.rewriteCF_m590A {Δ : TyVarCtx} {Γ : BC.LftC
     have hrd'' : Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := hrd'
     by_cases hS : ∀ T, S ≠ π ++ T
     · obtain ⟨r, hrd0, hrel⟩ := hW.read_back_nonext hr hS hrd''
-      have hnf₀ : ¬ Ω.InsideFoldedHidingChain ⟨k, S⟩ α₀ := fun hi =>
-        hf (hfi ((hfo hi).nonext_m77B hW hr hS))
       rcases hrel with hrr | ⟨T, hπ, hwr, -⟩
       · subst hrr
         refine h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w' (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩)
-          ?_ hh₀ hnp ha hnf₀
-        rintro ⟨y, v, hv, hvv⟩
-        have hv' : Ω.bindings[k]? = some (.named y, v) := hv
-        rw [hget] at hv'
-        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
-        exact hvis ⟨x, out, hgeti, (hW.visibleAlong_nonext hS).mpr hvv⟩
+          ?_ hne ?_
+        · rintro ⟨y, v, hv, hvv⟩
+          have hv' : Ω.bindings[k]? = some (.named y, v) := hv
+          rw [hget] at hv'
+          obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
+          exact hvis ⟨x, out, hgeti, (hW.visibleAlong_nonext hS).mpr hvv⟩
+        · rcases hcase with ⟨hh, hnp, hf⟩ | ⟨hh, hnp, hf⟩
+          · rw [hPr] at hnp
+            exact .inl ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)), hnp,
+              fun hi => hf (hfi ((hfo hi).nonext_m77B hW hr hS))⟩
+          · rw [hPr] at hnp
+            exact .inr ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)), hnp,
+              fun hi => hf (hfi ((hfo hi).nonext_m77B hW hr hS))⟩
       · /- a strict ancestor of the rewritten node: no subject by (CF) -/
         exfalso
         cases T with
         | nil => exact hS [] (by simpa using hπ.symm)
         | cons e T' =>
             obtain ⟨w, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwr
-            exact hnf₀ (hcf ⟨k, S⟩ (e :: T') ℓ α₀ (some a) τ_p_0 τ_p w
+            have hcf0 := hcf ⟨k, S⟩ (e :: T') ℓ α₀ (some a) τ_p_0 τ_p w
               (by simp only [hπ]; rfl) (List.cons_ne_nil _ _)
-              (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩) hhl hnp)
+              (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩)
+            rcases hcase with ⟨hh, hnp, hf⟩ | ⟨hh, hnp, hf⟩
+            · rw [hPr] at hnp
+              exact hf (hfi ((hfo (hcf0.1 ((hH α₀).mp (List.mem_toFinset.mp hh)) hnp)).nonext_m77B
+                hW hr hS))
+            · rw [hPr] at hnp
+              exact hf (hfi ((hfo (hcf0.2 a rfl ((hH a).mp (List.mem_toFinset.mp hh))
+                hnp)).nonext_m77B hW hr hS))
     · push Not at hS
       obtain ⟨T, rfl⟩ := hS
       obtain ⟨m, hm, hmT⟩ := Read.split hrd''
       rw [Read.det hm hW.readback] at hmT
       obtain ⟨R', w, hR', htr, hback⟩ := hmb.1 T ℓ α₀ a τ_p_0 τ_p w' hmT
       refine htr _ (h ⟨k, π ++ R'⟩ ℓ α₀ a τ_p_0 τ_p w
-        (EnvRead.iff_bindings.mpr ⟨_, root, hget, hr.append hR'⟩) ?_ hh₀ hnp ha
-        fun hi => hf (hfi ((hfo hi).back_ext_m119D hW hr (hback _))))
-      rintro ⟨y, v, hv, hvv⟩
-      have hv' : Ω.bindings[k]? = some (.named y, v) := hv
-      rw [hget] at hv'
-      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
-      exact hnvN R' ℓ α₀ (some a) τ_p_0 τ_p w hR' hvv
-  · have hne : (Ω.update i out).bindings[k]? = Ω.bindings[k]? := by
+        (EnvRead.iff_bindings.mpr ⟨_, root, hget, hr.append hR'⟩) ?_ hne ?_)
+      · rintro ⟨y, v, hv, hvv⟩
+        have hv' : Ω.bindings[k]? = some (.named y, v) := hv
+        rw [hget] at hv'
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
+        exact hnvN R' ℓ α₀ (some a) τ_p_0 τ_p w hR' hvv
+      · rcases hcase with ⟨hh, hnp, hf⟩ | ⟨hh, hnp, hf⟩
+        · rw [hPr] at hnp
+          exact .inl ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)), hnp,
+            fun hi => hf (hfi ((hfo hi).back_ext_m119D hW hr (hback α₀ _)))⟩
+        · rw [hPr] at hnp
+          exact .inr ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)), hnp,
+            fun hi => hf (hfi ((hfo hi).back_ext_m119D hW hr (hback a _)))⟩
+  · have hne' : (Ω.update i out).bindings[k]? = Ω.bindings[k]? := by
       rw [hbind, List.getElem?_set_ne (Ne.symm hki)]
     have hb'' : Ω.bindings[k]? = some (b', u') := by
-      rw [← hne]
+      rw [← hne']
       exact hb'
+    have hfold_fwd : ∀ z, Ω.InsideFoldedHidingChain ⟨k, S⟩ z →
+        (Ω.update i out).InsideFoldedHidingChain ⟨k, S⟩ z := fun z hi => by
+      obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
+      refine Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩
+      · exact (show (Ω.update i out).bindings[(⟨k, S⟩ : Path).pos]? = _ from hne').trans hb₀
+      · rw [hC]
+        exact hin
     refine h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w' (EnvRead.iff_bindings.mpr ⟨b', u', hb'', hrd'⟩)
-      (fun ⟨y, v, hv, hvv⟩ => hvis ⟨y, v, hne.trans hv, hvv⟩) hh₀ hnp ha fun hi => ?_
-    obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
-    refine hf (Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩)
-    · exact (show (Ω.update i out).bindings[(⟨k, S⟩ : Path).pos]? = _ from hne).trans hb₀
-    · rw [hC]
-      exact hin
+      (fun ⟨y, v, hv, hvv⟩ => hvis ⟨y, v, hne'.trans hv, hvv⟩) hne ?_
+    rcases hcase with ⟨hh, hnp, hf⟩ | ⟨hh, hnp, hf⟩
+    · rw [hPr] at hnp
+      exact .inl ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)), hnp,
+        fun hi => hf (hfold_fwd α₀ hi)⟩
+    · rw [hPr] at hnp
+      exact .inr ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)), hnp,
+        fun hi => hf (hfold_fwd a hi)⟩
 
 /-! ## The carries of the FF-NORM write -/
 
@@ -146,20 +170,76 @@ theorem outBindings_m590A (h : Env.ExitFFNormStep_m590A D Δ Γ Ω Ω') :
 theorem endKit_m590A (hk : Env.EndKit_m196C D Δ Γ Ω) (hcore : Env.SimInvariantCore D Δ Γ Ω)
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
     (h : Env.ExitFFNormStep_m590A D Δ Γ Ω Ω') : Env.EndKit_m196C D Δ Γ Ω' := by
-  obtain ⟨i, x, root, out, W, T, n, αs, θ₀, τs, vs, vs', φ, hget, hi, -, hnvW, hrK, hwK, -, -, -,
-    -, -, hrider, hcf, rfl⟩ := h
+  obtain ⟨i, x, root, out, W, T, n, αs, θ₀, τs, vs, vs', φ, hget, hi, -, hnvW, hrK, hwK, htup, -,
+    -, -, -, hrider, hcf, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hanc' : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
   have hHid : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
   refine ⟨hk.loansLandedOuter.updateCur_m350B hget hi hHid hanc',
     hk.promiseLandedOuter.updateCur_m350B hget hi hHid hanc',
     hk.simKitKS.updateCur_m561A hcore.visNS_m216A hl hi hhid hanc',
-    hk.fksViewHidUnprot.rewriteCF_m590A hcf hget hHid hanc' ?_ hrK hwK hrider⟩
-  intro R' ℓ α₀ α τ_p_0 τ_p w hR' hv
-  cases R' with
-  | nil => cases hR'.det (.base rfl rfl)
-  | cons e R' =>
-      exact Value.not_visibleAlong_folded_m590A e R' ((Read.visibleAlong_append hrK _).mp hv).2
+    hk.fksViewHidUnprot.rewriteCF_m590A hcf hget hHid hanc' ?_ hrK hwK hrider,
+    hk.curHiddenPinned2V.writeOfSub_m216A hget hrK hwK hhid hanc'
+      fun U ℓ α₀ b τ0 τp w hmU hal hcur hb => ?_⟩
+  · intro R' ℓ α₀ α τ_p_0 τ_p w hR' hv
+    cases R' with
+    | nil => cases hR'.det (.base rfl rfl)
+    | cons e R' =>
+        exact Value.not_visibleAlong_folded_m590A e R' ((Read.visibleAlong_append hrK _).mp hv).2
+  · cases U with
+    | nil => cases Read.det (.base rfl rfl) hmU
+    | cons e U' =>
+        have hrt' : Read (.tuple vs') (e :: U') (.mutBorrow ℓ α₀ (some b) τ0 τp w) :=
+          Value.read_adt_tuple_m574B.mp hmU
+        obtain ⟨_, y, hry, hvy⟩ := Value.VGE_m123D.read_back (e :: U') htup hrt'
+        obtain ⟨_, u₀, rfl, -⟩ := Value.VGE_m123D.inv_mutBorrow hvy
+        have hr₀ : Read root (W ++ e :: U') (.mutBorrow ℓ α₀ (some b) τ0 τp u₀) :=
+          hrK.append (Value.read_adt_tuple_m574B.mpr hry)
+        have htupPin' : (Value.tuple vs').PinnableAlong (fun η => η = b ∨ η ∈ Ω.chain b) (e :: U') := by
+          intro P₁ e₁ P₂ y₁ hP₁ hy₁ hbl
+          cases P₁ with
+          | nil =>
+              cases Read.det hy₁ (.base rfl rfl)
+              simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbl
+          | cons e₂ P₁' =>
+              exact hal (W ++ e₂ :: P₁') e₁ P₂ y₁ (by rw [hP₁, List.append_assoc])
+                (hwK.readback.append (Value.read_adt_tuple_m574B.mpr hy₁)) hbl
+        have htupPin := htup.pinnableAlong_back_m605B htupPin'
+        have hal₀ : root.PinnableAlong (fun η => η = b ∨ η ∈ Ω.chain b) (W ++ e :: U') := by
+          intro P₁ e₁ P₂ y₁ hP₁ hy₁ hbl
+          rcases List.append_eq_append_iff.mp hP₁ with ⟨R, hR, hR'⟩ | ⟨R, hR, _⟩
+          · cases R with
+            | nil =>
+                rw [List.append_nil] at hR
+                subst hR
+                cases Read.det hy₁ hrK
+                simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbl
+            | cons e₂ R' =>
+                subst hR
+                obtain ⟨m, hm, hmR⟩ := hy₁.split
+                cases Read.det hm hrK
+                exact htupPin (e₂ :: R') e₁ P₂ y₁ hR' (Value.read_adt_tuple_m574B.mp hmR) hbl
+          · cases R with
+            | nil =>
+                rw [List.append_nil] at hR
+                subst hR
+                cases Read.det hy₁ hrK
+                simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbl
+            | cons e₂ R' =>
+                have hQ₁ : ∀ U₁, P₁ ≠ W ++ U₁ := fun U₁ hU₁ => by
+                  have := congrArg List.length hU₁
+                  have := congrArg List.length hR
+                  simp only [List.length_append, List.length_cons] at *
+                  omega
+                obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hwK hrK hQ₁ hy₁
+                refine hal P₁ e₁ P₂ y' hP₁ hy' ?_
+                rcases hrel' with rfl | ⟨T', hWT, hwT, -⟩
+                · exact hbl
+                · cases T' with
+                  | nil => exact (hQ₁ [] (by simpa using hWT.symm)).elim
+                  | cons e₃ T'' => exact ((Write.head_cons hwT).1 _).mpr hbl
+        exact hk.curHiddenPinned2V ⟨i, W ++ e :: U'⟩ ℓ α₀ b τ0 τp u₀ (.base hl hr₀) hcur
+          ⟨x, root, hget, hal₀⟩ hb
 
 /-- P3-N across FF-NORM (a current-frame write). -/
 theorem tuN_m590A (h : Env.ExitFFNormStep_m590A D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)

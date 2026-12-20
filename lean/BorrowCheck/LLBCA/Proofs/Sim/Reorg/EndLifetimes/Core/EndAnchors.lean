@@ -70,7 +70,7 @@ theorem Value.EndLifetimes.folds_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Va
 theorem Env.EndLifetimes.folds_eq {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') :
     Ω'.folds = Ω.folds.map fun f => (f.1, (Env.hctx Γ Ω).endLft f.2) := by
-  obtain ⟨-, h⟩ := h
+  obtain ⟨-, h, -⟩ := h
   unfold Env.folds
   generalize Env.hctx Γ Ω = K at h ⊢
   generalize Ω.bindings = bs at h ⊢
@@ -150,10 +150,8 @@ theorem Env.EndLifetimes.hctx_eq {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
     simp only [List.mem_toFinset, hh]
   · change Γ.frozen ∪ Ω'.reach Γ.frozen = Γ.frozen ∪ Ω.reach Γ.frozen
     rw [hreach]
-  · change Γ.constraints ∪ Env.hctxAnchors Γ Ω' = Γ.constraints ∪ Env.hctxAnchors Γ Ω
-    congr 1
-    ext c
-    simp only [Env.mem_hctxAnchors, h.mem_anchors, hh, Env.hctx_live, Finset.mem_union,
+  · ext c
+    simp only [Env.mem_hctx_constraints, h.mem_anchors, hh, h.2.2, Env.hctx_live, Finset.mem_union,
       List.mem_toFinset]
     tauto
 

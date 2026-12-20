@@ -1635,7 +1635,7 @@ theorem Env.HiddenWf.hhid {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
   rcases BC.LftLe.eq_or_constraint_longer hle a η rfl rfl hlive with h | ⟨c, hc, hcl⟩
   · exact h.symm
   · exfalso
-    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩
+    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨-, -, hll, -⟩
     · have hΓ : η ∈ Γ.lifetimes := by
         subst hcl
         exact Finset.mem_union_left _ (Γ.liveValid c hc).2
@@ -1648,6 +1648,14 @@ theorem Env.HiddenWf.hhid {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
       subst hcl
       have he := Env.fold_unique hhw.1 hF hf' hη hη'
       simp at he
+    · have hΓ : η ∈ Γ.lifetimes := by
+        subst hcl
+        exact Finset.mem_union_left _ hll
+      have h0 := hhw.2.1
+      have : η ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hηh, hΓ⟩
+      rw [h0] at this
+      simp at this
 
 end BorrowCheck.LLBCA
 

@@ -271,7 +271,7 @@ theorem EnvWrite.refine_cyclicBase
           hwrite.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead) hsb, ?_, ?_,
           ?_, hwrite.anchorsHidden (by simp only [Value.AnchorsHidden]) (hhw.2.2.2 _ _ hmem), ?_,
           hpay Γ fun hq => (show Env.VarPayloadsFrozen Γ Ω by
-            simpa only [Env.consAnonList_nil] using hinv.varFrozen) _ hmem hq⟩
+            simpa only [Env.consAnonList_nil] using hinv.varFrozen) _ hmem hq, ?_⟩
         · intro hAnon
           exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)
@@ -295,6 +295,12 @@ theorem EnvWrite.refine_cyclicBase
           | some h =>
               rw [h.2]
               exact hhw.2.2.1 x root hmem
+        · intro a ha
+          have hi := himages π.pos
+          rw [hget, Env.bindings_update Ω π.pos target hget,
+            List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hi
+          cases hi with
+          | some h => rwa [h.2] at ha
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
@@ -450,7 +456,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
             (by
               rw [Env.bindings_update Ω π.pos target hget]
               exact List.mem_of_getElem?
-                (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)) hq⟩
+                (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)) hq, ?_⟩
         · intro hAnon
           exact hwrite.rebase_cyclicBase_forgettable hwf.declsWf hread hs hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)
@@ -474,6 +480,12 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           | some h =>
               rw [h.2]
               exact hhw.2.2.1 x root hmem
+        · intro a ha
+          have hi := himages π.pos
+          rw [hget, Env.bindings_update Ω π.pos target hget,
+            List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hi
+          cases hi with
+          | some h => rwa [h.2] at ha
       have htargetMem : (binder, target) ∈ (Ω.update π.pos target).bindings := by
         rw [Env.bindings_update Ω π.pos target hget]
         exact List.mem_of_getElem? (by simpa using List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)

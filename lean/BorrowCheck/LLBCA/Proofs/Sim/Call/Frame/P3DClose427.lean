@@ -47,7 +47,7 @@ theorem Env.gbSlot_offSpine_m427I {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω
       fun hh => ha ((Env.hctx_live_mem_iff _ _ a).2 (.inr hh))⟩
   have hsubj : ∀ a, root.LandSubjectAt P a → a ∉ Γ.frozen → a ∉ Ω.hidden →
       ¬ root.FoldedSpineAlong P := fun a hs hf hh => by
-    rcases hnf i x root P a hi hb (.inl hs) hf with h1 | h4
+    rcases hnf i x root P a hi hb (.inl ⟨hs, hf⟩) with h1 | h4
     · exact h1
     · exact absurd (h4.hidden_m349I hb) hh
   cases n with
@@ -129,11 +129,10 @@ theorem Env.OuterNFSyn_m349I.restoreLandedGap_m427I {Γ : BC.LftCtx} {X : Env}
     Env.RestoreLandedGap_m21w3 D L Γ.frozen X := by
   refine ⟨fun i x root P α₀ hb hi hs hF => ?_,
     fun i x root S ℓ α₀ α τ_p_0 τ_p w Y a hb hi hr _ hexp hs ha => ?_⟩
-  · rcases hnf i x root P α₀ hi hb (.inl hs) hF with h1 | h4
+  · rcases hnf i x root P α₀ hi hb (.inl ⟨hs, hF⟩) with h1 | h4
     · exact .inl h1
     · exact .inr (.inr (.inr h4))
-  · rcases hnf i x root (S ++ .deref :: Y) a hi hb (.inl (Value.landSubject_mb_m427I hr hs))
-        ha with h1 | h4
+  · rcases hnf i x root (S ++ .deref :: Y) a hi hb (.inl ⟨Value.landSubject_mb_m427I hr hs, ha⟩) with h1 | h4
     · exact .inr (.inl fun hw =>
         h1 ((Value.FoldedSpineAlong.append_iff_tuD hr).mpr ⟨hexp.1, hw⟩))
     · exact .inr (.inr (.inr (.inr h4)))

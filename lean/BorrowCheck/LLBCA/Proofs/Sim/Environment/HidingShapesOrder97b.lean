@@ -36,7 +36,7 @@ variable {D : BC.DeclCtx}
 /-- `Γ^Ω` is kept by a REAL step (it only reads the hidden lifetimes and the anchors). -/
 theorem Env.RealRel_m68D.hctx_m97D {Γ : BC.LftCtx} {Ω Ω₁ : Env} (h : Env.RealRel_m68D Ω Ω₁) :
     Env.hctx Γ Ω₁ = Env.hctx Γ Ω :=
-  Env.hctx_congr (fun x => by rw [h.2.1]) (fun p => by rw [h.2.2.1])
+  Env.hctx_congr (fun x => by rw [h.2.1]) (fun p => by rw [h.2.2.1]) h.2.2.2.2
 
 /-- A write strictly below an activated reserved loan keeps its head. -/
 theorem Write.arl_back_m97D {old x n : Value} {W : PathElems} (hw : Write old W x n)

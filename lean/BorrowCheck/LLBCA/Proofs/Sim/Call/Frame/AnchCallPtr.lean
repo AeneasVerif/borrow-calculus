@@ -79,50 +79,53 @@ namespace Call
     `Env.anchViewRooted_of_fnPtr_operand_m205B`); a binding written by the output by the write
     lemma, the output having no visible activated reserved loan (R2,
     `callPtr_output_no_arl_m204I`). -/
-theorem callPtr_curAnchIfHard_m205B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+theorem callPtr_curAnchIfHard_m205B {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l Γ_out Γ_kill : BC.LftCtx}
     {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
     {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {f_d : BC.FunDecl} (hD : D.WellFormed)
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
-    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
-    (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
-      (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
-      (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
+    (hi : Env.SimInvariant D Δ Γ_l [] Ω) (hγ_bc : γ ∉ Γ_bc.live)
+    (hbc_l : Γ_bc.live ⊆ Γ_l.live)
+    (hbc_kill : Γ_bc.live ⊆ Γ_kill.live) (hl_kill : Γ_l.live ⊆ Γ_kill.live)
+    (heop : EvalOp D Δ (Γ_l.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hcaller : OutcomeCallerFrame (Γ_l.freshBelow γ).live
+      (CallOutputValue D Δ (Γ_l.freshBelow γ) ν f lγ τs_i)
+      (CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁) Ω₁ (.state .unit Γ_out Ωr))
     (hdecl : D.HasFunDecl f f_d) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     {τ_out : BC.Ty}
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
-    Env.CurAnchIfHard_m201I D Δ Γ Ωr := by
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc) :
+    Env.CurAnchIfHard_m201I D Δ Γ_kill Ωr := by
   intro _
-  have hlive : Γ.live ⊆ (Γ.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
+  have hlive : Γ_l.live ⊆ (Γ_l.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
   have hroot := Env.NamedInitRooted.of_fnPtr_operand hi heop
   obtain ⟨hview, hanch⟩ := Env.anchViewRooted_of_fnPtr_operand_m205B hi heop
-  have hfacts : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
-      u.AnchStoredP_m155I (Γ.live ∪ Env.prot Γ Ωr) :=
-    fun u hu => hu.2.2.1 Γ.live hlive hroot hview hanch
+  have hfacts : ∀ u, CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁ Γ_out Ωr u →
+      u.AnchStoredP_m155I (Γ_kill.live ∪ Env.prot Γ_kill Ωr) := fun u hu =>
+    (hu.2.2.1 Γ_l.live hlive hroot hview hanch).mono
+      (Finset.union_subset_union hl_kill (Env.reach_mono hl_kill))
   refine ⟨fun x root hmem => ?_, ?_⟩
   · obtain ⟨_, _, _, _, hcase⟩ := hcaller hmem
     rcases hcase with ⟨-, hPb⟩ | ⟨u_c, P, v, -, hPb, hPv, hvisP, hwr⟩
     · exact hfacts root hPb
     · exact (hfacts u_c hPb).write_visNoArl_m205B hwr hvisP
         fun S a τ_p τ_c β τ_f c hvS hrS =>
-          callPtr_output_no_arl_m204I hD hfresh.1 hdecl hτsym hsigF hwout hliveout hPv hvS hrS
-  · /- the give-back facts (round m207B): twin of `callPtr_dyingLoansIfHard`, with the reservation
-       lifetimes of the output's BC view (N2, `callPtr_output_covRes_not_fresh_m204I`) -/
-    have hL : Γ.live ⊆ (Env.hctx Γ Ωr).live := fun _ h => Finset.mem_union_left _ h
-    have hcov : ∀ v, CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v →
-        CovResLive_m207B D (Env.hctx Γ Ωr).live v.toBC := fun v hPv =>
+          callPtr_output_no_arl_m204I hD hγ_bc (hbc_l.trans hlive) hdecl hτsym hsigF hwout
+            hliveout hPv hvS hrS
+  · have hL : Γ_kill.live ⊆ (Env.hctx Γ_kill Ωr).live := fun _ h => Finset.mem_union_left _ h
+    have hcov : ∀ v, CallOutputValue D Δ (Γ_l.freshBelow γ) ν f lγ τs_i v →
+        CovResLive_m207B D (Env.hctx Γ_kill Ωr).live v.toBC := fun v hPv =>
       ⟨ν, fun g hg => by
-        obtain ⟨a, rfl, ha⟩ := callPtr_output_covRes_not_fresh_m204I hD hfresh.1 hdecl hτsym hsigF
+        obtain ⟨a, rfl, ha⟩ := callPtr_output_covRes_not_fresh_m204I hD hγ_bc hdecl hτsym hsigF
           hwout hliveout hPv (S := []) trivial (.base rfl rfl) hg
-        exact ⟨a, rfl, hL ha⟩⟩
-    have hrooted : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u → ∀ a ∈ u.initLfts,
-        a ∈ (Env.hctx Γ Ωr).live := by
+        exact ⟨a, rfl, hL (hbc_kill ha)⟩⟩
+    have hrooted : ∀ u, CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁ Γ_out Ωr u → ∀ a ∈ u.initLfts,
+        a ∈ (Env.hctx Γ_kill Ωr).live := by
       intro u hu a ha
-      rcases Finset.mem_union.mp (hu.2.1 Γ.live hlive hroot ha) with hz | hr
-      · exact hL hz
-      · exact Finset.mem_union_right _ (Env.reach_subset_hidden Ωr Γ.live hr)
+      rcases Finset.mem_union.mp (hu.2.1 Γ_l.live hlive hroot ha) with hz | hr
+      · exact hL (hl_kill hz)
+      · exact Finset.mem_union_right _ (Env.reach_subset_hidden Ωr Γ_l.live hr)
     intro π r hpos hvis hr
     obtain ⟨x, root, hb, hal⟩ := hvis
     have hmem : (BC.Binder.named x, root) ∈ Ωr.curFrame.bindings := by

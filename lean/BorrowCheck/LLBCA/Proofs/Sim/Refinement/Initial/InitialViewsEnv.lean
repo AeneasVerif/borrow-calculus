@@ -215,9 +215,10 @@ theorem Env.InitialViews.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   exact key Ω.bindings Ω'.bindings h
 
 theorem Env.InitialViews.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Env.InitialViews D Δ Γ Ω Ω') (Ξ : BC.LftCtx) :
+    {Ω Ω' : Env} (h : Env.InitialViews D Δ Γ Ω Ω') (Ξ : BC.LftCtx)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.hctx Ξ Ω' = Env.hctx Ξ Ω :=
-  Env.hctx_eq_of_folds h.folds_eq
+  Env.hctx_eq_of_folds h.folds_eq hu
 
 theorem Env.InitialViews.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {b : Binder} {v w : Value}

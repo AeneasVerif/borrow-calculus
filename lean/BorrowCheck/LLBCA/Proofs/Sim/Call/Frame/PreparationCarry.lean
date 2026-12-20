@@ -98,7 +98,8 @@ theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ 
         (fun p hp => (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf p).mpr hp),
       .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_), hanch⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
-        (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf))]
+        (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf)
+        h.refinement.upConstraints_eq)]
       obtain ⟨hfr, hb⟩ :=
         Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm h.views k
       exact hk.initialViews hfr hb
@@ -109,7 +110,8 @@ theorem Env.KillCarry.initialPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ 
       | none => exact .none
       | some hpq => exact .some ⟨hpq.1, (InitialViews.initLfts_eq hpq.2).le⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
-        (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf))]
+        (h.refinement.anchors_iff hinv.core.wellFormedAndLive.declsWf)
+        h.refinement.upConstraints_eq)]
       obtain ⟨hfr, hb⟩ :=
         Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm h.views k
       exact hk.initialViews hfr hb
@@ -188,7 +190,7 @@ theorem Env.KillCarry.cyclicPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ :
         (fun p hp => (h.refinement.anchors_iff hD p).mpr hp), .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_),
       hanch⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
-        (h.refinement.anchors_iff hD))]
+        (h.refinement.anchors_iff hD) h.refinement.upConstraints_eq)]
       obtain ⟨hfrk, hbk⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm hb k
       exact hk.cyclicRepr (Γs := Env.hctx Γ Ω) (Γw := Env.hctx Γ Ω) (allowDead := false) hD hfrk
         (relOf hbk) (obOf hbk) (Env.hctx_le_thaw Γ Ω)
@@ -205,7 +207,7 @@ theorem Env.KillCarry.cyclicPreparation {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ :
           cases hsv with
           | some hsv => exact .some ⟨hpq.1, (CyclicRepr.initLfts_eq hpq.2 hsv him.2).le⟩
     · simp only [(Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq])
-        (h.refinement.anchors_iff hD))]
+        (h.refinement.anchors_iff hD) h.refinement.upConstraints_eq)]
       obtain ⟨hfrk, hbk⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm hb k
       exact hk.cyclicRepr (Γs := Env.hctx Γ Ω) (Γw := Env.hctx Γ Ω) (allowDead := false) hD hfrk
         (relOf hbk) (obOf hbk) (Env.hctx_le_thaw Γ Ω)
@@ -227,6 +229,9 @@ theorem _root_.BorrowCheck.LLBCA.Refine.killCarry_of_outFrames {D : BC.DeclCtx} 
     {L Φ : Nat → Finset Lifetime} {Γ Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω')
     (hD : D.WellFormed) (hout : Ω'.outFrames = Ω.outFrames) : Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' :=
   Env.KillCarry.of_outFrames_eq hout (fun a ha => by rwa [h.hidden_eq] at ha)
-    fun p hp => (h.anchors_iff hD p).mpr hp
+    (fun p hp => (h.anchors_iff hD p).mpr hp)
+    (Env.hctx_up_of_sub (by rw [h.upConstraints_eq])
+      (fun x hx => .inl (by rwa [h.hidden_eq]))
+      (fun _ _ hl hnh => ⟨hl, fun hm => hnh (by rwa [h.hidden_eq] at hm)⟩))
 
 end BorrowCheck.LLBCA.Call

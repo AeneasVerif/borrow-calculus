@@ -62,13 +62,14 @@ theorem Env.InitialViews.place
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γp Ω p k v π) :
+    (hp : Place Γp Ω p k v π)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     ∃ w, Place Γp Ω' p k w π ∧ LLBCA.InitialViews D Δ Γ v w := by
   cases hp with
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
       obtain ⟨w, heval', hrel⟩ := h.placeEval hroot heval
-      rw [← h.hctx_eq] at heval'
+      rw [← h.hctx_eq _ hu] at heval'
       exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' heval', hrel⟩
 
 /-- Initial preparation preserves the actual constructor, header, and endpoint
@@ -79,10 +80,11 @@ theorem Env.InitialViews.place_adt
     {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γp Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    (hp : Place Γp Ω p k (.adt T c cons αs τs vs ηs ζ φ) π)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     ∃ ws, Place Γp Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
       InitialViewsList D Δ Γ vs ws := by
-  obtain ⟨w, hp', hrel⟩ := h.place hlen hp
+  obtain ⟨w, hp', hrel⟩ := h.place hlen hp hu
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert
   exact ⟨ws, hp', hfields⟩
 

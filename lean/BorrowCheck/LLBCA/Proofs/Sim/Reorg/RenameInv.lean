@@ -172,14 +172,16 @@ theorem Values.rename_id : ∀ vs : List Value, vs.map (Value.rename id) = vs
 end
 
 theorem Env.rename_id (Ω : Env) : Ω.rename id = Ω := by
-  obtain ⟨elems⟩ := Ω
+  obtain ⟨elems, U⟩ := Ω
   simp only [Env.rename, Env.mk.injEq]
-  conv => rhs; rw [← List.map_id elems]
-  apply List.map_congr_left
-  intro e _
-  cases e with
-  | binding b v => simp [Value.rename_id]
-  | frame => rfl
+  refine ⟨?_, ?_⟩
+  · conv => rhs; rw [← List.map_id elems]
+    apply List.map_congr_left
+    intro e _
+    cases e with
+    | binding b v => simp [Value.rename_id]
+    | frame => rfl
+  · simp [show BC.LftConstraint.substLifetimes id = id from funext fun ⟨_, _⟩ => rfl]
 
 theorem Env.rename_renameMap_self (γs : List Lifetime) (Ω : Env) :
     Ω.rename (renameMap γs γs) = Ω := by
@@ -227,7 +229,10 @@ theorem Place.substLifetimes_of_injective {Γ : BC.LftCtx} {Ω : Env} {p : BC.Pl
   have hc₀ : LftSubstCompat ρ Γ := LftSubstCompat.of_injective hinj
   have hc : LftSubstCompat ρ (Env.hctx Γ Ω) := LftSubstCompat.of_injective hinj
   have hev' := PlaceEval.substLifetimes ρ hev
-  have hle := Env.hctx_tight_le hc hc₀
+  have hle := Env.hctx_tight_le hc hc₀ fun c _ _ hnh hm => by
+    rw [Env.hidden_substLifetimes] at hm
+    obtain ⟨η, hη, he⟩ := List.mem_map.mp hm
+    exact hnh (hinj he ▸ hη)
   rw [hc₀.tight_eq, hΓ] at hle
   refine .base (by rw [Env.findVarPos_substLifetimes]; exact hpos)
     (by rw [Env.lookup_substLifetimes, hl]; rfl) (hev'.mono hle)
@@ -677,18 +682,46 @@ theorem Env.OuterNFSyn_m349I.substLifetimes_m354A {Γ Γ' : BC.LftCtx} {Ω : Env
     (σ : Lifetime → Lifetime) (h : Env.OuterNFSyn_m349I Γ Ω)
     (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen) :
     Env.OuterNFSyn_m349I Γ' (Ω.substLifetimes σ) := by
-  intro i x root' P α₀ hle hb hl hf
+  intro i x root' P α₀ hle hb hsub
   rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
   obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl⟩ := he
   have hM := Value.nodeMap_substLifetimes_tuD (D := BC.DeclCtx.empty) σ
   have hH := Value.nodeHeads_substLifetimes_tuD σ
-  obtain ⟨α₀', hl₀, rfl⟩ : ∃ α₀', root.SubjA_m402A P α₀' ∧ α₀ = σ α₀' :=
-    Value.SubjA_m402A.substBack_m402A σ hl
   have hle₀ : Ω.curFrame.bindings.length ≤ i := by
     rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
-  rcases h i x root P α₀' hle₀ hb₀ hl₀ (hfz α₀' hf) with hns | hfc
+  have hsub₀ : ∃ α₀', α₀ = σ α₀' ∧
+      ((root.LandSubjectAt P α₀' ∧ α₀' ∉ Γ.frozen) ∨
+        (root.RbNeAt_m402A P α₀' ∧ α₀' ∉ Γ.frozen ∧ α₀' ∉ Env.frz Γ Ω)) := by
+    rcases hsub with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+    · obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+      obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+      rcases hm with hm | hm
+      · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
+        exact ⟨α₀', rfl, .inl ⟨.inl (Value.HardLoanAt.of_read_tuD hrn hn), hfz α₀' hf⟩⟩
+      · obtain ⟨m', hm', hs⟩ := Value.softLoanAt_iff.mp hm
+        obtain rfl := Read.det hm' (.base rfl rfl)
+        obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hs
+        exact ⟨α₀', rfl, .inl ⟨.inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), hfz α₀' hf⟩⟩
+    · obtain ⟨m, hrm, hm⟩ := hrb.split
+      obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+      obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hn, hne⟩ := hm.nil_cases
+      cases n with
+      | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+          simp only [Value.substLifetimes, Value.resBorrow.injEq] at hn
+          obtain ⟨-, -, rfl, -, -, -, rfl, -, -, -⟩ := hn
+          refine ⟨α₀', rfl, .inr ⟨⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hrn,
+            fun he => hne (by rw [he])⟩, hfz α₀' hf, fun hfr => hfrz ?_⟩⟩
+          exact Env.reach_substLifetimes_of
+            (fun b hb => by by_contra h'; exact hfz b h' hb) hfr
+      | bot o τ => cases o with | none | some => simp [Value.substLifetimes] at hn
+      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+      | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+      | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+      | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants => simp [Value.substLifetimes] at hn
+  obtain ⟨α₀', rfl, hsub₀⟩ := hsub₀
+  rcases h i x root P α₀' hle₀ hb₀ hsub₀ with hns | hfc
   · exact .inl fun hs => hns (hM.spine_iff.mp hs)
   · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
 
@@ -716,7 +749,7 @@ theorem Env.OuterMbSyn_m353I.substLifetimes_m367B {Γ Γ' : BC.LftCtx} {Ω : Env
     (hfz : ∀ a, σ a ∉ Γ'.frozen → a ∉ Γ.frozen)
     (hfzz : ∀ a, σ a ∉ Env.frz Γ' (Ω.substLifetimes σ) → a ∉ Env.frz Γ Ω) :
     Env.OuterMbSyn_m353I Γ' (Ω.substLifetimes σ) := by
-  intro i x root' P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf hfrz
+  intro i x root' P ℓ α₀ α τ_p_0 τ_p w hle hb hr
   rw [Env.bindings_substLifetimes, List.getElem?_map] at hb
   obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
@@ -726,17 +759,23 @@ theorem Env.OuterMbSyn_m353I.substLifetimes_m367B {Γ Γ' : BC.LftCtx} {Ω : Env
   obtain ⟨n, hrn, hn⟩ := hM.read_back hr
   obtain ⟨ℓ', α₀', α', p0', p', w', rfl⟩ := hM.mbB n ℓ α₀ α τ_p_0 τ_p w hn
   obtain ⟨ℓ'', p0'', p'', he⟩ := hH.mbHead ℓ' α₀' α' p0' p' w'
-  have hα : α₀ = σ α₀' := by
-    rw [he] at hn
-    simp only [Value.mutBorrow.injEq] at hn
-    exact hn.2.1.symm
+  rw [he] at hn
+  simp only [Value.mutBorrow.injEq] at hn
+  have hα : α₀ = σ α₀' := hn.2.1.symm
+  have hαv : α = α'.map σ := hn.2.2.1.symm
   subst hα
   have hle₀ : Ω.curFrame.bindings.length ≤ i := by
     rwa [Env.curFrame_bindings_substLifetimes, List.length_map] at hle
-  rcases h i x root P ℓ' α₀' α' p0' p' w' hle₀ hb₀ hrn (hfz α₀' hf) (hfzz α₀' hfrz) with
-    hns | hfc
-  · exact .inl fun hs => hns (hM.spine_iff.mp hs)
-  · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
+  have h' := h i x root P ℓ' α₀' α' p0' p' w' hle₀ hb₀ hrn
+  refine ⟨fun hf hfrz => ?_, fun a ha hf hfrz => ?_⟩
+  · rcases h'.1 (hfz α₀' hf) (hfzz α₀' hfrz) with hns | hfc
+    · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+    · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
+  · rw [hαv] at ha
+    obtain ⟨a', ha', rfl⟩ := Option.map_eq_some_iff.mp ha
+    rcases h'.2 a' ha' (hfz a' hf) (hfzz a' hfrz) with hns | hfc
+    · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+    · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
 
 /-- **`outer_mb_syn` at the image of a lifetime substitution** (round m367B; the borrow twin of
     `Env.SimInvariant.outerNFSynSubst_m354A`): the frozen lifetimes and the frozen-reached ones map
@@ -868,11 +907,16 @@ theorem unfold_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : 
     (hT : D.HasTypeDecl T T_d) (hone : T_d.constructors.length = 1) (hnd : γs.Nodup)
     (hγΓ : ∀ γ ∈ γs, γ ∉ Γ.lifetimes)
     (hw : EnvWrite Ω π (.adt T 0 true none τs υs [] none false) Ω') :
-    DirectReorg D Δ Γ Ω (Γ.extend γs []) Ω' := by
+    DirectReorg D Δ Γ Ω
+      (extendUp Γ γs (Ω.upConstraints.filter (fun c => c.shorter ∈ γs.toFinset)))
+      (Ω'.withUp (Ω.upConstraints \ Ω.upConstraints.filter (fun c => c.shorter ∈ γs.toFinset))) := by
   have hw' : EnvWrite (Ω.rename (renameMap γs γs)) π
       (.adt T 0 true none τs (υs.map (Value.rename (renameMap γs γs))) [] none false) Ω' := by
     rw [Env.rename_renameMap_self, Values.rename_renameMap_self]
     exact hw
-  exact .unfold hpl (.emptyDead rfl) hT hone (fresh_self hnd hγΓ) rfl rfl hw'
+  have hUeq : (Ω.rename (renameMap γs γs)).upConstraints = Ω.upConstraints := by
+    rw [Env.rename_renameMap_self]
+  exact .unfold hpl (.emptyDead rfl) hT hone (fresh_self hnd hγΓ) rfl
+    (by rw [hUeq]) rfl hw' (by rw [hUeq])
 
 end BorrowCheck.LLBCA

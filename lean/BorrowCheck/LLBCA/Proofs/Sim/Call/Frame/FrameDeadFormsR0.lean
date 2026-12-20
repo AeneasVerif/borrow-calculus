@@ -74,7 +74,10 @@ theorem HasType.rename {Δ : TyVarCtx} (σ : Equiv.Perm Lifetime) {Γ : LftCtx} 
       (τ.substLifetimes σ) := by
   have hs := HasType.renameLifetimes σ h
   rw [Finset.image_empty] at hs
-  exact HasType.mono (Env.hctx_substLifetimes_le σ Γ Ω) hs
+  refine HasType.mono (Env.hctx_substLifetimes_le σ Γ Ω fun c _ _ hnh hm => ?_) hs
+  rw [(Env.hidden_anchors_substLifetimes σ Ω).1] at hm
+  obtain ⟨η, hη, hσ⟩ := List.mem_map.mp hm
+  exact hnh (σ.injective hσ ▸ hη)
 
 /-- `HasType.rename` for a permutation fixing `lifetimes(Γ)` (the reveal normalization of
     `reveal_normalize`): the context `Γ` is unchanged. -/

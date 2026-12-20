@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UpWf
 public import BorrowCheck.BC.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.FreshBelowExtend
 public import BorrowCheck.BC.EvalRvalue
@@ -8,21 +9,21 @@ public import BorrowCheck.BC.EvalRvalue
 /-!
 # The lifetime context of a hide (P1)
 
-BC Reorg-Fold hides lifetimes `γ⃗` that are live, not frozen and constrained only reflexively,
-and moves to `kill(Γ, γ⃗)`. LLBCα checks its environment-level judgements in
-`Γ ∪ {hidden(Ω), ∅}`, in which the hidden names are live and unconstrained. This file shows
-that, once the reflexive constraints on `γ⃗` are dropped (an equivalent context `Γ₀`, reached by
-Reorg-Equiv), hiding `γ⃗` leaves that extended context *unchanged*:
-`kill(Γ₀, γ⃗) ∪ {hidden(Ω) ⧺ γ⃗, ∅} = Γ₀ ∪ {hidden(Ω), ∅}`.
+BC Reorg-Fold / LLBCα Reorg-Fold hides lifetimes `γ⃗` that are live, not frozen, and have no
+incoming non-reflexive constraints, moving to `kill(Γ, γ⃗)` with outgoing constraints `U` moved to
+`Ω'.up`. LLBCα checks its environment-level judgements in `Env.hctx Γ Ω`. Once reflexive
+constraints on `γ⃗` are dropped (an equivalent context `Γ₀ = hideBase Γ γ⃗ = extendUp (kill Γ γ⃗) γ⃗ U`,
+reached by Reorg-Equiv), hiding `γ⃗` and moving `U` into `Ω'.up` leaves `Env.hctx` *unchanged*:
+`Env.hctx (kill(Γ, γ⃗)) (Ω_w.withUp (Ω.up ∪ U)) = Env.hctx (hideBase Γ γ⃗) Ω`.
 -/
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
-/-- The lifetimes below an only-reflexively constrained `γ` are `γ` and the dead ones. -/
-theorem BC.LftLe.eq_or_dead_of_le_unconstrained {Γ : BC.LftCtx} {γ : Lifetime}
-    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ) :
+/-- The lifetimes below a `γ` with no incoming non-reflexive constraints are `γ` and the dead ones. -/
+theorem BC.LftLe.eq_or_dead_of_le_noIn {Γ : BC.LftCtx} {γ : Lifetime}
+    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ≠ γ) :
     ∀ {a b : Option Lifetime}, BC.LftLe Γ a b → b = some γ → a = some γ ∨ BC.LftDead Γ a := by
   intro a b h
   induction h with
@@ -32,7 +33,7 @@ theorem BC.LftLe.eq_or_dead_of_le_unconstrained {Γ : BC.LftCtx} {γ : Lifetime}
       cases hb
       by_cases hne : x = γ
       · exact .inl (by rw [hne])
-      · exact (hc _ hxy (fun h => hne h)).2 rfl |>.elim
+      · exact (hc _ hxy hne rfl).elim
   | trans h₁ h₂ ih₁ ih₂ =>
       intro hb
       rcases ih₂ hb with hm | hm
@@ -40,7 +41,7 @@ theorem BC.LftLe.eq_or_dead_of_le_unconstrained {Γ : BC.LftCtx} {γ : Lifetime}
       · exact .inr (hm.leDead h₁)
   | deadLe hd => intro _; exact .inr hd
 
-/-- The lifetimes above a live, only-reflexively constrained `γ` are `γ` itself. -/
+/-- The lifetimes above a live `γ` with no outgoing non-reflexive constraints are `γ` itself. -/
 theorem BC.LftLe.eq_of_ge_unconstrained {Γ : BC.LftCtx} {γ : Lifetime}
     (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ)
     (hγ : γ ∈ Γ.live) :
@@ -65,19 +66,19 @@ theorem BC.LftLe.eq_of_ge_unconstrained {Γ : BC.LftCtx} {γ : Lifetime}
 section
 variable {Γ : BC.LftCtx} {γs : List Lifetime}
 
-/-- The context of a hide: `γ⃗` live, not frozen, constrained only reflexively. -/
+/-- The context of a hide: `γ⃗` live, not frozen, with no incoming non-reflexive constraints. -/
 structure HideCtx (Γ : BC.LftCtx) (γs : List Lifetime) : Prop where
   live : γs.toFinset ⊆ Γ.live
   notFrozen : γs.toFinset ∩ Γ.frozen = ∅
-  unconstrained : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
-    c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset
+  noIn : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ γs.toFinset
 
-theorem HideCtx.unc (h : HideCtx Γ γs) {γ : Lifetime} (hγ : γ ∈ γs) :
-    ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ≠ γ ∧ c.longer ≠ γ := by
-  intro c hc hne
-  obtain ⟨h₁, h₂⟩ := h.unconstrained c hc hne
-  exact ⟨fun he => h₁ (he ▸ List.mem_toFinset.mpr hγ),
-    fun he => h₂ (he ▸ List.mem_toFinset.mpr hγ)⟩
+/-- Outgoing non-reflexive constraints from `γs` in `Γ` (moved into `Ω'.up` by Fold / Forget-MB). -/
+noncomputable def HideCtx.upOut (Γ : BC.LftCtx) (γs : List Lifetime) : Finset BC.LftConstraint :=
+  Γ.constraints.filter (fun c => c.shorter ∈ γs.toFinset ∧ c.longer ≠ c.shorter)
+
+theorem HideCtx.noIn_mem (h : HideCtx Γ γs) {γ : Lifetime} (hγ : γ ∈ γs) :
+    ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ≠ γ :=
+  fun c hc hne he => h.noIn c hc hne (he ▸ List.mem_toFinset.mpr hγ)
 
 /-- A live lifetime below a hidden one is that one. -/
 theorem HideCtx.below (h : HideCtx Γ γs) {x : Lifetime} (hx : x ∈ Γ.live) :
@@ -85,7 +86,7 @@ theorem HideCtx.below (h : HideCtx Γ γs) {x : Lifetime} (hx : x ∈ Γ.live) :
   constructor
   · rintro ⟨γ, hγ, hle⟩
     have hγ' := List.mem_toFinset.mp hγ
-    rcases BC.LftLe.eq_or_dead_of_le_unconstrained (h.unc hγ') hle rfl with he | hd
+    rcases BC.LftLe.eq_or_dead_of_le_noIn (h.noIn_mem hγ') hle rfl with he | hd
     · cases he; exact hγ'
     · cases hd with
       | dead hdeq hn => cases hdeq; exact (hn hx).elim
@@ -156,13 +157,22 @@ theorem BC.Ty.Endable.of_ctxLe {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.
   | ifThenElse hv _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
   | variants hv _ ih => exact .variants hv ih
 
-/-- `Γ₀ = kill(Γ, γ⃗) ∪ {γ⃗, ∅}`: `Γ` without the reflexive constraints on `γ⃗`. -/
+theorem HideCtx.upOut_valid (h : HideCtx Γ γs) :
+    ∀ c ∈ HideCtx.upOut Γ γs,
+      c.shorter ∈ γs.toFinset ∧ c.longer ∈ (Γ.kill γs.toFinset).live := by
+  intro c hc
+  obtain ⟨hcΓ, hcs, hne⟩ := Finset.mem_filter.mp hc
+  exact ⟨hcs, h.mem_kill_live.mpr ⟨(Γ.liveValid c hcΓ).2,
+    fun hl => h.noIn c hcΓ (Ne.symm hne) (List.mem_toFinset.mpr hl)⟩⟩
+
+/-- `Γ₀ = extendUp (kill(Γ, γ⃗)) γ⃗ (HideCtx.upOut Γ γ⃗)`: drops ONLY reflexive constraints
+    `⟨γ, γ⟩` (`γ ∈ γ⃗`), keeping all outgoing non-reflexive constraints `HideCtx.upOut Γ γ⃗`. -/
 noncomputable def hideBase (Γ : BC.LftCtx) (γs : List Lifetime) : BC.LftCtx :=
-  (Γ.kill γs.toFinset).extend γs []
+  extendUp (Γ.kill γs.toFinset) γs (HideCtx.upOut Γ γs)
 
 theorem HideCtx.base_live (h : HideCtx Γ γs) {x : Lifetime} :
     x ∈ (hideBase Γ γs).live ↔ x ∈ Γ.live := by
-  rw [hideBase, BC.LftCtx.extend_nil_live, h.mem_kill_live]
+  rw [hideBase, extendUp_live h.upOut_valid, Finset.mem_union, List.mem_toFinset, h.mem_kill_live]
   constructor
   · rintro (⟨hx, -⟩ | hx)
     · exact hx
@@ -173,11 +183,40 @@ theorem HideCtx.base_live (h : HideCtx Γ γs) {x : Lifetime} :
     · exact .inl ⟨hx, hxγ⟩
 
 theorem HideCtx.base_frozen (h : HideCtx Γ γs) : (hideBase Γ γs).frozen = Γ.frozen := by
-  rw [hideBase, BC.LftCtx.extend_nil_frozen, h.kill_frozen]
+  unfold hideBase extendUp
+  rw [BC.LftCtx.extend_eq_killSet]
+  have hk : (Γ.kill γs.toFinset).extendKilled γs
+      ((HideCtx.upOut Γ γs).toList.map fun c => ⟨some c.shorter, some c.longer⟩) = ∅ := by
+    refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
+    obtain ⟨_, c', hc', _, hd⟩ := BC.LftCtx.mem_extendKilled.mp hx
+    obtain ⟨d, hdU, rfl⟩ := List.mem_map.mp hc'
+    exact BC.LftDead.not_live hd
+      (Finset.mem_union_left _ (h.upOut_valid d (Finset.mem_toList.mp hdU)).2)
+  rw [hk, BC.LftCtx.killSet_empty]
+  exact h.kill_frozen
 
 theorem HideCtx.mem_base_constraints (h : HideCtx Γ γs) {c : BC.LftConstraint} :
-    c ∈ (hideBase Γ γs).constraints ↔ c ∈ Γ.constraints ∧ c.shorter ∉ γs ∧ c.longer ∉ γs := by
-  rw [hideBase, BC.LftCtx.mem_extend_nil_constraints, h.mem_kill_constraints]
+    c ∈ (hideBase Γ γs).constraints ↔ c ∈ Γ.constraints ∧ c.longer ∉ γs := by
+  rw [hideBase, mem_extendUp_constraints h.upOut_valid, h.mem_kill_constraints,
+    HideCtx.upOut, Finset.mem_filter]
+  constructor
+  · rintro (⟨hc, _, hl⟩ | ⟨hc, _, hne⟩)
+    · exact ⟨hc, hl⟩
+    · exact ⟨hc, fun hl => h.noIn c hc (Ne.symm hne) (List.mem_toFinset.mpr hl)⟩
+  · rintro ⟨hc, hl⟩
+    by_cases hs : c.shorter ∈ γs
+    · exact .inr ⟨hc, List.mem_toFinset.mpr hs, fun he => hl (he ▸ hs)⟩
+    · exact .inl ⟨hc, hs, hl⟩
+
+theorem HideCtx.upOut_base (h : HideCtx Γ γs) :
+    HideCtx.upOut (hideBase Γ γs) γs = HideCtx.upOut Γ γs := by
+  ext c
+  simp only [HideCtx.upOut, Finset.mem_filter, h.mem_base_constraints]
+  constructor
+  · rintro ⟨⟨hc, _⟩, hcs, hne⟩
+    exact ⟨hc, hcs, hne⟩
+  · rintro ⟨hc, hcs, hne⟩
+    exact ⟨⟨hc, fun hl => h.noIn c hc (Ne.symm hne) (List.mem_toFinset.mpr hl)⟩, hcs, hne⟩
 
 private theorem dead_iff_of_live {Γ₁ Γ₂ : BC.LftCtx} (hl : ∀ x, x ∈ Γ₁.live ↔ x ∈ Γ₂.live)
     {a : Option Lifetime} : BC.LftDead Γ₁ a → BC.LftDead Γ₂ a := by
@@ -194,9 +233,8 @@ theorem HideCtx.lftLe_base (h : HideCtx Γ γs) {a b : Option Lifetime} (hab : B
   | @assum x y hxy =>
       by_cases hne : x = y
       · exact .reflOld (by rw [hne])
-      · obtain ⟨h₁, h₂⟩ := h.unconstrained _ hxy hne
-        exact .assum (h.mem_base_constraints.mpr
-          ⟨hxy, fun hs => h₁ (List.mem_toFinset.mpr hs), fun hl => h₂ (List.mem_toFinset.mpr hl)⟩)
+      · exact .assum (h.mem_base_constraints.mpr
+          ⟨hxy, fun hl => h.noIn _ hxy hne (List.mem_toFinset.mpr hl)⟩)
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (dead_iff_of_live (fun x => h.base_live.symm) hd)
 
@@ -216,12 +254,11 @@ theorem HideCtx.base_le (h : HideCtx Γ γs) : BC.LftCtx.Le (hideBase Γ γs) Γ
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (dead_iff_of_live (fun x => h.base_live) hd)
 
-/-- In `Γ₀`, `γ⃗` is not constrained at all. -/
+/-- In `Γ₀`, no constraint has its longer side in `γ⃗`. -/
 theorem HideCtx.base_hide (h : HideCtx Γ γs) : HideCtx (hideBase Γ γs) γs := by
   refine ⟨fun x hx => h.base_live.mpr (h.live hx), by rw [h.base_frozen]; exact h.notFrozen, ?_⟩
-  intro c hc _
-  obtain ⟨_, hs, hl⟩ := h.mem_base_constraints.mp hc
-  exact ⟨fun h' => hs (List.mem_toFinset.mp h'), fun h' => hl (List.mem_toFinset.mp h')⟩
+  intro c hc _ hl
+  exact (h.mem_base_constraints.mp hc).2 (List.mem_toFinset.mp hl)
 
 /-- Hiding `γ⃗` from `Γ₀` reaches BC's `kill(Γ, γ⃗)`. -/
 theorem HideCtx.base_kill (h : HideCtx Γ γs) :
@@ -235,28 +272,27 @@ theorem HideCtx.base_kill (h : HideCtx Γ γs) :
     rw [h₀.mem_kill_constraints, h.mem_kill_constraints, h.mem_base_constraints]
     tauto
 
-/-- **The extended context is unchanged by the hide**:
-    `kill(Γ, γ⃗) ∪ {Y, ∅} = Γ₀ ∪ {X, ∅}` whenever `Y` holds exactly `X` and `γ⃗`. -/
-theorem HideCtx.kill_extend (h : HideCtx Γ γs) {X Y : List Lifetime}
+/-- Live lifetimes of `kill(Γ, γ⃗) ∪ {Y, ∅}` and `Γ₀ ∪ {X, ∅}` match whenever `Y` holds `X` and `γ⃗`. -/
+theorem HideCtx.kill_extend_live (h : HideCtx Γ γs) {X Y : List Lifetime}
     (hXY : ∀ a, a ∈ Y ↔ a ∈ X ∨ a ∈ γs) :
-    (Γ.kill γs.toFinset).extend Y [] = (hideBase Γ γs).extend X [] := by
-  apply BC.LftCtx.ext
-  · ext x
-    rw [BC.LftCtx.extend_nil_live, BC.LftCtx.extend_nil_live, h.mem_kill_live, h.base_live, hXY]
-    constructor
-    · rintro (⟨hx, -⟩ | hx | hx)
-      · exact .inl hx
-      · exact .inr hx
-      · exact .inl (h.live (List.mem_toFinset.mpr hx))
-    · rintro (hx | hx)
-      · by_cases hxγ : x ∈ γs
-        · exact .inr (.inr hxγ)
-        · exact .inl ⟨hx, hxγ⟩
-      · exact .inr (.inl hx)
-  · rw [BC.LftCtx.extend_nil_frozen, BC.LftCtx.extend_nil_frozen, h.kill_frozen, h.base_frozen]
-  · ext c
-    rw [BC.LftCtx.mem_extend_nil_constraints, BC.LftCtx.mem_extend_nil_constraints,
-      h.mem_kill_constraints, h.mem_base_constraints]
+    ((Γ.kill γs.toFinset).extend Y []).live = ((hideBase Γ γs).extend X []).live := by
+  ext x
+  rw [BC.LftCtx.extend_nil_live, BC.LftCtx.extend_nil_live, h.mem_kill_live, h.base_live, hXY]
+  constructor
+  · rintro (⟨hx, -⟩ | hx | hx)
+    · exact .inl hx
+    · exact .inr hx
+    · exact .inl (h.live (List.mem_toFinset.mpr hx))
+  · rintro (hx | hx)
+    · by_cases hxγ : x ∈ γs
+      · exact .inr (.inr hxγ)
+      · exact .inl ⟨hx, hxγ⟩
+    · exact .inr (.inl hx)
+
+/-- Frozen lifetimes of `kill(Γ, γ⃗) ∪ {Y, ∅}` and `Γ₀ ∪ {X, ∅}` match. -/
+theorem HideCtx.kill_extend_frozen (h : HideCtx Γ γs) (X Y : List Lifetime) :
+    ((Γ.kill γs.toFinset).extend Y []).frozen = ((hideBase Γ γs).extend X []).frozen := by
+  rw [BC.LftCtx.extend_nil_frozen, BC.LftCtx.extend_nil_frozen, h.kill_frozen, h.base_frozen]
 
 /-- `Γ` is a weakening of `Γ₀` and conversely (`BC.Ctx.Le`). -/
 theorem HideCtx.ctxLe_base (h : HideCtx Γ γs) : BC.Ctx.Le Γ (hideBase Γ γs) :=
@@ -267,9 +303,43 @@ theorem HideCtx.ctxLe_of_base (h : HideCtx Γ γs) : BC.Ctx.Le (hideBase Γ γs)
   ⟨fun _ hc => .assum (h.mem_base_constraints.mp hc).1,
     fun _ hx => .dead rfl fun hl => hx (h.base_live.mpr hl)⟩
 
-/-- `Γ₀` is `kill(Γ, γ⃗) ∪ {γ⃗, ∅}`, with `γ⃗` not live in `kill(Γ, γ⃗)`. -/
+/-- `Γ₀` is `extendUp (kill(Γ, γ⃗)) γ⃗ (upOut Γ γ⃗)`, with `γ⃗` not live in `kill(Γ, γ⃗)`. -/
 theorem HideCtx.not_live_kill (h : HideCtx Γ γs) {x : Lifetime} (hx : x ∈ γs) :
     x ∉ (Γ.kill γs.toFinset).live := fun hl => (h.mem_kill_live.mp hl).2 hx
+
+/-- The frozen-only context of `hideBase Γ γ⃗` equals that of `kill(Γ, γ⃗)`. -/
+theorem HideCtx.frozenOnly_base (h : HideCtx Γ γs) :
+    (hideBase Γ γs).frozenOnly = (Γ.kill γs.toFinset).frozenOnly := by
+  have hfr : (hideBase Γ γs).frozen = (Γ.kill γs.toFinset).frozen := by
+    rw [h.base_frozen, h.kill_frozen]
+  have hsubC : (Γ.kill γs.toFinset).constraints ⊆ (hideBase Γ γs).constraints :=
+    fun d hd => (mem_extendUp_constraints h.upOut_valid).mpr (.inl hd)
+  apply BC.LftCtx.ext
+  · simp only [BC.LftCtx.frozenOnly, hfr]
+  · simp only [BC.LftCtx.frozenOnly, hfr]
+  · ext c
+    simp only [BC.LftCtx.frozenOnly, hfr, Finset.mem_filter, Finset.mem_image]
+    constructor
+    · rintro ⟨⟨⟨a, b⟩, hab, rfl⟩, hle⟩
+      have ha : a ∈ (Γ.kill γs.toFinset).live :=
+        (Γ.kill γs.toFinset).frozenLive (Finset.mem_product.mp hab).1
+      exact ⟨⟨⟨a, b⟩, hab, rfl⟩,
+        BC.LftLe.extendUp_of_live h.upOut_valid (fun _ hx => h.not_live_kill hx) hle a rfl ha⟩
+    · rintro ⟨⟨⟨a, b⟩, hab, rfl⟩, hle⟩
+      have ha : a ∈ (Γ.kill γs.toFinset).live :=
+        (Γ.kill γs.toFinset).frozenLive (Finset.mem_product.mp hab).1
+      exact ⟨⟨⟨a, b⟩, hab, rfl⟩, BC.LftLe.of_constraints_live hsubC hle a rfl ha⟩
+
+/-- Type-variable well-formedness transfers from `hideBase Γ γ⃗` to `kill(Γ, γ⃗)`. -/
+theorem HideCtx.tyVarCtx_kill (h : HideCtx Γ γs) {D : BC.DeclCtx} {Δ : TyVarCtx}
+    (hty : TyVarCtx.WellFormed D Δ (hideBase Γ γs)) :
+    TyVarCtx.WellFormed D Δ (Γ.kill γs.toFinset) := by
+  have hfr : (hideBase Γ γs).frozen = (Γ.kill γs.toFinset).frozen := by
+    rw [h.base_frozen, h.kill_frozen]
+  refine hty.withLifetimes
+    (fun ht => BC.Ty.AllFrozen.mono (by rw [hfr]) (hty.frozen ht)) (fun hc => ?_)
+  obtain ⟨τ, ht, hf⟩ := hty.forget hc
+  exact ⟨τ, ht, h.frozenOnly_base ▸ hf⟩
 
 /-- BC place evaluation only reads the live lifetimes and the derivable inclusions of the
     context, so it transfers between equivalent contexts with the same live lifetimes. -/

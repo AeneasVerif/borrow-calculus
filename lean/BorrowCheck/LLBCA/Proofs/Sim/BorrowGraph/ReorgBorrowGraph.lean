@@ -427,7 +427,7 @@ theorem Env.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {R : LoanId → LoanId → Prop}
     (h : Env.EndLifetimes D Γ Ω Ω') (hb : Ω.BorrowBound R) : Ω'.BorrowBound R := by
   apply Env.borrowBound_bindings_iff.mpr
-  exact List.Forall₂.borrowBound h.2 (fun hrel => hrel.2.borrowBound.2)
+  exact List.Forall₂.borrowBound h.2.1 (fun hrel => hrel.2.borrowBound.2)
     (Env.borrowBound_bindings_iff.mp hb)
 
 private theorem Values.borrowGraph_map {R : LoanId → LoanId → Prop}
@@ -856,25 +856,28 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro a hz
         simpa only [Value.ZeroBound, Value.zeroLoans] using hz
       · simpa only [Value.BorrowBound] using hb.read hr
-  | fold hp hf _ _ _ hw _ =>
+  | fold hp hf _ _ _ _ hw _ hΩ _ =>
+      subst hΩ
       have hr := hp.borrowGraph_read
       cases hf with
       | value hv hv' =>
           subst hv; subst hv'
-          apply hb.write hw hr
-          · intro a h
-            simpa only [Value.ZeroBound, Value.zeroLoans] using h
-          · simpa only [Value.BorrowBound] using hb.read hr
-  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ hp _ _ _ _ hρ _ hw =>
+          intro i v hl
+          exact hb.write hw hr
+            (fun a h => by simpa only [Value.ZeroBound, Value.zeroLoans] using h)
+            (by simpa only [Value.BorrowBound] using hb.read hr) hl
+  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ _ _ hp _ _ _ _ hρ _ _ hw hΩ =>
+      subst hΩ
       have hr := EnvRead.rename ρ hp.borrowGraph_read
       have hold := (Value.rename_borrowBound ρ
         (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) (R := R)).2 (hb.read hp.borrowGraph_read)
-      apply Env.BorrowBound.write (hb.rename ρ) hw hr
-      · intro a h
-        simpa only [Value.ZeroBound, Value.zeroLoans, Value.rename] using h
-      · simpa only [Value.BorrowBound, Value.rename] using hold
-  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
-      hlenu hlenu' hv₀ hsteps _ _ _ _ _ _ hw _ =>
+      intro i v hl
+      exact Env.BorrowBound.write (hb.rename ρ) hw hr
+        (fun a h => by simpa only [Value.ZeroBound, Value.zeroLoans, Value.rename] using h)
+        (by simpa only [Value.BorrowBound, Value.rename] using hold) hl
+  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H _ _ hp hlenPi hlenγ _ hlenv
+      hlenu hlenu' hv₀ hsteps _ _ _ _ _ _ _ hw _ hΩ _ =>
+      subst hΩ
       have hr := hp.borrowGraph_read
       have hold := hb.read hr
       -- Each fold keeps the zero-distance loans and the bound of the borrowed value.
@@ -904,9 +907,9 @@ theorem DirectReorg.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
                     rw [hv] at h
                     exact h) hfb
             exact ⟨hz' ℓ hz, hbb' hbb⟩
-      apply hb.write hw hr
-      · exact fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]
-      · exact hchain n le_rfl
+      intro i v hl
+      exact hb.write hw hr
+        (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) (hchain n le_rfl) hl
   | renameHidden _ _ _ _ hΩ =>
       subst Ω'
       exact hb.rename _

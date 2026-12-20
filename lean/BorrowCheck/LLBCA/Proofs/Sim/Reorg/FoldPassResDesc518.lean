@@ -68,19 +68,24 @@ theorem Env.FoldWrapCandR_m230I.curBotWrap_m518B {D : BC.DeclCtx} {Δ : TyVarCtx
 /-- **(F′) "live image not hidden" is vacuous at the hide** (`Env.foldPass_liveBelowView_vacuous_m246C`
     of `FoldPassRun.lean`, local copy: that file imports this one). -/
 theorem Env.foldPass_liveBelowView_vacuous_m518B {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
-    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω) {α₀ a : Lifetime}
-    (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
+    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    {α₀ a : Lifetime} (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀)) {β : Lifetime}
     (hβ : β ∈ (Γ.kill γs.toFinset).live)
     (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some β) (some a)) : False := by
   obtain ⟨hβΓ, hβγ⟩ := hh.mem_kill_live.mp hβ
-  refine Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα (x := β) ⟨some β, .reflOld rfl, ?_⟩
-    ⟨β, (Env.hctx_live_mem_iff _ Ω β).mpr (.inl (hh.base_live.mpr hβΓ)), hle, .reflOld rfl⟩
-  rintro y' hy' (hγ' | hh')
-  · cases hy'
-    exact hβγ hγ'
-  · cases hy'
-    exact hhw.not_live β hh' (hh.base_live.mpr hβΓ)
+  rcases Env.foldPass_liveLe_cases hh hhw hup hγ_up hα₀ (hle.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
+  · cases hd with
+    | emptyDead h => cases h
+    | dead h hn =>
+        cases h
+        exact hn ((Env.hctx_live_mem_iff _ Ω β).mpr (.inl (hh.base_live.mpr hβΓ)))
+  · exact hnp hp
+  · cases hζ
+    rcases hζh with hγ | hh'
+    · exact hβγ hγ
+    · exact hhw.not_live β hh' (hh.base_live.mpr hβΓ)
 
 /-- **VIS-NO-HBV from NORM-goodness, on the composite** (`Env.visNoHbv_normOK_m460A`'s twin). -/
 theorem Env.visNoHbvR_normOK_m518B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γh : BC.LftCtx}
@@ -101,6 +106,9 @@ theorem Env.visNoHbvR_normOK_m518B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γh : BC
 theorem fold_pass_visNoHbvR_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
     (hAr : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a)
@@ -127,31 +135,27 @@ theorem fold_pass_visNoHbvR_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+  have hup : Env.UpWf (hideBase Γ γs) Ω := hcons ▸ hinv.upWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
   have haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀) :=
     hwf.toWellFormed.view_le_init (.base hl hrr)
   have hα₀ : Env.FoldHidden γs Ω α₀ := hAh α₀ hA
-  have hlive : ∀ y ∈ (Γ.kill γs.toFinset).live,
-      ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) := by
-    intro y hy
-    obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp hy
-    refine Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα ⟨some y, .reflOld rfl, ?_⟩
-    rintro y' hy' (hγ' | hh')
-    · cases hy'
-      exact hyγ hγ'
-    · cases hy'
-      exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
-  obtain ⟨r', hvr', hKr', halpha, hlr'⟩ :=
+  obtain ⟨r', hvr', hKr', halpha, hlr', hsub'⟩ :=
     fold_pass_wacc_root hh hinv hval hacc₀ hget hcur hrr hnU hP hK hvQ₀
   have hfolds₀ : (ηs, none) ∈ Ω.folds := EnvRead.mem_folds (π := ⟨π_b.pos, Q₀⟩) (.base hl hK)
   have hK₀lf : ∀ y ∈ (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).toBC.lifetimes,
       ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) := fun y hy =>
-    hlive y (hlr' y (Read.toBC_lifetimes_subset hKr' hvr' hy))
-  have hfield₀ := Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfolds₀ hK₀lf hk'
+    Env.foldPass_not_normBad_of_named_kill hh hhw hup hγ_up hU_vis hα₀ hnp haα hmem
+      (hlr' y (Read.toBC_lifetimes_subset hKr' hvr' hy))
+      (hsub' (Read.toBC_lifetimes_subset hKr' hvr' hy))
+  have hfield₀ := Env.foldPass_fieldType_not_normBad hh hhw hup hγ_up (hAr α₀ hA) hnp haα hfolds₀
+    hK₀lf hk'
   have hΑ₀ : BC.NormIdxOK (Env.hctx (hideBase Γ γs) Ω) a
       (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ root Q₀) := by
     rw [← halpha]
-    exact Value.alphaAt_normIdxOK_visible hlive Q₀ hvr' hlr' BC.NormIdxOK.empty
+    exact Env.foldPass_alphaAt_normIdxOK_of_named_kill hh hhw hup hγ_up hU_vis hα₀ hnp haα hmem Q₀ hvr'
+      hlr' hsub'
   refine Env.visNoHbvR_normOK_m518B (fun γ hγ => ?_) hΑ₀ hfield₀
   rcases hγ with hγs | hγh
   · exact (Env.hctx_live_mem_iff _ Ω γ).mpr
@@ -206,6 +210,9 @@ def Env.PassResLeft_m518B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (γs
 theorem fold_pass_resDesc_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
     (hAr : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a)
@@ -232,6 +239,7 @@ theorem fold_pass_resDesc_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+  have hup : Env.UpWf (hideBase Γ γs) Ω := hcons ▸ hinv.upWf
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
@@ -244,7 +252,7 @@ theorem fold_pass_resDesc_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     rcases (Env.hctx_live_mem_iff _ Ω γ).mp hγ with hb | hhid
     · by_cases hγs : γ ∈ γs
       · exact .inl hγs
-      · exact (Env.foldPass_liveBelowView_vacuous_m518B hh hhw hα₀ hnp haα
+      · exact (Env.foldPass_liveBelowView_vacuous_m518B hh hhw hup hγ_up hα₀ hnp haα
           (hh.mem_kill_live.mpr ⟨hh.base_live.mp hb, hγs⟩) hle).elim
     · exact .inr hhid
   obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
@@ -361,7 +369,7 @@ theorem fold_pass_resDesc_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hBM : BC.LftSet.ArlBound Γh Α₀ τk Α'' := BC.LftSet.ArlBound.trans hB hB'' hT'
       rcases BC.SubtypeTF.reachedCongr_m413B hjc hPwf hlive with hbv | ⟨hβ, hfg, hcomp⟩ | hN
       · by_cases hvis : root.VisibleAlong Q₀
-        · exact (fold_pass_visNoHbvR_m518B hh hinv hAh hAr hval hacc₀ hget hrr hA hnp hnU hcur
+        · exact (fold_pass_visNoHbvR_m518B hh hinv hγ_up hU_vis hAh hAr hval hacc₀ hget hrr hA hnp hnU hcur
             hP hK hvis hk' ⟨β, P, C, Α'', hjc, htgM, hlt, hBM,
               fun N' f' hw hN' => hrb N' f' hw (hrb' _ _ .nil hN'), hbv⟩).elim
         · exact .inr (.inr (.inr ⟨Q₀, R, k, T, n, αs, θ₀, τs, vs, ηs, φ, vs[k], T_d, hP, hK,

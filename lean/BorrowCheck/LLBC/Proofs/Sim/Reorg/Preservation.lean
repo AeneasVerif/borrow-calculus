@@ -151,6 +151,13 @@ theorem ReorgMemory.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π : Path}
     (h : ReorgMemory D Δ Ω) (hr : EnvRead Ω π v) : v.MemoryWf D Δ :=
   ⟨fun hq => h.atRead (hr.append hq)⟩
 
+theorem ReorgMemory.withUp {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
+    (h : ReorgMemory D Δ Ω) (U : Finset BC.LftConstraint) :
+    ReorgMemory D Δ (Ω.withUp U) :=
+  ⟨h.declsWf, fun hr => by
+    cases hr with
+    | base hl hr => exact h.atRead (.base hl hr)⟩
+
 theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
     (hw : Write v P new out) (hr : Read v P old)
@@ -436,7 +443,7 @@ theorem ReorgMemory.of_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
 
 theorem ReorgMemory.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
     (h : ReorgMemory D Δ Ω) (b : Binder) (hv : v.MemoryWf D Δ) :
-    ReorgMemory D Δ ⟨.binding b v :: Ω.elems⟩ := by
+    ReorgMemory D Δ ⟨.binding b v :: Ω.elems, Ω.upConstraints⟩ := by
   apply ReorgMemory.of_bindings h.declsWf
   intro b' v' hm
   simp only [Env.bindings, List.filterMap_cons, List.mem_cons] at hm
@@ -446,7 +453,8 @@ theorem ReorgMemory.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
   · exact h.binding hm
 
 theorem ReorgMemory.tail {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
-    {b : Binder} {v : Value} (h : ReorgMemory D Δ ⟨.binding b v :: Ω.elems⟩) :
+    {b : Binder} {v : Value} {U : Finset BC.LftConstraint}
+    (h : ReorgMemory D Δ ⟨.binding b v :: Ω.elems, U⟩) :
     ReorgMemory D Δ Ω := by
   apply ReorgMemory.of_bindings h.declsWf
   intro b' v' hm

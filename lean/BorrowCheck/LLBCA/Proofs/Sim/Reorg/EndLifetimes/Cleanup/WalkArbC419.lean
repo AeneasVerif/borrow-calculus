@@ -37,14 +37,16 @@ def Env.ArbContentCF_m423B (Γ : BC.LftCtx) (Ω : Env) (p : Nat) (P₁ : PathEle
     (R : PathElems) : Prop :=
   ∀ (R' S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty)
     (u₀ : Value), R = R' ++ S → S ≠ [] → Read c R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀) →
-    β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀
+    (β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀) ∧
+    (∀ a, β' = some a → a ∈ Ω.hidden → a ∉ Env.prot Γ Ω →
+      Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ a)
 
 /-- **The content-level condition passes to prefixes.** -/
 theorem Env.ArbContentCF_m423B.prefix {Γ : BC.LftCtx} {Ω : Env} {p : Nat} {P₁ : PathElems}
     {c : Value} {R T : PathElems} (h : Env.ArbContentCF_m423B Γ Ω p P₁ c (R ++ T)) :
     Env.ArbContentCF_m423B Γ Ω p P₁ c R := by
-  intro R' S ℓ β₀ β' σ_0 σ u₀ hR hS hr hh hp
-  refine h R' (S ++ T) ℓ β₀ β' σ_0 σ u₀ (by rw [hR, List.append_assoc]) ?_ hr hh hp
+  intro R' S ℓ β₀ β' σ_0 σ u₀ hR hS hr
+  refine h R' (S ++ T) ℓ β₀ β' σ_0 σ u₀ (by rw [hR, List.append_assoc]) ?_ hr
   intro he
   exact hS (List.append_eq_nil_iff.mp he).1
 
@@ -65,7 +67,7 @@ theorem Env.CrossFactW_m419I.of_arb_m423B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     Env.CrossFactW_m419I D Δ Γ Ω (Ω.update p out) ⟨p, P₁ ++ .loan :: R⟩ := by
   have hl : Ω.lookup p = some root := by simp [Env.lookup, hget]
   have hlo : (Ω.update p out).lookup p = some out := Env.lookup_update_self hl
-  intro q S ℓ β₀ β' σ_0 σ u₀ u₀' hπ hS hr hr' hh hp hch G hG ht
+  intro q S ℓ β₀ β' σ_0 σ u₀ u₀' hπ hS hr hr' hdisj G hG ht
   obtain ⟨qp, qs⟩ := q
   have hqp : p = qp := congrArg Path.pos hπ
   have hqs : P₁ ++ .loan :: R = qs ++ S := congrArg Path.projs hπ
@@ -126,7 +128,10 @@ theorem Env.CrossFactW_m419I.of_arb_m423B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
         obtain ⟨c₁, hc₁, hr₁⟩ := Read.cons_iff.mp hmr
         simp only [Value.childAt, Option.some.injEq] at hc₁
         subst hc₁
-        exact hch (hcc R' S ℓ β₀ β' σ_0 σ u₀ hRR hS hr₁ hh hp)
+        have hcc' := hcc R' S ℓ β₀ β' σ_0 σ u₀ hRR hS hr₁
+        rcases hdisj with ⟨hh, hp, hch⟩ | ⟨a', rfl, hh, hp, hch⟩
+        · exact hch (hcc'.1 hh hp)
+        · exact hch (hcc'.2 a' rfl hh hp)
 
 /-- **The outermost hidden-unprotected crossing of an activated content's path** (round m423B; the
     content-level half of round m346B's `Env.arbOutermost_m346B`, deleted, with no condition at
@@ -142,29 +147,38 @@ theorem Env.arbOutermostC_m423B {Γ : BC.LftCtx} {Ω : Env} {p : Nat} {P₁ P₂
     (hch : ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: P₂⟩ α₀) :
     ∃ (R S : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty)
       (u₀ : Value), P₂ = R ++ S ∧ Read c R (.mutBorrow ℓ' β₀ β' σ_0 σ u₀) ∧
-      β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
-      ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R⟩ β₀ ∧
+      ((β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R⟩ β₀) ∨
+        (∃ a, β' = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R⟩ a)) ∧
       Env.ArbContentCF_m423B Γ Ω p P₁ c R := by
   classical
   let V : PathElems → Prop := fun R => ∃ (S : PathElems) (ℓ' : LoanId) (β₀ : Lifetime)
     (β' : Option Lifetime) (σ_0 σ : BC.Ty) (u₀ : Value), P₂ = R ++ S ∧
-    Read c R (.mutBorrow ℓ' β₀ β' σ_0 σ u₀) ∧ β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
-    ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R⟩ β₀
+    Read c R (.mutBorrow ℓ' β₀ β' σ_0 σ u₀) ∧
+    ((β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+        ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R⟩ β₀) ∨
+      (∃ a, β' = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+        ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R⟩ a))
   have hex : ∃ n, ∃ R, R.length = n ∧ V R :=
-    ⟨P₂.length, P₂, rfl, [], ℓ, α₀, α, τ_p_0, τ_p, w, by simp, hrM, hα, hch⟩
-  obtain ⟨R, hRl, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ₀, hchY⟩ := Nat.find_spec hex
+    ⟨P₂.length, P₂, rfl, [], ℓ, α₀, α, τ_p_0, τ_p, w, by simp, hrM, .inl ⟨hα, hch⟩⟩
+  obtain ⟨R, hRl, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ⟩ := Nat.find_spec hex
   have hmin : ∀ R', R'.length < R.length → ¬ V R' := fun R' hlt hV =>
     Nat.find_min hex (hRl ▸ hlt) ⟨R', rfl, hV⟩
-  refine ⟨R, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ₀, hchY, ?_⟩
-  intro R' S' ℓ₁ γ₀ γ τ₀ τ₁ u₁ hRR hS' hr₁ hγh hγp
-  by_contra hni
+  refine ⟨R, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ, ?_⟩
+  intro R' S' ℓ₁ γ₀ γ τ₀ τ₁ u₁ hRR hS' hr₁
   have hlt : R'.length < R.length := by
     have h₁ := congrArg List.length hRR
     simp only [List.length_append] at h₁
     have h₂ : S'.length ≠ 0 := fun h => hS' (List.eq_nil_of_length_eq_zero h)
     omega
-  exact hmin R' hlt ⟨S' ++ S, ℓ₁, γ₀, γ, τ₀, τ₁, u₁, by rw [hP₂, hRR, List.append_assoc],
-    hr₁, Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hγh, hγp⟩, hni⟩
+  refine ⟨fun hγh hγp => ?_, fun a' ha' hγh hγp => ?_⟩
+  · by_contra hni
+    exact hmin R' hlt ⟨S' ++ S, ℓ₁, γ₀, γ, τ₀, τ₁, u₁, by rw [hP₂, hRR, List.append_assoc],
+      hr₁, .inl ⟨Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hγh, hγp⟩, hni⟩⟩
+  · by_contra hni
+    exact hmin R' hlt ⟨S' ++ S, ℓ₁, γ₀, γ, τ₀, τ₁, u₁, by rw [hP₂, hRR, List.append_assoc],
+      hr₁, .inr ⟨a', ha', Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hγh, hγp⟩, hni⟩⟩
 
 end BorrowCheck.LLBCA
 

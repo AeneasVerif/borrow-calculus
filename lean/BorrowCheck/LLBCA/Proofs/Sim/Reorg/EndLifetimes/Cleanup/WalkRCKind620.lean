@@ -69,23 +69,28 @@ theorem fvh_end {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvar
   have hdisj : ∀ {p : Path} {nv : Value}, EnvWrite Ω p nv (Ω.update i out) →
       ∀ {q : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
         {w' : Value}, Path.Disjoint p q → EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
-      ¬ (Ω.update i out).VisiblePath q → α₀ ∈ Ω.hidden.toFinset → α₀ ∉ Env.prot Γ Ω → a ≠ α₀ →
-      ¬ (Ω.update i out).InsideFoldedHidingChain q α₀ →
+      ¬ (Ω.update i out).VisiblePath q → a ≠ α₀ →
+      ((α₀ ∈ (Ω.update i out).hidden.toFinset ∧ α₀ ∉ Env.prot Γ (Ω.update i out) ∧
+          ¬ (Ω.update i out).InsideFoldedHidingChain q α₀) ∨
+       (a ∈ (Ω.update i out).hidden.toFinset ∧ a ∉ Env.prot Γ (Ω.update i out) ∧
+          ¬ (Ω.update i out).InsideFoldedHidingChain q a)) →
       HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
-    intro p nv hw q ℓ α₀ a τ_p_0 τ_p w' hd hrE hnv hh₀ hnp₀ hne hex
+    intro p nv hw q ℓ α₀ a τ_p_0 τ_p w' hd hrE hnv hne hnp
     have hq : ∀ (e : PathElem) (S : PathElems), q ≠ p ++ (e :: S) :=
       fun e S hq => hd.1 (by subst hq; exact ⟨rfl, List.prefix_append _ _⟩)
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ (Ω.update i out).InsideFoldedHidingChain q y →
+        ¬ Ω.InsideFoldedHidingChain q y := fun y hex hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
-    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hh₀ hnp₀ hne hex₀
-  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hne
+      (hnp.imp
+        (fun ⟨h1, h2, h3⟩ => ⟨by rwa [hh] at h1, by rwa [hP'] at h2, htr_ex α₀ h3⟩)
+        (fun ⟨h1, h2, h3⟩ => ⟨by rwa [hh] at h1, by rwa [hP'] at h2, htr_ex a h3⟩))
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hne hnp
   rw [hK]
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
-  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
   rcases EnvWrite.read_cases hwE hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ | ⟨S, hπ, hne', old, hold, hwo⟩
-  · exact hdisj hwE hd hrE hnv hh₀ hnp₀ hne hex
+  · exact hdisj hwE hd hrE hnv hne hnp
   · cases S with
     | nil => exact absurd (Read.det hS (.base rfl rfl)).symm (hnmb _ _ _ _ _ _)
     | cons e₁ S₁ =>
@@ -94,103 +99,197 @@ theorem fvh_end {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvar
     · subst e₁
       rw [Value.childAt_setChildTuD_self hcX] at hd
       cases hd
-      have hα' : α₀ ∈ (Ω.update i out).hidden.toFinset \ Env.prot Γ (Ω.update i out) :=
-        Finset.mem_sdiff.mpr ⟨hh', hnp⟩
-      have hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω := Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩
       have hcc' : (X.setChildTuD e c').childAt e = some c' := Value.pinChildAt_childAt hpc'
       have hrM : Read out (Q ++ e :: S₁) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') :=
         hwQ.readback.append (Read.cons_iff.mpr ⟨c', hcc', hdS⟩)
-      /- a fold of the target on the borrow's path hiding a lifetime of its chain makes it exempt -/
-      have hifhc : ∀ b, (b = α₀ ∨ b ∈ Env.chain Ω α₀) →
-          out.InsideFoldedHidingAlong (Q ++ e :: S₁) b → False := by
-        rintro b hb ⟨Qa, ea, Sa, Ta, na, αa, τsa, υa, ηa, ζa, φa, hPa, hra, hηa⟩
-        refine hex ⟨⟨i, Qa⟩, ea, Sa, Ta, na, αa, τsa, υa, ηa, ζa, φa, rfl, hPa,
-          .base (by simp [Env.lookup, hget']) hra, ?_⟩
-        rcases hb with rfl | hb
-        · exact .inl hηa
-        · exact .inr ⟨b, hηa, by rw [← hch α₀]; exact hb⟩
-      /- below a forget blocker of the target -/
-      have hfb : out.ForgetBlockedAlong (Q ++ e :: S₁) →
-          HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
-        rintro ⟨Qf, ef, Rf, uf, hPf, huf, hbf⟩
-        rw [hPf] at hrM
-        obtain ⟨uf', huf', hrest⟩ := Read.split hrM
-        cases Read.det huf' huf
-        obtain ⟨cf, hcf, hRf⟩ := Read.cons_iff.mp hrest
-        have h := fb_killView hinv' hpmb' hget' huf hcf (.inl hbf) hRf hα'
-        rw [hK] at h
-        exact h
-      /- below a pinned or a cyclic mutable borrow: the source's borrow, kept -/
-      have hfrozen : ∀ Ps : PathElems, Read root Ps (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
-          ¬ root.PinW (fun η => η = α₀ ∨ η ∈ Env.chain Ω α₀) Ps → ¬ Ω.VisiblePath ⟨i, Ps⟩ →
-          HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
-        intro Ps hPs hnpw hinvis
-        rcases (hmc.1 (fun η => η = α₀ ∨ η ∈ Env.chain Ω α₀)).1 (Q ++ e :: S₁)
-            ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ w' hrM rfl with
-          ⟨P, w, hr, hw, hH, -, -⟩ | ⟨P, α', τ', w₀, hr, hpw, -⟩ | hF | ⟨b, hb, hhid⟩
-        · have hP : (⟨i, P⟩ : Path) = ⟨i, Ps⟩ :=
-            (hwf.borrowUnique (EnvRead.base hl hPs) (EnvRead.base hl hr) rfl rfl)
-          have hPP : P = Ps := congrArg Path.projs hP
-          subst hPP
-          have hex₀ : ¬ Ω.InsideFoldedHidingChain ⟨i, P⟩ α₀ := by
-            intro hi
-            obtain ⟨b, v, hb, Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩ :=
-              Env.insideFoldedHidingChain_iff_value.mp hi
-            have hb' : Ω.bindings[i]? = some (b, v) := hb
-            rw [hget] at hb'
-            obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-            rcases hη with hη | ⟨η, hη, hηc⟩
-            · exact hifhc α₀ (.inl rfl) (hH α₀ ⟨Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩)
-            · exact hifhc η (.inr hηc) (hH η ⟨Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩)
-          have ht := hfv ⟨i, P⟩ ℓ α₀ a τ_p_0 τ_p w (EnvRead.base hl hr) hinvis hh₀ hnp₀ hne hex₀
-          have hw' : w.toBC = w'.toBC := hw
-          unfold HasType at ht ⊢
-          rw [← hw']
-          exact ht
-        · have hP : (⟨i, P⟩ : Path) = ⟨i, Ps⟩ :=
-            (hwf.borrowUnique (EnvRead.base hl hPs) (EnvRead.base hl hr) rfl rfl)
-          have hPP : P = Ps := congrArg Path.projs hP
-          subst hPP
-          exact absurd hpw hnpw
-        · exact hfb hF
-        · exact (hifhc b hb hhid).elim
-      by_cases hpin : c'.PinAlong S₁
-      · have hR := subj_end hinv hget hrX hvQ hpc hcomp hpaQ hwc hto' hsat
-          ⟨hReorg, hinv', htoBC, hh, ha, hvar, hpre, hof, hpm, hφ⟩ hQ₀ hrn hdg hpin hdS hα' hex
-        rw [hK] at hR
-        unfold HasType at hR ⊢
-        exact BC.Subtype.mono (BC.Ctx.Le.kill_self _ (some a)) hR
-      · obtain ⟨P₁, e₂, P₂, u, d, rfl, -, hu, hud, hnp', hdP⟩ := not_pinAlong_split hpin hdS
-        have hu' : Read out (Q ++ e :: P₁) u :=
-          hwQ.readback.append (Read.cons_iff.mpr ⟨c', hcc', hu⟩)
-        rcases nonPin_cases hud hnp' with hb | ⟨name, rfl⟩ |
-            ⟨ℓp, αp, βp, a1, a2, a3, rfl, rfl⟩ | ⟨ℓc, Αc, αc, a1, a2, a3, a4, rfl, rfl⟩
-        · have h := fb_killView hinv' hpmb' hget' hu' hud hb hdP hα'
+      rcases hnp with ⟨hh', hnp', hex⟩ | ⟨hh', hnp', hex⟩
+      · have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
+        have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp'
+        have hα' : α₀ ∈ (Ω.update i out).hidden.toFinset \ Env.prot Γ (Ω.update i out) :=
+          Finset.mem_sdiff.mpr ⟨hh', hnp'⟩
+        have hifhc : ∀ b, (b = α₀ ∨ b ∈ Env.chain Ω α₀) →
+            out.InsideFoldedHidingAlong (Q ++ e :: S₁) b → False := by
+          rintro b hb ⟨Qa, ea, Sa, Ta, na, αa, τsa, υa, ηa, ζa, φa, hPa, hra, hηa⟩
+          refine hex ⟨⟨i, Qa⟩, ea, Sa, Ta, na, αa, τsa, υa, ηa, ζa, φa, rfl, hPa,
+            .base (by simp [Env.lookup, hget']) hra, ?_⟩
+          rcases hb with rfl | hb
+          · exact .inl hηa
+          · exact .inr ⟨b, hηa, by rw [← hch α₀]; exact hb⟩
+        have hfb : out.ForgetBlockedAlong (Q ++ e :: S₁) →
+            HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
+          rintro ⟨Qf, ef, Rf, uf, hPf, huf, hbf⟩
+          rw [hPf] at hrM
+          obtain ⟨uf', huf', hrest⟩ := Read.split hrM
+          cases Read.det huf' huf
+          obtain ⟨cf, hcf, hRf⟩ := Read.cons_iff.mp hrest
+          have h := fb_killView hinv' hpmb' hget' huf hcf (.inl hbf) hRf hα'
           rw [hK] at h
           exact h
-        · exact absurd (var_frozen hinv' hget' hu' hdP) (not_frozen hinv'.hiddenWf hα')
-        · obtain ⟨Q₀', β₀, β'_c, σ_p, σ_c, w_c, hr₀, -, rfl⟩ := hmc.2.1.read hu'
-          refine hfrozen (Q₀' ++ .deref :: P₂)
-            (hr₀.append (Read.cons_iff.mpr ⟨w_c, rfl, hdP⟩)) (fun hpw => ?_) ?_
-          · exact hpw Q₀' .deref P₂ _ rfl hr₀
-              (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])
-          · rintro ⟨x', v', hv', hvis⟩
-            have hv'' : Ω.bindings[i]? = some (.named x', v') := hv'
-            rw [hget] at hv''
-            obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv'')
-            exact RC608.not_visible_of_opaque hr₀ rfl hvis
-        · obtain ⟨Q₀', β, σ_p_0, σ_p, σ_c_0, σ_c, hr₀⟩ := hmc.2.2.1 hu'
-          refine hfrozen (Q₀' ++ .cycle :: P₂)
-            (hr₀.append (Read.cons_iff.mpr ⟨d, rfl, hdP⟩)) (fun hpw => ?_) ?_
-          · exact hpw Q₀' .cycle P₂ _ rfl hr₀
-              (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])
-          · rintro ⟨x', v', hv', hvis⟩
-            have hv'' : Ω.bindings[i]? = some (.named x', v') := hv'
-            rw [hget] at hv''
-            obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv'')
-            exact RC608.not_visible_of_opaque hr₀ rfl hvis
+        have hfrozen : ∀ Ps : PathElems, Read root Ps (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+            ¬ root.PinW (fun η => η = α₀ ∨ η ∈ Env.chain Ω α₀) Ps → ¬ Ω.VisiblePath ⟨i, Ps⟩ →
+            HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
+          intro Ps hPs hnpw hinvis
+          rcases (hmc.1 (fun η => η = α₀ ∨ η ∈ Env.chain Ω α₀)).1 (Q ++ e :: S₁)
+              ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ w' hrM rfl with
+            ⟨P, w, hr, hw, hH, -, -⟩ | ⟨P, α', τ', w₀, hr, hpw, -⟩ | hF | ⟨b, hb, hhid⟩
+          · have hP : (⟨i, P⟩ : Path) = ⟨i, Ps⟩ :=
+              (hwf.borrowUnique (EnvRead.base hl hPs) (EnvRead.base hl hr) rfl rfl)
+            have hPP : P = Ps := congrArg Path.projs hP
+            subst hPP
+            have hex₀ : ¬ Ω.InsideFoldedHidingChain ⟨i, P⟩ α₀ := by
+              intro hi
+              obtain ⟨b, v, hb, Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩ :=
+                Env.insideFoldedHidingChain_iff_value.mp hi
+              have hb' : Ω.bindings[i]? = some (b, v) := hb
+              rw [hget] at hb'
+              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+              rcases hη with hη | ⟨η, hη, hηc⟩
+              · exact hifhc α₀ (.inl rfl) (hH α₀ ⟨Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩)
+              · exact hifhc η (.inr hηc) (hH η ⟨Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩)
+            have ht := hfv ⟨i, P⟩ ℓ α₀ a τ_p_0 τ_p w (EnvRead.base hl hr) hinvis hne
+              (.inl ⟨hh₀, hnp₀, hex₀⟩)
+            have hw' : w.toBC = w'.toBC := hw
+            unfold HasType at ht ⊢
+            rw [← hw']
+            exact ht
+          · have hP : (⟨i, P⟩ : Path) = ⟨i, Ps⟩ :=
+              (hwf.borrowUnique (EnvRead.base hl hPs) (EnvRead.base hl hr) rfl rfl)
+            have hPP : P = Ps := congrArg Path.projs hP
+            subst hPP
+            exact absurd hpw hnpw
+          · exact hfb hF
+          · exact (hifhc b hb hhid).elim
+        by_cases hpin : c'.PinAlong S₁
+        · have hR := subj_end hinv hget hrX hvQ hpc hcomp hpaQ hwc hto' hsat
+            ⟨hReorg, hinv', htoBC, hh, ha, hvar, hpre, hof, hpm, hφ⟩ hQ₀ hrn hdg hpin hdS hα' hex
+          rw [hK] at hR
+          unfold HasType at hR ⊢
+          exact BC.Subtype.mono (BC.Ctx.Le.kill_self _ (some a)) hR
+        · obtain ⟨P₁, e₂, P₂, u, d, rfl, -, hu, hud, hnp₁, hdP⟩ := not_pinAlong_split hpin hdS
+          have hu' : Read out (Q ++ e :: P₁) u :=
+            hwQ.readback.append (Read.cons_iff.mpr ⟨c', hcc', hu⟩)
+          rcases nonPin_cases hud hnp₁ with hb | ⟨name, rfl⟩ |
+              ⟨ℓp, αp, βp, a1, a2, a3, rfl, rfl⟩ | ⟨ℓc, Αc, αc, a1, a2, a3, a4, rfl, rfl⟩
+          · have h := fb_killView hinv' hpmb' hget' hu' hud hb hdP hα'
+            rw [hK] at h
+            exact h
+          · exact absurd (var_frozen hinv' hget' hu' hdP) (not_frozen hinv'.hiddenWf hα')
+          · obtain ⟨Q₀', β₀, β'_c, σ_p, σ_c, w_c, hr₀, -, rfl⟩ := hmc.2.1.read hu'
+            refine hfrozen (Q₀' ++ .deref :: P₂)
+              (hr₀.append (Read.cons_iff.mpr ⟨w_c, rfl, hdP⟩)) (fun hpw => ?_) ?_
+            · exact hpw Q₀' .deref P₂ _ rfl hr₀
+                (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])
+            · rintro ⟨x', v', hv', hvis⟩
+              have hv'' : Ω.bindings[i]? = some (.named x', v') := hv'
+              rw [hget] at hv''
+              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv'')
+              exact RC608.not_visible_of_opaque hr₀ rfl hvis
+          · obtain ⟨Q₀', β, σ_p_0, σ_p, σ_c_0, σ_c, hr₀⟩ := hmc.2.2.1 hu'
+            refine hfrozen (Q₀' ++ .cycle :: P₂)
+              (hr₀.append (Read.cons_iff.mpr ⟨d, rfl, hdP⟩)) (fun hpw => ?_) ?_
+            · exact hpw Q₀' .cycle P₂ _ rfl hr₀
+                (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])
+            · rintro ⟨x', v', hv', hvis⟩
+              have hv'' : Ω.bindings[i]? = some (.named x', v') := hv'
+              rw [hget] at hv''
+              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv'')
+              exact RC608.not_visible_of_opaque hr₀ rfl hvis
+      · have hh₀ : a ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
+        have hnp₀ : a ∉ Env.prot Γ Ω := by rwa [hP'] at hnp'
+        have ha' : a ∈ (Ω.update i out).hidden.toFinset \ Env.prot Γ (Ω.update i out) :=
+          Finset.mem_sdiff.mpr ⟨hh', hnp'⟩
+        have hifhc : ∀ b, (b = a ∨ b ∈ Env.chain Ω a) →
+            out.InsideFoldedHidingAlong (Q ++ e :: S₁) b → False := by
+          rintro b hb ⟨Qa, ea, Sa, Ta, na, αa, τsa, υa, ηa, ζa, φa, hPa, hra, hηa⟩
+          refine hex ⟨⟨i, Qa⟩, ea, Sa, Ta, na, αa, τsa, υa, ηa, ζa, φa, rfl, hPa,
+            .base (by simp [Env.lookup, hget']) hra, ?_⟩
+          rcases hb with rfl | hb
+          · exact .inl hηa
+          · exact .inr ⟨b, hηa, by rw [← hch a]; exact hb⟩
+        have hfb : out.ForgetBlockedAlong (Q ++ e :: S₁) →
+            HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
+          rintro ⟨Qf, ef, Rf, uf, hPf, huf, hbf⟩
+          rw [hPf] at hrM
+          obtain ⟨uf', huf', hrest⟩ := Read.split hrM
+          cases Read.det huf' huf
+          obtain ⟨cf, hcf, hRf⟩ := Read.cons_iff.mp hrest
+          have h := fb_killView_any hinv' hpmb' hget' huf hcf (.inl hbf) hRf (.inr ⟨a, rfl, ha'⟩)
+          rw [hK] at h
+          exact h
+        have hfrozen : ∀ Ps : PathElems, Read root Ps (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+            ¬ root.PinW (fun η => η = a ∨ η ∈ Env.chain Ω a) Ps → ¬ Ω.VisiblePath ⟨i, Ps⟩ →
+            HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p := by
+          intro Ps hPs hnpw hinvis
+          rcases (hmc.1 (fun η => η = a ∨ η ∈ Env.chain Ω a)).1 (Q ++ e :: S₁)
+              ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ w' hrM rfl with
+            ⟨P, w, hr, hw, hH, -, -⟩ | ⟨P, α', τ', w₀, hr, hpw, -⟩ | hF | ⟨b, hb, hhid⟩
+          · have hP : (⟨i, P⟩ : Path) = ⟨i, Ps⟩ :=
+              (hwf.borrowUnique (EnvRead.base hl hPs) (EnvRead.base hl hr) rfl rfl)
+            have hPP : P = Ps := congrArg Path.projs hP
+            subst hPP
+            have hex₀ : ¬ Ω.InsideFoldedHidingChain ⟨i, P⟩ a := by
+              intro hi
+              obtain ⟨b, v, hb, Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩ :=
+                Env.insideFoldedHidingChain_iff_value.mp hi
+              have hb' : Ω.bindings[i]? = some (b, v) := hb
+              rw [hget] at hb'
+              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+              rcases hη with hη | ⟨η, hη, hηc⟩
+              · exact hifhc a (.inl rfl) (hH a ⟨Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩)
+              · exact hifhc η (.inr hηc) (hH η ⟨Qf, ef, Sf, T, nn, αs, τs, υs, ηs, ζ, φ, hPf, hrf, hη⟩)
+            have ht := hfv ⟨i, P⟩ ℓ α₀ a τ_p_0 τ_p w (EnvRead.base hl hr) hinvis hne
+              (.inr ⟨hh₀, hnp₀, hex₀⟩)
+            have hw' : w.toBC = w'.toBC := hw
+            unfold HasType at ht ⊢
+            rw [← hw']
+            exact ht
+          · have hP : (⟨i, P⟩ : Path) = ⟨i, Ps⟩ :=
+              (hwf.borrowUnique (EnvRead.base hl hPs) (EnvRead.base hl hr) rfl rfl)
+            have hPP : P = Ps := congrArg Path.projs hP
+            subst hPP
+            exact absurd hpw hnpw
+          · exact hfb hF
+          · exact (hifhc b hb hhid).elim
+        by_cases hpin : c'.PinAlong S₁
+        · exfalso
+          have hvQ' : out.VisibleAlong Q := (hwQ.visibleAlong_iff Q fun e' S' he' => by
+            have := congrArg List.length he'; simp at this).mpr hvQ
+          obtain ⟨Q', k', R', T', n', hdr', τs', vs', ηs', ζ', φ', hEq, hrF, haη⟩ :=
+            ec_views (hinv'.hiddenWf.2.2.1 x out hmem') hwQ.readback hvQ' hpc' hcomp' hto' hsat
+              hpin hdS (List.mem_toFinset.mp hh')
+          exact hex ⟨⟨i, Q'⟩, .field k', R', T', n', hdr', τs', vs', ηs', ζ', φ', rfl, hEq,
+            .base (by simp [Env.lookup, hget']) hrF, .inl haη⟩
+        · obtain ⟨P₁, e₂, P₂, u, d, rfl, -, hu, hud, hnp₁, hdP⟩ := not_pinAlong_split hpin hdS
+          have hu' : Read out (Q ++ e :: P₁) u :=
+            hwQ.readback.append (Read.cons_iff.mpr ⟨c', hcc', hu⟩)
+          rcases nonPin_cases hud hnp₁ with hb | ⟨name, rfl⟩ |
+              ⟨ℓp, αp, βp, a1, a2, a3, rfl, rfl⟩ | ⟨ℓc, Αc, αc, a1, a2, a3, a4, rfl, rfl⟩
+          · have h := fb_killView_any hinv' hpmb' hget' hu' hud hb hdP (.inr ⟨a, rfl, ha'⟩)
+            rw [hK] at h
+            exact h
+          · exact absurd (var_frozen_view hinv' hget' hu' hdP) (not_frozen hinv'.hiddenWf ha')
+          · obtain ⟨Q₀', β₀, β'_c, σ_p, σ_c, w_c, hr₀, -, rfl⟩ := hmc.2.1.read hu'
+            refine hfrozen (Q₀' ++ .deref :: P₂)
+              (hr₀.append (Read.cons_iff.mpr ⟨w_c, rfl, hdP⟩)) (fun hpw => ?_) ?_
+            · exact hpw Q₀' .deref P₂ _ rfl hr₀
+                (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])
+            · rintro ⟨x', v', hv', hvis⟩
+              have hv'' : Ω.bindings[i]? = some (.named x', v') := hv'
+              rw [hget] at hv''
+              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv'')
+              exact RC608.not_visible_of_opaque hr₀ rfl hvis
+          · obtain ⟨Q₀', β, σ_p_0, σ_p, σ_c_0, σ_c, hr₀⟩ := hmc.2.2.1 hu'
+            refine hfrozen (Q₀' ++ .cycle :: P₂)
+              (hr₀.append (Read.cons_iff.mpr ⟨d, rfl, hdP⟩)) (fun hpw => ?_) ?_
+            · exact hpw Q₀' .cycle P₂ _ rfl hr₀
+                (by simp [Value.PinBlocksW, Value.PinBlocks, Value.resLoanId])
+            · rintro ⟨x', v', hv', hvis⟩
+              have hv'' : Ω.bindings[i]? = some (.named x', v') := hv'
+              rw [hget] at hv''
+              obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv'')
+              exact RC608.not_visible_of_opaque hr₀ rfl hvis
     · rcases EnvWrite.read_cases hwE2 hx with ⟨hd2, hrE2⟩ | ⟨S', hS', -⟩ | ⟨S', hπ', hne'', -⟩
-      · exact hdisj hwE2 hd2 hrE2 hnv hh₀ hnp₀ hne hex
+      · exact hdisj hwE2 hd2 hrE2 hnv hne hnp
       · exfalso
         have h1 : Q ++ e₁ :: S₁ = (Q ++ [e]) ++ S' := congrArg Path.projs hS'
         simp only [List.append_assoc, List.singleton_append] at h1
@@ -205,10 +304,14 @@ theorem fvh_end {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvar
   · obtain ⟨w, rfl, hto''⟩ := Env.contentAbove_toBC (EnvRead.base hl hrX) htoX hπ hne' hold hwo
     have hq := Path.not_below_of_prefix_pwc hπ
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hwE q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ (Ω.update i out).InsideFoldedHidingChain q y →
+        ¬ Ω.InsideFoldedHidingChain q y := fun y hex hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hwE q hq).mpr hb) hi)
-    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hh₀ hnp₀ hne hex₀
+    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hne
+      (hnp.imp
+        (fun ⟨h1, h2, h3⟩ => ⟨by rwa [hh] at h1, by rwa [hP'] at h2, htr_ex α₀ h3⟩)
+        (fun ⟨h1, h2, h3⟩ => ⟨by rwa [hh] at h1, by rwa [hP'] at h2, htr_ex a h3⟩))
     unfold HasType at ht ⊢
     rw [hto'']
     exact ht

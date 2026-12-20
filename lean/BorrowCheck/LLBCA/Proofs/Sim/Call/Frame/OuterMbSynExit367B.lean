@@ -66,16 +66,16 @@ theorem Env.exitCascadeStep_mb_m367B {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω 
     exact hP.update_same_m367B hget hw hr Value.walkHeadEq_mutBorrow_tuD
       Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
         simp only [Value.mutBorrow.injEq] at he
-        obtain ⟨-, rfl, -⟩ := he
-        exact ⟨_, _, _, _, _, rfl⟩
+        obtain ⟨-, rfl, rfl, -⟩ := he
+        exact ⟨_, _, _, _, _, rfl, fun _ h => by cases h⟩
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
       hc, -, -, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact hP.update_same_m367B hget hw hr Value.walkHeadEq_mutBorrow_tuD
       Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
         simp only [Value.mutBorrow.injEq] at he
-        obtain ⟨-, rfl, -⟩ := he
-        exact ⟨_, _, _, _, _, rfl⟩
+        obtain ⟨-, rfl, rfl, -⟩ := he
+        exact ⟨_, _, _, _, _, rfl, fun _ h => by cases h⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
       c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP

@@ -182,10 +182,11 @@ theorem Env.OuterFormsAt.wrap {Γ : LftCtx} {Ω Ω' : Env} {k : Nat}
     (h : Env.OuterFormsAt D Δ Γ k Ω) (hf : Ω'.folds = Ω.folds)
     (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       k ≤ Ω'.frameDepth π'.pos → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
-      ¬ Ω'.InsideFoldedHidingChain π' α₀ → Env.OuterKept k Ω ℓ α₀ τ_p_0 τ_p w) :
+      ¬ Ω'.InsideFoldedHidingChain π' α₀ → Env.OuterKept k Ω ℓ α₀ τ_p_0 τ_p w)
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.OuterFormsAt D Δ Γ k Ω' := by
   refine h.of_touch ?_ ?_ (Env.OuterTouchForms.of_kept hback)
-  · rw [Env.hctx_eq_of_folds hf]
+  · rw [Env.hctx_eq_of_folds hf hU]
     exact BC.Ctx.Le.refl _
   · simp only [Env.frz, Env.reach_eq_of_folds_fdc hf]
     exact subset_rfl
@@ -231,9 +232,11 @@ theorem Env.DeadFormsOuter.reveal (σ : Equiv.Perm Lifetime) {Γ : LftCtx} {Ω :
     moves to `Γ.kill Α`, at the same state. An outer subject whose initial lifetime loses its
     protection (S2) had its form or a frozen escape, and frozen lifetimes are not killed. -/
 theorem Env.OuterFormsAt.killSet {Γ : LftCtx} {Ω : Env} {Α : Finset Lifetime} {k : Nat}
-    (hhw : Env.HiddenWf Γ Ω) (hno : BC.NoOutliveFrozen Γ Α) (h : Env.OuterFormsAt D Δ Γ k Ω) :
+    (hhw : Env.HiddenWf Γ Ω) (hno : BC.NoOutliveFrozen Γ Α)
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Α).live)
+    (h : Env.OuterFormsAt D Δ Γ k Ω) :
     Env.OuterFormsAt D Δ (Γ.kill Α) k Ω :=
-  h.ctx (Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Α))
+  h.ctx (Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Α) fun c hc _ => hup c hc)
     (Env.frozen_frz_killSet_of_folds hno rfl)
 
 /-! ### (C3) Callee Ends: the runtime steps -/
@@ -375,6 +378,7 @@ structure Env.OuterEndPhase (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α :
       (Env.hctx Γ Ω₀) Ω
   outerFrozenRun : ∀ Ω, ReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω₀) Ω₀ Ω →
     Env.OuterFramesFrozen (Env.hctx Γ Ω₀) Ω
+  upLive : ∀ c ∈ Ω₀.upConstraints, c.longer ∈ (Γ.kill Α).live
 
 /-- **R-PDF-OUT slice (ii), closed: a caller borrow made dead at its position** (ReorgEnd-
     MutableBorrow-Keep, or any step whose source reads the subject at the same position with a
@@ -419,7 +423,7 @@ theorem Env.outerEndStep_madeDead {Γ Θ : LftCtx} {Α : Finset Lifetime} {Ω₀
     | dead hα_eq hn => cases hα_eq; exact hn hlive
   have hkv := hP.killStepsV Ω hbefore π' ℓ α₀ a τ_p_0 τ_p w hr hnv hout ha
   have hle₀ : BC.Ctx.Le (Env.hctx Γ Ω₀) (Env.hctx (Γ.kill Α) Ω₀) :=
-    Env.hctx_le_of_le hP.hiddenWf₀ (BC.Ctx.Le.killSet_self Γ Α)
+    Env.hctx_le_of_le hP.hiddenWf₀ (BC.Ctx.Le.killSet_self Γ Α) fun c hc _ => hP.upLive c hc
   have h := HasType.mono (hle₀.kill (some a)) hkv
   rw [BC.LftCtx.kill_eq_of_dead ha] at h
   rw [ReorgEnd.hctx_eq (hbefore.tail hs)]
@@ -471,7 +475,7 @@ theorem Env.thetaClaimConstraint_fails_oe2 {Γ Θ : LftCtx} {Α : Finset Lifetim
     (ha : a ∈ Θ.live) (hb : b ∉ Θ.live) (hbh : b ∉ Ω₀.hidden) :
     ¬ BC.Ctx.Le (Env.hctx (Γ.kill Α) Ω₀) (Env.hctx Θ Ω₀) := by
   intro hle
-  have hle' := hle.1 ⟨a, b⟩ (Finset.mem_union_left _ hc)
+  have hle' := hle.1 ⟨a, b⟩ (Env.mem_hctx_constraints.mpr (.inl hc))
   have hbd : BC.LftDead (Env.hctx Θ Ω₀) (some b) := .dead rfl fun hl => by
     rcases (Env.hctx_live_mem_iff Θ Ω₀ b).1 hl with h | h
     · exact hb h

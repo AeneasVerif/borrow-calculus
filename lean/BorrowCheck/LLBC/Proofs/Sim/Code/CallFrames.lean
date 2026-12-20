@@ -98,7 +98,7 @@ theorem weak_callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem bindings_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {xs : List (BC.Binder × Value)} {ys : List (BC.Binder × LLBC.Value)}
     (h : List.Forall₂ (fun p q => p.1 = q.1 ∧ ToLLBC D Δ p.2 q.2) xs ys) :
-    EnvToLLBC D Δ ⟨xs.map (fun p => EnvElem.binding p.1 p.2)⟩
+    EnvToLLBC D Δ ⟨xs.map (fun p => EnvElem.binding p.1 p.2), ∅⟩
       ⟨ys.map (fun p => LLBC.EnvElem.binding p.1 p.2)⟩ := by
   induction h with
   | nil => exact .empty rfl rfl

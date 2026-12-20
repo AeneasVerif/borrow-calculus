@@ -355,9 +355,9 @@ theorem Env.FksAt.of_fks2_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hx : EnvRead Ω q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) : Env.FksAt D Δ Γ Ω q α₀ α τ_p w := by
   obtain ⟨hM, hO⟩ := Env.frozenKillStepsHeld2_iff.mp hfks
   refine ⟨fun hnv hsub hnc => hM q ℓ α₀ α τ_p_0 τ_p w hx hnv hsub hnc,
-    fun a ha hnv hout hnh hfr => ?_⟩
+    fun a ha hnv hout hnh hha hfr => ?_⟩
   subst ha
-  exact hO q ℓ α₀ a τ_p_0 τ_p w ⟨hx, hnv, hout, hnh, hfr⟩
+  exact hO q ℓ α₀ a τ_p_0 τ_p w ⟨hx, hnv, hout, hnh, hha, hfr⟩
 
 /-- **The kill-step clauses of the walk across a `⊥` inserted at `π`** (the position transport,
     ARL twin of `Call.wrapAt_back'`): `Ω'` is `Ω` with `⊥(some c, τ_b)` written over the node `c`
@@ -398,7 +398,7 @@ theorem Env.FksAt.insertBot_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     change v.VisibleAlong (π.projs ++ T'') at hvis
     exact ((Read.visibleAlong_append hrd _).mp hvis).1
   have hF := hold _ ℓ α₀ α τ_p_0 τ_p w hx₀
-  refine ⟨fun hnv hsub hnc => ?_, fun a ha' hnv hout hnh hfr => ?_⟩
+  refine ⟨fun hnv hsub hnc => ?_, fun a ha' hnv hout hnh hha hfr => ?_⟩
   · have hsub₀ := Env.wrapAt_subject (q' := π ++ T'') hh hP' hlen rfl hsub
     have hnc₀ : ¬ Ω.InsideFoldedHidingChain (π ++ T'') α₀ := fun hi =>
       hnc (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
@@ -412,7 +412,7 @@ theorem Env.FksAt.insertBot_arlShapes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     · exact (Env.not_revealablePath_below_bot hw.read_written .bot T'' hr').elim
     · exact (Env.not_revealablePathHeld_zero hr').elim
   · rw [hK]
-    refine hF.2 a ha' hnv₀ ?_ (by rw [← hh]; exact hnh) hfr
+    refine hF.2 a ha' hnv₀ ?_ (by rw [← hh]; exact hnh) (by rw [← hh]; exact hha) hfr
     unfold Env.OutsideCurFrame at hout ⊢
     rw [hlen] at hout
     exact hout

@@ -25,7 +25,7 @@ theorem Env.MbSynN_m372B.envSlIns_m372B {n : Nat} {g : Lifetime → Prop} {E Ω 
   obtain ⟨b, r₀, new, hget, hrr, hwr, rfl⟩ := EnvWrite.decompR_m360A hr hw
   have hbind := Env.bindings_update Ω π.pos new hget
   have hlt : π.pos < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle hb hrP hg
+  intro j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle hb hrP
   by_cases hji : j = π.pos
   · subst hji
     rw [hbind, List.getElem?_set_self hlt] at hb
@@ -42,31 +42,54 @@ theorem Env.MbSynN_m372B.envSlIns_m372B {n : Nat} {g : Lifetime → Prop} {E Ω 
       · obtain ⟨w₀, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
         exact ⟨w₀, hy⟩
     obtain ⟨w₀, hy₀⟩ := hy'
-    rcases h π.pos x' r₀ P₀ ℓ' α₀ α' τ_p_0 τ_p w₀ hle hget hy₀ hg with hns | hfc
-    · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
-    · exact .inr (hfc.slFwd_tuD hrr hwr hP)
+    have h' := h π.pos x' r₀ P₀ ℓ' α₀ α' τ_p_0 τ_p w₀ hle hget hy₀
+    refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+    · rcases h'.1 hg with hns | hfc
+      · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
+      · exact .inr (hfc.slFwd_tuD hrr hwr hP)
+    · rcases h'.2 a ha hg with hns | hfc
+      · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
+      · exact .inr (hfc.slFwd_tuD hrr hwr hP)
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle hb hrP hg
+    exact h j x' r P ℓ' α₀ α' τ_p_0 τ_p w hle hb hrP
 
 /-- **`outer_nf_syn` from an offset on across the insertion of a shared loan at any binding.** -/
-theorem Env.NfSynN_m372B.envSlIns_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
+theorem Env.NfSynN_m372B.envSlIns_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω Ω' : Env}
     {π : Path} {m : Value} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
-    (h : Env.NfSynN_m372B n g E Ω) (hr : EnvRead Ω π m)
-    (hw : EnvWrite Ω π (.shrLoan vis ℓ α m) Ω') : Env.NfSynN_m372B n g E Ω' := by
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hr : EnvRead Ω π m)
+    (hw : EnvWrite Ω π (.shrLoan vis ℓ α m) Ω') : Env.NfSynN_m372B n gL gR E Ω' := by
   obtain ⟨b, r₀, new, hget, hrr, hwr, rfl⟩ := EnvWrite.decompR_m360A hr hw
   have hbind := Env.bindings_update Ω π.pos new hget
   have hlt : π.pos < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x' r P α₀ hle hb hlP hg
+  intro j x' r P α₀ hle hb hsP
   by_cases hji : j = π.pos
   · subst hji
     rw [hbind, List.getElem?_set_self hlt] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-    obtain ⟨P₀, hP, hl₀⟩ := Value.SubjA_m402A.slBack_m402A hrr hwr hlP
-    rcases h π.pos x' r₀ P₀ α₀ hle hget hl₀ hg with hns | hfc
-    · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
-    · exact .inr (hfc.slFwd_tuD hrr hwr hP)
+    rcases hsP with ⟨hl, hg⟩ | ⟨hrb, hg⟩
+    · obtain ⟨P₀, hP, hl₀⟩ := Value.LandSubjectAt.slBack_tuD hrr hwr hl
+      rcases h π.pos x' r₀ P₀ α₀ hle hget (.inl ⟨hl₀, hg⟩) with hns | hfc
+      · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
+      · exact .inr (hfc.slFwd_tuD hrr hwr hP)
+    · obtain ⟨n', hn', hs⟩ := hrb.split
+      obtain ⟨res, ℓ', α', τ_p, τs, β₀, β, τ_f_0, τ_f, rfl, hne⟩ := hs.nil_cases
+      have hne' : P ≠ π.projs := by
+        rintro rfl
+        cases Read.det hn' hwr.readback
+      obtain ⟨P₀, hP⟩ := Read.slExists_tuD hwr hn'
+      obtain ⟨nd, hn, hk⟩ := Read.slBack_tuD hrr hwr hn' hP hne'
+      have hr₀ : Read r₀ P₀ (.resBorrow res ℓ' α₀ α' τ_p τs β₀ β τ_f_0 τ_f) := by
+        rcases hk with rfl | ⟨Z, hZ, hwZ⟩
+        · exact hn
+        · obtain ⟨u, -, hu, -, -⟩ := Write.split (π₀ := Z) (π₁ := [])
+            (by rw [List.append_nil]; exact hwZ)
+          exact absurd (Value.resBorrow_read_nil_m402A hu) hZ
+      rcases h π.pos x' r₀ P₀ α₀ hle hget
+          (.inr ⟨⟨res, ℓ', α', τ_p, τs, β₀, β, τ_f_0, τ_f, hr₀, hne⟩, hg⟩) with hns | hfc
+      · exact .inl fun hs => hns (hs.slBack_tuD hrr hwr hP)
+      · exact .inr (hfc.slFwd_tuD hrr hwr hP)
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P α₀ hle hb hlP hg
+    exact h j x' r P α₀ hle hb hsP
 
 /-- **The per-depth step across a hidden shared-loan insertion at any binding** (the hidden
     lifetimes, the anchor pairs and the frames kept). -/

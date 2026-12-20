@@ -780,18 +780,20 @@ theorem Env.CrossedUnburied.cur_m136D {Ω : Env} {i : Nat} (root : Value) (Pleaf
 theorem Env.WalkGate.cur_m136D {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat}
     {root : Value} {Q : PathElems} {α₀ : Lifetime} {α : Option Lifetime}
     (hi : i < Ω.curFrame.bindings.length) (h : Env.WalkGate D Γ Tr Ω i root Q α₀ α) :
-    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨ (α = none ∧ α₀ ∈ Ω.hidden) := by
+    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨ (α = none ∧ α₀ ∈ Ω.hidden) ∨
+      (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) := by
   have hoff : ∀ d, Ω.curFrame.bindings.length ≤ Call.Env.outOffset (d + 1) Ω := fun d => by
     simp only [Call.Env.outOffset]
     omega
-  rcases h with ⟨hge, -⟩ | ⟨d, hd, -⟩ | h | ⟨hge, -⟩ | h
+  rcases h with ⟨hge, -⟩ | ⟨d, hd, -⟩ | ⟨h, -⟩ | ⟨hge, -⟩ | h | ⟨a, hα, ha, -⟩
   · exact absurd hge (by omega)
   · exact absurd (le_trans (hoff d) hd) (by omega)
   · rcases h with h | ⟨ho, -⟩
     · exact .inl h
     · exact absurd ho (by simp only [Env.OutsideCurFrame]; omega)
   · exact absurd hge (by omega)
-  · exact .inr h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨a, hα, ha⟩)
 
 /-- `Env.walk_of_progressLex` for a lexicographic triple. -/
 theorem Env.walk_of_progressLex3_m7w3 {α : Type} {r : α → α → Prop} {I Done : α → Prop}
@@ -1203,7 +1205,7 @@ theorem Env.WalkTrigSubj_m140D.outer_false_m358C {Γ : BC.LftCtx} {Ω₀ Ω : En
       rcases hc with hc | ⟨-, hc⟩
       · exact fun hf => (Finset.mem_sdiff.mp hc).2 (Env.frz_subset_prot Γ Ω hf)
       · exact fun hf => hc (Finset.mem_union_right _ (Env.frz_subset_hidden Γ Ω hf))
-    rcases hB i x root W ℓ α₀ α τ_p_0 τ_p w hi hb (hr.read_of_get_m364A hb) hfz hfrz with
+    rcases (hB i x root W ℓ α₀ α τ_p_0 τ_p w hi hb (hr.read_of_get_m364A hb)).1 hfz hfrz with
       h₁ | h₁
     · exact h₁ hsp
     · exact hch (Value.InsideFoldedHidingChainAlong.toEnv hb h₁)
@@ -1281,9 +1283,21 @@ theorem Env.ProgressPremises.pinExit_m447A {Δ : TyVarCtx} {Γ : BC.LftCtx}
         Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω₀) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω₀)
           (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω₀) g
           (fun α₀ η => η = α₀ ∨ η ∈ Ω₀.chain α₀) Ω_f := by
-  obtain ⟨hinv, ⟨Ω_b, Ω_f, _, hbatch, hsteps, -, hend⟩, -, -, -, -, -, -, -, -, -, -, -, -, hgroup,
+  obtain ⟨hinv, ⟨Ω_b, Ω_f, _, hbatch, hsteps, hinvf, hend⟩, -, -, -, -, -, -, -, -, -, -, -, -, hgroup,
     -, -, -, hPin⟩ := hpp
-  exact ⟨Ω_b, Ω_f, hbatch, hsteps, hend, hPin.run hinv hgroup hne hbatch hsteps⟩
+  have hbatchU : ∀ {u v : Env},
+      ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω₀) u v → v.upConstraints = u.upConstraints := by
+    intro u v h
+    induction h with
+    | refl => rfl
+    | tail _ hlast ih =>
+        cases hlast with
+        | kill _ _ hw =>
+            obtain ⟨-, -, rfl⟩ := hw
+            exact ih
+  have hup_live : ∀ c ∈ Ω₀.upConstraints, c.longer ∈ (Γ.kill Alpha).live := fun c hc =>
+    hinvf.upWf.2 c (((hbatchU hbatch).symm.trans (ReorgEnd.upConstraints_eq hsteps.toReorgEnd).symm) ▸ hc)
+  exact ⟨Ω_b, Ω_f, hbatch, hsteps, hend, hPin.run hinv hgroup hup_live hne hbatch hsteps⟩
 
 /- Round m374A (rounds C3 and C1, `reports/bc3-wA-m374.md`): the residue `Env.WalkOpen` (moved
    here from `Cleanup/PostWalk.lean` in round m364A) and its open proof `Env.WalkOpen.residue_TODO`
@@ -1595,57 +1609,6 @@ def Env.FoldDeadRightSomewhereT_m239B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC
     BC.SubtypeTF.DeadRightAlongT_m239B D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS Q₁)
 
-/-- Proof-only (round m247A): **the hidden-view half of (O)** (`Env.FksV2O_m140D` at a view that
-    is hidden; the other half is `Call.Env.OuterCurKillStepsU_m234I`, carried to every walk state by
-    `Call.Env.OuterCurKillStepsU_m234I.postWalk_m247A`; together they are (O),
-    `Call.Env.outerCurKillSteps_iff_m234I`). -/
-def Env.FksV2OHid_m247A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∈ Ω.hidden.toFinset ∧
-    (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-    HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p
-
-/-- (O) from its two halves (round m247A). -/
-theorem Env.FksV2O_m140D.of_halves_m247A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hU : Call.Env.OuterCurKillStepsU_m234I D Δ Γ Ω) (hH : Env.FksV2OHid_m247A D Δ Γ Ω) :
-    Env.FksV2O_m140D D Δ Γ Ω :=
-  Call.Env.outerCurKillSteps_iff_m234I.mpr ⟨hU, hH⟩
-
-/-- **The hidden-view half of (O) is vacuous at a well-formed state** (round m317I,
-    `reports/bc3-wI-m317.md` cp. 3; ported in round m320B): its subject has `α₀` not hidden and the
-    view `α` hidden, but the view is below the initial lifetime (`Env.WellFormed.view_le_init`) and
-    an upper bound of a hidden lifetime is that lifetime or a hidden one
-    (`Env.hctx_lftLe_hidden_up`, from `hidden_wf`), so `α₀` is hidden. -/
-theorem Env.FksV2OHid_m247A.of_wf_m317I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) :
-    Env.FksV2OHid_m247A D Δ Γ Ω := by
-  rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, -, -, hα₀, hα, -⟩
-  exfalso
-  have hle := hwf.view_le_init hr
-  rcases Env.hctx_lftLe_hidden_up hhw.right.left hle α rfl (List.mem_toFinset.mp hα) with
-    h | ⟨z, hz, hzh, -⟩
-  · cases h
-    exact hα₀ hα
-  · cases hz
-    exact hα₀ (List.mem_toFinset.mpr hzh)
-
-/-- The hidden-view half of (O) at a state with `Env.SimInvariantCore` (round m317I). -/
-theorem Env.FksV2OHid_m247A.of_core_m317I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.SimInvariantCore D Δ Γ Ω) : Env.FksV2OHid_m247A D Δ Γ Ω := by
-  have hwfl : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using h.core.wellFormedAndLive
-  exact Env.FksV2OHid_m247A.of_wf_m317I hwfl.toWellFormed h.hiddenWf
-
-/-- **The former row `Env.ProgressOpen.fksOuterView_m138D` from its own premise** (round m317I;
-    the row is deleted in round m320B): the walk state's `Env.SimInvariantCore` is the last
-    conjunct of `Env.ProgressPremises`. -/
-theorem Env.fksOuterView_of_premises_m317I {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime} {Alpha : Finset Lifetime} {Ω₀ Ω : Env} {Γh : BC.LftCtx}
-    {Ω₁ : Env} (hpp : Env.ProgressPremises D Δ Γ Φ Alpha Ω₀ Ω Γh Ω₁) :
-    Env.FksV2OHid_m247A D Δ (Γ.endLifetimes Alpha) Ω₁ :=
-  Env.FksV2OHid_m247A.of_core_m317I hpp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
 /-! ### Round m322B: arm (A) of row `candidateT_m206C` (a buried trigger, direct witness) -/
 
 /-- Proof-only (round m322B, arm (A) of `reports/bc3-wI-m318.md` cp. 4): **a trigger path `W`
@@ -1843,7 +1806,7 @@ theorem Env.fksRRestOuter_of_mbSyn_m386B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   have hnf : α₀ ∉ Γ.frozen :=
     hhw.hidden_not_frozen_m147D α₀ (List.mem_toFinset.mp (Finset.mem_sdiff.mp hα).1)
   have hnz : α₀ ∉ Env.frz Γ Ω := fun hf => (Finset.mem_sdiff.mp hα).2 (Env.frz_subset_prot Γ Ω hf)
-  rcases hmb pos x root W ℓ α₀ α τ_p_0 τ_p w hout hb hR hnf hnz with h | h
+  rcases (hmb pos x root W ℓ α₀ α τ_p_0 τ_p w hout hb hR).1 hnf hnz with h | h
   · exact absurd (Value.RevealableAlong.foldedSpine_m140D W hrv) h
   · exact absurd (Value.InsideFoldedHidingChainAlong.toEnv hb h) hch
 
@@ -1868,17 +1831,17 @@ def Env.TrigDeadNodeG_m540 (D : BC.DeclCtx) (G : BC.LftCtx) (Ω : Env) (α₀ : 
     W = Q ++ .field k :: R ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
     (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧
-    BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt G ∅ root Q) ∧ vs[k].StructAlong R ∧
+    BC.LftSet.Good_m536C G Ω α₀ (Value.alphaAt G ∅ root Q) ∧ vs[k].StructAlong R ∧
     BC.Ty.StructAt F (PathElems.toBCS R) (.mutBorrow (BC.LftVar.ofOpt β) P C) ∧ BC.LftDead G β
 
 /-- The old dead-node test is the trivial case of the SHIELD one (round m540A). -/
 theorem Env.TrigDeadNode_m409B.toG_m540 {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime} {root : Value}
-    {W : PathElems} (h : Env.TrigDeadNode_m409B D G Ω.hidden root W) :
+    {W : PathElems} (h : Env.TrigDeadNode_m409B D G Ω root W) :
     Env.TrigDeadNodeG_m540 D G Ω α₀ root W := by
   obtain ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T_d, F, β, P, C, hW, hQ, hrK, hTd, hF, hnh,
     hR, hst, hβ⟩ := h
   exact ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T_d, F, β, P, C, hW, hQ, hrK, hTd, hF,
-    fun η hη hηh => absurd hηh (hnh η hη), hR, hst, hβ⟩
+    fun η hη => ⟨fun hηh => absurd hηh (hnh η hη).1, fun _ => (hnh η hη).2⟩, hR, hst, hβ⟩
 
 /-- Proof-only (round m544B, FORG-L: the loan-aware forgetting absorber of the anchor's own typing,
     classes CT-6 / CT-7 of `reports/bc3-wI-m535.md` at one level): **a forgetting stop of the field's
@@ -1930,7 +1893,7 @@ def Env.TrigTop1_m544 (D : BC.DeclCtx) (Ω : Env) (α₀ : Lifetime) (G : BC.Lft
     W = Q ++ .field k :: R ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
     (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧
-    BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt G ∅ root Q) ∧ BC.Ty.HUC_m544 Ω α₀ F ∧
+    BC.LftSet.Good_m536C G Ω α₀ (Value.alphaAt G ∅ root Q) ∧ BC.Ty.HUC_m544 G Ω α₀ F ∧
     vs[k].SLPathFP R R'
 
 /-- Proof-only (round m544B): **what TOP-1 leaves: RightForget at the future loan of a reserved-loan
@@ -1968,10 +1931,10 @@ def Env.CandTRes_m544 (D : BC.DeclCtx) (Ω : Env) (α₀ : Lifetime) (G : BC.Lft
     (_ : k < vs.length) (S : PathElems),
     W = Q ++ .field k :: S ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
-    (¬ BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt G ∅ root Q) ∨
-      (BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt G ∅ root Q) ∧ (∃ S' : BC.PathElems, vs[k].SLPathFP S S') ∧
+    (¬ BC.LftSet.Good_m536C G Ω α₀ (Value.alphaAt G ∅ root Q) ∨
+      (BC.LftSet.Good_m536C G Ω α₀ (Value.alphaAt G ∅ root Q) ∧ (∃ S' : BC.PathElems, vs[k].SLPathFP S S') ∧
         ∃ (T_d : BC.TypeDecl) (F : BC.Ty), D.HasTypeDecl T T_d ∧
-        (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧ ¬ BC.Ty.HUC_m544 Ω α₀ F) ∨
+        (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧ ¬ BC.Ty.HUC_m544 G Ω α₀ F) ∨
       ∃ (S₁ S₂ : PathElems) (u : Value), S = S₁ ++ .loan :: S₂ ∧ Read vs[k] S₁ u ∧ u.IsLiveRes)
 
 /-- Proof-only (round m554B, `reports/bc3-wB-m554.md`): **what the absorber search above a bad shared
@@ -2092,7 +2055,7 @@ def Env.CT5BRes_m554B (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (Ω : Env
     residue at `Q` (`Env.shieldBFact_m554B`). -/
 def Env.ShieldBR_m554B (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (Ω : Env) (root : Value)
     (Q : PathElems) (α₀ : Lifetime) : Prop :=
-  ¬ BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt G ∅ root Q) ∧
+  ¬ BC.LftSet.Good_m536C G Ω α₀ (Value.alphaAt G ∅ root Q) ∧
   ∃ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value),
     Q = Q₁ ++ .loan :: Q₂ ∧ Read root Q₁ (.shrLoan true ℓ (some η) u) ∧ η ∈ Ω.hidden ∧
     ¬ Env.Shielded_m536C Ω α₀ η ∧
@@ -2143,7 +2106,7 @@ def Env.RaiseHdrVT_m559B (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (Ω : 
     BC.Ty.TPeel_m404B t t₁ ∧ BC.SubtypeTF D Δ.toBC G Α₁ K.toBC t₁ ∧
     ((∃ (T' : String) (αs' : List (Option BC.LftVar)) (τs' : List BC.Ty), t₁ = .adt T' αs' τs') ∨
       ∃ (T' : String) (n' : Nat) (τs' υs : List BC.Ty), t₁ = .cons T' n' τs' υs) ∧
-    BC.Ty.HUC_m544 Ω α₀ t₁ ∧ BC.Ty.DeadGood_m256A D Δ.toBC G t₁
+    BC.Ty.HUC_m544 G Ω α₀ t₁ ∧ BC.Ty.DeadGood_m256A D Δ.toBC G t₁
 
 /-- Proof-only (round m559B): `Env.RaiseHdrVT_m559B` at some target. -/
 def Env.RaiseHdrV_m559B (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (Ω : Env) (α₀ : Lifetime)
@@ -2231,8 +2194,8 @@ def Env.TrigTop1X_m549B (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (
     (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧
     (∀ α₀', α₀' ∈ Ω.hidden.toFinset \ Env.prot Γ Ω →
       ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀' →
-      BC.LftSet.Good_m536C Ω α₀' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-        BC.Ty.HUC_m544 Ω α₀' F) ∧
+      BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
+        BC.Ty.HUC_m544 (Env.hctx Γ Ω) Ω α₀' F) ∧
     vs[k].SLPathFP R R'
 
 /-- Proof-only (round m549B, SHIELD-DR of `reports/bc3-wI-m545.md` R1 (c)): **SHIELD case (B) at a
@@ -2242,7 +2205,7 @@ def Env.TrigTop1X_m549B (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (
     crate VSG / DU5B; `Env.hidSL_remainder_m536C`). -/
 def Env.ShieldB_m549B (G : BC.LftCtx) (Ω : Env) (root : Value) (Q : PathElems) (α₀ : Lifetime) :
     Prop :=
-  ¬ BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt G ∅ root Q) ∧
+  ¬ BC.LftSet.Good_m536C G Ω α₀ (Value.alphaAt G ∅ root Q) ∧
     ∃ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ ∧
       Read root Q₁ (.shrLoan true ℓ (some η) u) ∧ η ∈ Ω.hidden ∧
       ∀ (Qf : PathElems) (e : PathElem) (S' : PathElems) (T : String) (n : Nat)
@@ -2786,7 +2749,7 @@ theorem Env.trigDeadNode_false_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     (hnT : ¬ Env.FoldDeadRightSomewhereT_m239B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) root)
     (hdg : Env.DeadGoodW_m403I D Δ Γ Alpha Ω₀ Ω₁) (hE : Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x)
     (hα₀ : α₀ ∈ Ω₁.hidden.toFinset \ Env.prot (Γ.endLifetimes Alpha) Ω₁)
-    (hdn : Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) Ω₁.hidden root W) :
+    (hdn : Env.TrigDeadNode_m409B D (Env.hctx (Γ.endLifetimes Alpha) Ω₁) Ω₁ root W) :
     False := by
   have hcons : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
   have hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω₁ := hcons ▸ hc.core.wellFormedAndLive
@@ -2839,8 +2802,8 @@ theorem Env.trigDeadNode_false_m409B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     intro R' hR' hdr
     rw [← hFe] at hdr
     exact Env.foldDRT_of_outer_m409B hwfL hb hk hQ hrK hTd hk' hR' hdr
-  have hflt := BC.LftSet.filterLe_sel_m495I hhw.not_live (List.mem_toFinset.mp hαh) hαp hle
-    (BC.Ty.alphaS_noHidden_m495I hhw.not_live _ vs[k].toBC (PathElems.toBCS R) hnh)
+  have hflt := BC.LftSet.filterLe_sel_m495I hhw.not_live hc.upWf (List.mem_toFinset.mp hαh) hαp hle
+    (BC.Ty.alphaS_noHidden_m495I hhw.not_live hc.upWf _ vs[k].toBC (PathElems.toBCS R) hnh)
   rcases Value.deadNode_R_or_DRA_m497B (hFe ▸ hgF) hfwf (hFe ▸ hsubTF) hflt hR hrM
       (hFe ▸ hst) hβ with hR' | hdr | hdr
   · exact hnt hR'
@@ -3018,9 +2981,9 @@ theorem Env.top1At_m603B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hW : W = Q ++ .field k :: R) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
     (hTd : D.HasTypeDecl T T_d) (hF : (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F)
-    (hhuc : BC.Ty.HUC_m544 Ω α₀ F) (hsR : vs[k].SLPathFP R R') {Α₀ : BC.LftSet}
+    (hhuc : BC.Ty.HUC_m544 (Env.hctx Γ Ω) Ω α₀ F) (hsR : vs[k].SLPathFP R R') {Α₀ : BC.LftSet}
     (hsub0 : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α₀ vs[k].toBC F)
-    (hgood : BC.LftSet.Good_m536C Ω α₀ Α₀)
+    (hgood : BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α₀)
     (hlift : ∀ τ, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₀ τ F →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) τ F) :
     Env.TrigForgL_m544 D Δ (Env.hctx Γ Ω) root W ∨ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨
@@ -3090,7 +3053,7 @@ theorem Env.top1At_m603B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     ⟨P₁, P₂, u₁, t, Α', c₀, hPe, -, hlt, hj, -, -, -, hdt, hcdc, hreb⟩
   · /- the trigger is reached -/
     obtain ⟨Pg, hgp⟩ := BC.CDC_m521B.gpath_m544 (ok := fun g => ¬ BC.LftDead Γh g) hcdc
-    obtain ⟨hgA, hut⟩ := BC.CDC_m521B.good_m544 hnl hhw.2.1 rfl hcdc hhuc hgood
+    obtain ⟨hgA, hut⟩ := BC.CDC_m521B.good_m544 hnl hc.upWf rfl hcdc hhuc hgood
     have hMB : (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC =
         BC.Ty.mutBorrow ((some a : Option Lifetime) : Option BC.LftVar) τ_p w.toBC := by
       simp only [Value.toBC]
@@ -3100,7 +3063,7 @@ theorem Env.top1At_m603B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     obtain ⟨hgA₁, hut₁⟩ := hgood₁ hgA hut
     have hgt₁ : BC.Ty.DeadGood_m256A D Δ.toBC Γh t₁ := hgF.along (hgp.append hgp₁)
     have hflt : BC.LftSet.filterLe Γh (some a) Α₁ = ∅ :=
-      BC.LftSet.filterLe_shield_m536C hnl hhw.2.1 hαh' hαp hle hgA₁
+      BC.LftSet.filterLe_shield_m536C hnl hhw.2.1 hc.upWf hαh' hαp hle hgA₁
     have hrebV : ∀ u v', BC.SubtypeTF D Δ.toBC Γh Α₁ u.toBC t₁ → Write vs[k] R u v' →
         BC.SubtypeTF D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) v'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := fun u v' hu hwv => by
@@ -3137,10 +3100,10 @@ theorem Env.top1At_m603B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         have hg := hgt₁.apply (P := []) (b := some a) (p := τ_p) (c := w.toBC)
           (by rw [← BC.LftVar.monadLift_eq_ofOpt]; exact .nil) hd
         exact hg
-      · exact (hlive (some a) .refl hd fun y hy hh => hut₁ y (by
+      · exact (hlive (some a) .refl hd fun y hy hh => (hut₁ y (by
           simp only [BC.Ty.lifetimes]
           exact Finset.mem_union_left _ (Finset.mem_union_left _
-            (BC.LftVar.mem_freeLifetimes_coe_m544 hy))) hh).elim
+            (BC.LftVar.mem_freeLifetimes_coe_m544 hy)))).1 hh).elim
     · /- the congruence: a dead node passes (R), a live one is impossible -/
       by_cases hd : BC.LftDead Γh β
       · right
@@ -3149,10 +3112,10 @@ theorem Env.top1At_m603B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           (by rw [← BC.LftVar.monadLift_eq_ofOpt]; exact .nil) hd
         rw [hflt] at hcC
         exact BC.Subtype.trans (BC.Subtype.trans hcC.toSubtype hCP) hp.toSubtype
-      · exact (hlive β hge hd fun y hy hh => hut₁ y (by
+      · exact (hlive β hge hd fun y hy hh => (hut₁ y (by
           simp only [BC.Ty.lifetimes]
           exact Finset.mem_union_left _ (Finset.mem_union_left _
-            (BC.LftVar.mem_freeLifetimes_coe_m544 hy))) hh).elim
+            (BC.LftVar.mem_freeLifetimes_coe_m544 hy)))).1 hh).elim
   · /- a stop strictly above the trigger -/
     obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsR hPe hlt
     obtain ⟨N, hrN, hNM⟩ := hrM.split
@@ -3259,7 +3222,8 @@ theorem Env.top1_m544 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     `Read.toBC_lifetimes_subset`), the visible shared loans above it are of non-hidden lifetimes (so
     its LLBCα index is good, `Value.alphaAt_good_m536C`), and its own existentials are shielded
     (`Env.shielded_of_spineFold_m536C`). So TOP-1 leaves only `Env.Top1RFRes_m544` there. -/
-theorem Env.trigTop1_of_vis_m544 {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+theorem Env.trigTop1_of_vis_m544 {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {i : Nat}
     {x : String} {root : Value} (hb : Ω.bindings[i]? = some (.named x, root)) {Q : PathElems}
     (hQ : root.FoldedSpineAlong Q) (hvQ : root.VisibleAlong Q) {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
@@ -3277,33 +3241,44 @@ theorem Env.trigTop1_of_vis_m544 {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf
   have hnh : ∀ y ∈ root.toBC.lifetimes, y ∉ Ω.hidden := fun y hy hyh =>
     (Finset.eq_empty_iff_forall_notMem.mp (hhw.2.2.1 x root hmem)) y
       (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hyh, hy⟩)
-  have hgood : BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
-    Value.alphaAt_good_m536C hhw.not_live hhw.2.1 α₀ Q root ∅ hQ (fun β hβ => by simp at hβ)
-      fun Q₁ Q₂ ℓ η u hQe hr hηh => by
-        exfalso
+  have hupR : ∀ y ∈ root.toBC.lifetimes,
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some y) :=
+    fun y hy c hcu hle => by
+      rcases Env.hctx_lftLe_reflect hhw.not_live hup hle c.longer rfl (hup.1 c hcu).2 with
+        ⟨y', hy', hyh⟩ | hΓ
+      · cases hy'
+        exact hnh y hy hyh
+      · exact hup.2.1 c hcu y hΓ x root hmem hy
+  have hgood : BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) :=
+    Value.alphaAt_good_m536C hhw.not_live hup α₀ Q root ∅ hQ (fun β hβ => by simp at hβ)
+      fun Q₁ Q₂ ℓ η u hQe hr => by
         subst hQe
         obtain ⟨hv₁, -⟩ := (Read.visibleAlong_append hr _).mp hvQ
         have hηl : η ∈ (Value.shrLoan true ℓ (some η) u).toBC.lifetimes := by
           simp [Value.toBC, BC.Ty.lifetimes]
-        exact hnh η (Read.toBC_lifetimes_subset hr hv₁ hηl) hηh
-  have hhuc : BC.Ty.HUC_m544 Ω α₀ F := by
-    intro y hy hyh
+        have hηr : η ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hr hv₁ hηl
+        exact ⟨fun hηh => absurd hηh (hnh η hηr), fun _ => hupR η hηr⟩
+  have hhuc : BC.Ty.HUC_m544 (Env.hctx Γ Ω) Ω α₀ F := by
+    intro y hy
     rcases ABS.mem_fieldTypes_lifetimes hF hy with h | h
-    · refine absurd hyh (hnh y (Read.toBC_lifetimes_subset hrK hvQ ?_))
-      simp only [Value.toBC]
-      rw [coe_list_ofOpt_m256A]
-      exact h
+    · have hyr : y ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hrK hvQ (by
+        simp only [Value.toBC]
+        rw [coe_list_ofOpt_m256A]
+        exact h)
+      exact ⟨fun hyh => absurd hyh (hnh y hyr), fun _ => hupR y hyr⟩
     · obtain ⟨η, hη, he⟩ := List.mem_map.mp h
       cases he
-      exact Env.shielded_of_spineFold_m536C hhw hb hnb hrK hη hch
+      have hηh : y ∈ Ω.hidden :=
+        EnvRead.hidden_subset (.base (π := ⟨i, Q⟩) (by simp [Env.lookup, hb]) hrK) y
+          (by simp [Value.hidden, hη])
+      exact ⟨fun _ => Env.shielded_of_spineFold_m536C hhw hb hnb hrK hη hch,
+        fun hnh' => absurd hηh hnh'⟩
   exact ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, T_d, F, R, R', rfl, hQ, hrK, hTd, hF, hgood, hhuc,
     hsR⟩
 
-/-- **The one-fold class is inside TOP-1 with CROSS-FREE-1** (round m549B; `Env.trigTop1_of_vis_m544` for
-    every hidden unprotected `α₀'` off the folds hiding its chain): at a fold at a VISIBLE position of a
-    binding, its index has no hidden member and its field type's hidden lifetimes are its existentials,
-    shielded for each such `α₀'` (`Env.shielded_of_spineFold_m536C`). -/
-theorem Env.trigTop1X_of_vis_m549B {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+/-- **The one-fold class is inside TOP-1 with CROSS-FREE-1** (round m549B). -/
+theorem Env.trigTop1X_of_vis_m549B {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {i : Nat}
     {x : String} {root : Value} (hb : Ω.bindings[i]? = some (.named x, root)) {Q : PathElems}
     (hQ : root.FoldedSpineAlong Q) (hvQ : root.VisibleAlong Q) {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
@@ -3318,25 +3293,38 @@ theorem Env.trigTop1X_of_vis_m549B {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidden
   have hnh : ∀ y ∈ root.toBC.lifetimes, y ∉ Ω.hidden := fun y hy hyh =>
     (Finset.eq_empty_iff_forall_notMem.mp (hhw.2.2.1 x root hmem)) y
       (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hyh, hy⟩)
+  have hupR : ∀ y ∈ root.toBC.lifetimes,
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some y) :=
+    fun y hy c hcu hle => by
+      rcases Env.hctx_lftLe_reflect hhw.not_live hup hle c.longer rfl (hup.1 c hcu).2 with
+        ⟨y', hy', hyh⟩ | hΓ
+      · cases hy'
+        exact hnh y hy hyh
+      · exact hup.2.1 c hcu y hΓ x root hmem hy
   refine ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, T_d, F, R, R', rfl, hQ, hrK, hTd, hF,
     fun α₀' _ hch => ⟨?_, ?_⟩, hsR⟩
-  · exact Value.alphaAt_good_m536C hhw.not_live hhw.2.1 α₀' Q root ∅ hQ (fun β hβ => by simp at hβ)
-      fun Q₁ Q₂ ℓ η u hQe hr hηh => by
-        exfalso
+  · exact Value.alphaAt_good_m536C hhw.not_live hup α₀' Q root ∅ hQ (fun β hβ => by simp at hβ)
+      fun Q₁ Q₂ ℓ η u hQe hr => by
         subst hQe
         obtain ⟨hv₁, -⟩ := (Read.visibleAlong_append hr _).mp hvQ
         have hηl : η ∈ (Value.shrLoan true ℓ (some η) u).toBC.lifetimes := by
           simp [Value.toBC, BC.Ty.lifetimes]
-        exact hnh η (Read.toBC_lifetimes_subset hr hv₁ hηl) hηh
-  · intro y hy hyh
+        have hηr : η ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hr hv₁ hηl
+        exact ⟨fun hηh => absurd hηh (hnh η hηr), fun _ => hupR η hηr⟩
+  · intro y hy
     rcases ABS.mem_fieldTypes_lifetimes hF hy with h | h
-    · refine absurd hyh (hnh y (Read.toBC_lifetimes_subset hrK hvQ ?_))
-      simp only [Value.toBC]
-      rw [coe_list_ofOpt_m256A]
-      exact h
+    · have hyr : y ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hrK hvQ (by
+        simp only [Value.toBC]
+        rw [coe_list_ofOpt_m256A]
+        exact h)
+      exact ⟨fun hyh => absurd hyh (hnh y hyr), fun _ => hupR y hyr⟩
     · obtain ⟨η, hη, he⟩ := List.mem_map.mp h
       cases he
-      exact Env.shielded_of_spineFold_m536C hhw hb hnb hrK hη hch
+      have hηh : y ∈ Ω.hidden :=
+        EnvRead.hidden_subset (.base (π := ⟨i, Q⟩) (by simp [Env.lookup, hb]) hrK) y
+          (by simp [Value.hidden, hη])
+      exact ⟨fun _ => Env.shielded_of_spineFold_m536C hhw hb hnb hrK hη hch,
+        fun hnh' => absurd hηh hnh'⟩
 
 /-- **No cover-keeping RAISE-DR step: neither RAISE-DR test holds** (round m479B, P0 of
     `reports/bc3-wI-m478.md`): the dispatcher's RAISE-DR branch tests the existence of ANY RAISE-DR

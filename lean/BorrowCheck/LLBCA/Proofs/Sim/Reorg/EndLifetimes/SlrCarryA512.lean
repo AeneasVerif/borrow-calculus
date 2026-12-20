@@ -71,20 +71,31 @@ theorem Env.RFormsGE_m315B.updateCur_m561A {Δ : TyVarCtx} {Γ : BC.LftCtx} {k :
   have hw : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (.base rfl rfl) rfl
   have hch : ∀ α₀, ∀ η ∈ Env.chain Ω α₀, η ∈ Env.chain (Ω.update i out) α₀ := fun α₀ η hη => by
     rwa [Env.chain_congr_perm (fun x => by rw [hhid]) hanc α₀]
-  refine h.stepV_m315B fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_
-  have ho₀ : Call.Env.outOffset (k + 1) Ω ≤ q.pos := by
-    rw [← Env.outOffset_write_m342 hw k]
-    exact ho
-  have hne : i ≠ q.pos := by
-    have := Env.curFrame_le_outOffset_m342 k Ω
-    omega
-  have hnb : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨i, []⟩ : Path) ++ (e :: S) :=
-    fun e S he => hne (congrArg Path.pos he).symm
-  obtain ⟨hl', hrd⟩ := hq
-  have h₀ : EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ0 τp w) :=
-    .base (by rwa [Env.lookup_update_ne hne] at hl') hrd
-  exact ⟨q, w, h₀, fun _ h => h, Env.InsideFoldedHidingChain.transport (hch α₀)
-    (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h), ho₀, hU.notVisible_m315B h₀ ho₀ hS⟩
+  refine h.stepV_m315B (fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_)
+    (fun q ℓ α₀ a τ0 τp w hq ho _ hS => .inl ?_)
+  · have ho₀ : Call.Env.outOffset (k + 1) Ω ≤ q.pos := by
+      rw [← Env.outOffset_write_m342 hw k]
+      exact ho
+    have hne : i ≠ q.pos := by
+      have := Env.curFrame_le_outOffset_m342 k Ω
+      omega
+    have hnb : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨i, []⟩ : Path) ++ (e :: S) :=
+      fun e S he => hne (congrArg Path.pos he).symm
+    obtain ⟨hl', hrd⟩ := hq
+    have h₀ : EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ0 τp w) :=
+      .base (by rwa [Env.lookup_update_ne hne] at hl') hrd
+    exact ⟨q, w, h₀, fun _ h => h, Env.InsideFoldedHidingChain.transport (hch α₀)
+      (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h), ho₀, hU.notVisible_m315B h₀ ho₀ hS⟩
+  · have ho₀ : Call.Env.outOffset (k + 1) Ω ≤ q.pos := by
+      rw [← Env.outOffset_write_m342 hw k]
+      exact ho
+    have hne : i ≠ q.pos := by
+      have := Env.curFrame_le_outOffset_m342 k Ω
+      omega
+    obtain ⟨hl', hrd⟩ := hq
+    have h₀ : EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ0 τp w) :=
+      .base (by rwa [Env.lookup_update_ne hne] at hl') hrd
+    exact ⟨q, w, h₀, fun _ h => h, ho₀, hU.notVisible_view_m315B h₀ ho₀ hS⟩
 
 /-- The peel drops the stack of wraps. -/
 theorem Value.shrWrap_peelW_m561A (w : Value) :
@@ -194,6 +205,33 @@ theorem Env.RFormsGE_m315B.exitSlrG_m512A {Δ : TyVarCtx} {Γ : BC.LftCtx} {k : 
   rw [show q.pos = i from (congrArg Path.pos hπ).symm] at ho
   omega
 
+/-- No pinnable mutable borrow lies at or below a stack of shared loans wrapping a pinning blocker. -/
+private theorem noPinMb_shrWrap_blocker {inner : Value} {H : Lifetime → Prop}
+    (hpb : inner.PinBlocks H)
+    (hne : ∀ ℓ α₀ a τ0 τp w, inner ≠ .mutBorrow ℓ α₀ (some a) τ0 τp w) :
+    ∀ (L : List (LoanId × Option Lifetime)) (U : PathElems)
+      (ℓ : LoanId) (α₀ b : Lifetime) (τ0 τp : BC.Ty) (w : Value),
+      Read (Value.shrWrap_m117C L inner) U (.mutBorrow ℓ α₀ (some b) τ0 τp w) →
+      (Value.shrWrap_m117C L inner).PinnableAlong H U → False
+  | [], U, ℓ, α₀, b, τ0, τp, w, hr, hp => by
+      cases U with
+      | nil => exact hne ℓ α₀ b τ0 τp w (Read.det (.base rfl rfl) hr)
+      | cons e U' => exact hp [] e U' inner rfl (.base rfl rfl) hpb
+  | (_, _) :: L, U, ℓ, α₀, b, τ0, τp, w, hr, hp => by
+      cases U with
+      | nil => cases Read.det (.base rfl rfl) hr
+      | cons e U' =>
+          obtain ⟨c, hc, hcU⟩ := Read.cons_iff.mp hr
+          cases e with
+          | deref | bot | var | cycle | field _ | ifThenElse =>
+              simp [Value.shrWrap_m117C, Value.childAt] at hc
+          | loan =>
+              simp only [Value.shrWrap_m117C, Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact noPinMb_shrWrap_blocker hpb hne L U' ℓ α₀ b τ0 τp w hcU
+                (Value.PinnableAlong.suffix_of_read
+                  (Read.cons_iff.mpr ⟨Value.shrWrap_m117C L inner, rfl, .base rfl rfl⟩) hp)
+
 /-- **The End kit across SLR-DEMOTE** (either container; the twin of
     `Env.EndKit_m196C.exitSlr_m453B`). -/
 theorem Env.EndKit_m196C.exitSlrG_m512A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -223,7 +261,12 @@ theorem Env.EndKit_m196C.exitSlrG_m512A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
       hk.promiseLandedOuter.updateCur_m350B hget hi hHid hanc',
       hk.simKitKS.updateCur_m561A hcore.visNS_m216A hl hi hhid hanc',
       hk.fksViewHidUnprot.deadWrapX_m419I hdw hr hww hnvπ (Env.CrossFactW_m419I.of_cf hcf) hhid
-        hanc⟩
+        hanc,
+      hk.curHiddenPinned2V.writeOfSub_m216A hget hrAll hwAll hhid hanc'
+        fun U ℓ' α₀' b' τ0 τp w hmU hal _ _ =>
+          (noPinMb_shrWrap_blocker (inner := .resLoan false ℓ a₀ none τ_p v'_c true b₀ b τ_f τs_f)
+            trivial (fun _ _ _ _ _ _ he => by cases he) L U ℓ' α₀' b' τ0 τp w hmU
+            (Value.PinnableAlong.suffix_of_read hwAll.readback hal)).elim⟩
   obtain ⟨i, x, root, out, W, ℓn, ℓ, a₀, b₀, a, b, γ, τ_p, τ_f, τs_f, v_c, v'_c, vis, hget, hi,
     hrAll, hwAll, -, hhs, hcf, -, -, -, -, rfl⟩ := hG
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -242,7 +285,12 @@ theorem Env.EndKit_m196C.exitSlrG_m512A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
       omega)
   exact ⟨hk.loansLandedOuter.updateCur_m350B hget hi hHid hanc',
     hk.promiseLandedOuter.updateCur_m350B hget hi hHid hanc', hks.1,
-    hk.fksViewHidUnprot.wrapBackCF_m230I hcore.visNS_m216A hww hhid hanc' hback hcf⟩
+    hk.fksViewHidUnprot.wrapBackCF_m230I hcore.visNS_m216A hww hhid hanc' hback hcf,
+    hk.curHiddenPinned2V.writeOfSub_m216A hget hrAll hwAll hhid hanc'
+      fun U ℓ' α₀' b' τ0 τp w hmU hal _ _ =>
+        (noPinMb_shrWrap_blocker (inner := .resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f)
+          trivial (fun _ _ _ _ _ _ he => by cases he) [(ℓn, γ)] U ℓ' α₀' b' τ0 τp w hmU
+          (Value.PinnableAlong.suffix_of_read hwAll.readback hal)).elim⟩
 
 /-- **SLR-DEMOTE keeps the current frame's anchor form** (either container; the peel drops the new
     shared loan and the hides). -/

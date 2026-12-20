@@ -135,7 +135,8 @@ theorem Env.OuterRevealedCovered.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {
   have hD : D.WellFormed := hwf.declsWf
   have hhid : Ω'.hidden = Ω.hidden := Env.EndLifetimes.hidden_eq hend
   have hW : Env.hctx Γk Ω' = Env.hctx Γk Ω := id hend.hctx_eq
-  have hrel : Env.EndRel D (Env.hctx Γk Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
+  have hrel : Env.EndRel D (Env.hctx Γk Ω) Ω Ω' :=
+    ⟨(Env.EndLifetimes.iff_hctx.mp hend).1, (Env.EndLifetimes.iff_hctx.mp hend).2.1⟩
   refine h.of_relF (Rel := Value.EndLifetimes D (Env.hctx Γk Ω))
     (fun a => by rw [hhid]) (fun hr hc => hr.childAt_right hc) (fun hr hc => hr.childAt hc)
     (fun {v v' e c'} hr hc => ?_) (fun hr hf => hr.forgetSourceAt_none_back hf)

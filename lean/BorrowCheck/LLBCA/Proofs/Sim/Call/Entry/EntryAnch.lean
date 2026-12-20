@@ -106,18 +106,29 @@ theorem UClosed_m154D.not_dead {U : Set Lifetime} {Γ : BC.LftCtx} (hU : UClosed
       exact hn (hU.1 _ hu)
   | emptyDead he => cases he
 
-/-- The hidden lifetimes are up-closed in `Γ^Ω` (copy of m145I's `Env.hctx_uclosed_m145I`). -/
-theorem Env.hctx_uclosed_m154D {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) :
-    UClosed_m154D {u | u ∈ Ω.hidden} (Env.hctx Γ Ω) := by
-  refine ⟨fun u hu => Finset.mem_union_right _ (List.mem_toFinset.mpr hu), fun c hc hs => ?_⟩
-  rcases Finset.mem_union.mp hc with hc | hc
-  · exfalso
-    have hl : c.shorter ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hs,
-        Finset.mem_union_left _ (Γ.liveValid c hc).1⟩
-    rw [hhw.2.1] at hl
-    simp at hl
-  · exact Env.mem_hidden_of_mem_anchors (Env.mem_hctxAnchors.mp hc).1
+/-- The hidden lifetimes and upward-target closure in `Γ` are up-closed in `Γ^Ω`. -/
+theorem Env.hctx_uclosed_m154D {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) :
+    UClosed_m154D {u | u ∈ Ω.hidden ∨ ∃ c ∈ Ω.upConstraints, BC.LftLe Γ (some c.longer) (some u)}
+      (Env.hctx Γ Ω) := by
+  refine ⟨fun u hu => ?_, fun c hc hs => ?_⟩
+  · rcases hu with hu | ⟨cu, hcu, hle⟩
+    · exact Finset.mem_union_right _ (List.mem_toFinset.mpr hu)
+    · exact Finset.mem_union_left _ (hle.live (hup.1 cu hcu).2)
+  · rcases hs with hs | ⟨cu, hcu, hle⟩
+    · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨hcu, -, -, -⟩
+      · exfalso
+        have hl : c.shorter ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hs,
+            Finset.mem_union_left _ (Γ.liveValid c hc).1⟩
+        rw [hhw.2.1] at hl
+        simp at hl
+      · exact .inl (Env.mem_hidden_of_mem_anchors ha)
+      · exact .inr ⟨c, hcu, .reflOld rfl⟩
+    · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨hcu', -, -, -⟩
+      · exact .inr ⟨cu, hcu, .trans hle (.assum hc)⟩
+      · exact .inl (Env.mem_hidden_of_mem_anchors ha)
+      · exact .inr ⟨c, hcu', .reflOld rfl⟩
 
 section RootU
 
@@ -466,15 +477,15 @@ theorem Value.anchChild_rootU_m155I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.anchDirectEntry_false_m155I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {root c : Value} {Q : PathElems} {a : Option Lifetime}
     {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {α₀ : Lifetime}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (hm : (BC.Binder.named x, root) ∈ Ω.bindings) (hvis : root.VisibleAlong Q)
     (hr : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c))
     (hl : c.anchChildLft_m151D = some α₀) (hh : α₀ ∈ Ω.hidden) : False := by
   have hD : D.WellFormed := hwf.declsWf
-  have hU := Env.hctx_uclosed_m154D hhw
+  have hU := Env.hctx_uclosed_m154D hhw hup
   obtain ⟨Α, hwfA⟩ := (hwf.bindingsWf _ hm).read hr
   obtain ⟨-, -, hwfc, hty⟩ := hwfA
-  have hroot := Value.anchChild_rootU_m155I hU hwfc hl hh
+  have hroot := Value.anchChild_rootU_m155I hU hwfc hl (.inl hh)
   obtain ⟨l, hlt, hlU⟩ := (rootU_subtype_m155I hty _ hU hroot).lifetimes
   have hsub := Read.toBC_lifetimes_subset hr hvis
   have hin : l ∈ root.toBC.lifetimes := hsub (by
@@ -482,11 +493,13 @@ theorem Env.anchDirectEntry_false_m155I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     rcases hlt with h | h
     · exact .inl (.inr h)
     · exact .inr h)
-  have h0 := hhw.2.2.left x root hm
-  have : l ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-    Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hlU, hin⟩
-  rw [h0] at this
-  simp at this
+  rcases hlU with hlh | ⟨cu, hcu, hle⟩
+  · have h0 := hhw.2.2.left x root hm
+    have : l ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hlh, hin⟩
+    rw [h0] at this
+    simp at this
+  · exact hup.2.1 cu hcu l hle x root hm hin
 
 end RootU
 
@@ -571,16 +584,16 @@ theorem Value.wrapChain_rootU_m158I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.anchDirectEntryP_false_m158I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {root c : Value} {Q : PathElems} {a : Option Lifetime}
     {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {α₀ : Lifetime}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (hm : (BC.Binder.named x, root) ∈ Ω.bindings) (hvis : root.VisibleAlong Q)
     (hr : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c))
     (hl : c.peelW_m155I.anchChildLft_m151D = some α₀) (hh : α₀ ∈ Ω.hidden) : False := by
   have hD : D.WellFormed := hwf.declsWf
-  have hU := Env.hctx_uclosed_m154D hhw
+  have hU := Env.hctx_uclosed_m154D hhw hup
   obtain ⟨c₀, hch, hl₀⟩ := Value.peelW_childLft_m158I c hl
   obtain ⟨Α, hwfA⟩ := (hwf.bindingsWf _ hm).read hr
   obtain ⟨-, -, hwfc, hty⟩ := hwfA
-  have hroot := Value.wrapChain_rootU_m158I hU hch hl₀ hh hwfc
+  have hroot := Value.wrapChain_rootU_m158I hU hch hl₀ (.inl hh) hwfc
   obtain ⟨l, hlt, hlU⟩ := (rootU_subtype_m155I hty _ hU hroot).lifetimes
   have hsub := Read.toBC_lifetimes_subset hr hvis
   have hin : l ∈ root.toBC.lifetimes := hsub (by
@@ -588,16 +601,19 @@ theorem Env.anchDirectEntryP_false_m158I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     rcases hlt with h | h
     · exact .inl (.inr h)
     · exact .inr h)
-  have h0 := hhw.2.2.left x root hm
-  have : l ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-    Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hlU, hin⟩
-  rw [h0] at this
-  simp at this
+  rcases hlU with hlh | ⟨cu, hcu, hle⟩
+  · have h0 := hhw.2.2.left x root hm
+    have : l ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hlh, hin⟩
+    rw [h0] at this
+    simp at this
+  · exact hup.2.1 cu hcu l hle x root hm hin
 
 /-- **`outer_anchor` at a call entry** (peeled stored form, round m160A). -/
 theorem Env.outerAnch_entry_m151D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {source target : Env} (hD : D.WellFormed)
     (hwf : Env.WellFormedAndLive D Δ Γ source) (hhw : Env.HiddenWf Γ source)
+    (hup : Env.UpWf Γ source)
     (hcc : source.ClosedCycles) (hp2 : Env.HiddenPinned2 Γ source)
     (hst : Env.OuterAnchStoredP_m155I Γ source)
     (hmemT : ∀ x root, (BC.Binder.named x, root) ∈ target.outFrames.bindings →
@@ -632,7 +648,7 @@ theorem Env.outerAnch_entry_m151D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         intro α₀ hcl' hα
         rcases hl hα with h | h
         · exact hlive α₀ h
-        · refine (Env.anchDirectEntryP_false_m158I hwf hhw hmS hvQ hrQ ?_ h).elim
+        · refine (Env.anchDirectEntryP_false_m158I hwf hhw hup hmS hvQ hrQ ?_ h).elim
           rw [← hp0, Value.anchChildLft_peelW_m160A h1c h2c]
           exact hcl'
       cases c₀ with

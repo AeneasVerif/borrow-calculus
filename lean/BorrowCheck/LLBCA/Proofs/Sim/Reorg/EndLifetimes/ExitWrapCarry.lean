@@ -325,6 +325,8 @@ theorem _root_.BorrowCheck.LLBCA.Env.ExitWrapStepFieldC_m230I.killCarry_m247A {�
     -, -, -, -, -, -, rfl⟩ := h
   exact Env.KillCarry.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out (Nat.lt_of_not_le hcur))
     (fun a ha' => by rw [hh] at ha'; exact ha') (fun q hq => by rw [ha]; exact hq)
+    (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rw [hh]; exact ha'))
+      (fun _ _ hl hnh => ⟨hl, fun h => hnh (by rw [hh] at h; exact h)⟩))
 /-- **The outer activated WRAP keeps the outer forms** (round 37, `reports/bc3-inv-exitouter.md`
     F-H; the activated twin of `Env.OuterFormsCarry.outerWrapAt_oft`): the WRAP inserts
     `⊥(some n, τ_b)` over `n` at `Q ++ .loan :: P` below the activated node `u` at `Q`

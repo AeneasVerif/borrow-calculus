@@ -118,7 +118,7 @@ theorem Value.InsideFoldedHidingIn.back_ext_m119D {root out N u : Value} {π : P
     lifetime and it is no subject (round m112D's `Env.FksVAChangedUnprot_m112D.of_pinnable`,
     used directly); a borrow of the new node is the old node's, with the same content
     (`Value.MbFoldBack_m119D`). -/
-theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.FksViewHidUnprot_m112D.rewriteNV_guard_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {x : String} {root out N u : Value} {π : PathElems}
     (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hp2 : Env.HiddenPinned2 Γ Ω)
     (hcons : ∀ P T n αs τs vs ηs ζ φ, Read root P (.adt T n true αs τs vs ηs ζ φ) → ηs = [])
@@ -130,7 +130,14 @@ theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftC
       (τ_p_0 τ_p : BC.Ty) (w : Value), Read N R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
         ¬ root.VisibleAlong (π ++ R'))
     (hr : Read root π N) (hW : Write root π u out)
-    (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
+    (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u)
+    (hcross2 : ∀ (S : PathElems) (e : PathElem) (T' : PathElems) (ℓ : LoanId) (α₀ a : Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w w' : Value),
+      π = S ++ e :: T' → Read root S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ¬ (Ω.update i out).VisiblePath ⟨i, S⟩ → a ≠ α₀ →
+      a ∈ Ω.hidden → a ∉ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain ⟨i, S⟩ a →
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out) := by
   have hK : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := Env.hctx_congr hH hA
   have hC : Env.chain (Ω.update i out) = Env.chain Ω :=
@@ -140,18 +147,13 @@ theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftC
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   have hgeti : (Ω.update i out).bindings[i]? = some (.named x, out) := by
     rw [hbind, List.getElem?_set_self hlt]
-  intro π_b ℓ α₀ a τ_p_0 τ_p w' hrd hvis hh hnp ha hf
-  rw [hPr] at hnp
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hrd hvis hne hdisj
   rw [hK]
-  have hhl : α₀ ∈ Ω.hidden := (hH α₀).mp (List.mem_toFinset.mp hh)
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := List.mem_toFinset.mpr hhl
-  /- a fold of the new binding hiding the chain gives the target's exemption -/
-  have hfi : ∀ {S' : PathElems}, out.InsideFoldedHidingIn α₀ (Env.chain Ω α₀) S' →
-      (Ω.update i out).InsideFoldedHidingChain ⟨i, S'⟩ α₀ := fun hin =>
+  have hfi : ∀ {γ : Lifetime} {S' : PathElems}, out.InsideFoldedHidingIn γ (Env.chain Ω γ) S' →
+      (Ω.update i out).InsideFoldedHidingChain ⟨i, S'⟩ γ := fun hin =>
     Env.insideFoldedHidingChain_iff_value.mpr ⟨_, out, hgeti, by rw [hC]; exact hin⟩
-  /- a fold of the old binding hiding the chain -/
-  have hfo : ∀ {S' : PathElems}, Ω.InsideFoldedHidingChain ⟨i, S'⟩ α₀ →
-      root.InsideFoldedHidingIn α₀ (Env.chain Ω α₀) S' := fun hi => by
+  have hfo : ∀ {γ : Lifetime} {S' : PathElems}, Ω.InsideFoldedHidingChain ⟨i, S'⟩ γ →
+      root.InsideFoldedHidingIn γ (Env.chain Ω γ) S' := fun hi => by
     obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
     have hb₀' : Ω.bindings[i]? = some (b₀, v₀) := hb₀
     rw [hget] at hb₀'
@@ -167,71 +169,137 @@ theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftC
     have hrd'' : Read out S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := hrd'
     by_cases hS : ∀ T, S ≠ π ++ T
     · obtain ⟨r, hrd0, hrel⟩ := hW.read_back_nonext hr hS hrd''
-      have hnf₀ : ¬ Ω.InsideFoldedHidingChain ⟨k, S⟩ α₀ := fun hi =>
-        hf (hfi ((hfo hi).nonext_m77B hW hr hS))
+      have hdisj₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧
+            ¬ Ω.InsideFoldedHidingChain ⟨k, S⟩ α₀) ∨
+          (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧
+            ¬ Ω.InsideFoldedHidingChain ⟨k, S⟩ a) :=
+        hdisj.imp
+          (fun ⟨hh, hnp, hf⟩ =>
+            ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)),
+              hPr ▸ hnp, fun hi => hf (hfi ((hfo hi).nonext_m77B hW hr hS))⟩)
+          (fun ⟨hh, hnp, hf⟩ =>
+            ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)),
+              hPr ▸ hnp, fun hi => hf (hfi ((hfo hi).nonext_m77B hW hr hS))⟩)
       rcases hrel with hrr | ⟨T, hπ, hwr, -⟩
       · subst hrr
         refine h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w' (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩)
-          ?_ hh₀ hnp ha hnf₀
+          ?_ hne hdisj₀
         rintro ⟨y, v, hv, hvv⟩
         have hv' : Ω.bindings[k]? = some (.named y, v) := hv
         rw [hget] at hv'
         obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
         exact hvis ⟨x, out, hgeti, (hW.visibleAlong_nonext hS).mpr hvv⟩
-      · /- a strict ancestor of the rewritten node: pinnable, hence protected -/
-        exfalso
-        cases T with
-        | nil => exact hS [] (by simpa using hπ.symm)
+      · cases T with
+        | nil => exact (hS [] (by simpa using hπ.symm)).elim
         | cons e T' =>
             obtain ⟨w, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwr
-            have hsS : root.FoldedSpineAlong S :=
-              Value.FoldedSpineAlong.prefix_m73D (B := e :: T') (by rw [← hπ]; exact hsp)
-            have hpin : Ω.PinnablePath α₀ ⟨k, S⟩ := by
-              refine ⟨x, root, hget, fun P₁ e₁ P₂ w₁ hS₁ hR₁ hb₁ => ?_⟩
-              have hsS₁ : root.FoldedSpineAlong (P₁ ++ e₁ :: P₂) := by
-                rw [← hS₁]
-                exact hsS
-              obtain ⟨η, hη, hHη⟩ :=
-                Value.FoldedSpineAlong.blocker_ownHidden_m112D hsS₁ hR₁ hb₁
-              obtain ⟨T₁, n₁, cons₁, αs₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, rfl, hη₁⟩ :=
-                Value.ownHidden_mem hη
-              cases cons₁ with
-              | true =>
-                  rw [hcons P₁ T₁ n₁ αs₁ τs₁ vs₁ ηs₁ ζ₁ φ₁ hR₁] at hη₁
-                  simp at hη₁
-              | false =>
-                  refine hnf₀ (Env.insideFoldedHidingChain_iff_value.mpr ⟨_, root, hget, ?_⟩)
-                  refine ⟨P₁, e₁, P₂, T₁, n₁, αs₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, hS₁, hR₁, ?_⟩
-                  rcases hHη with hα | hc
-                  · exact .inl (hα ▸ hη₁)
-                  · exact .inr ⟨η, hη₁, hc⟩
-            exact hnp (hp2 ⟨k, S⟩ ℓ α₀ (some a) τ_p_0 τ_p w
-              (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩) hpin hhl)
+            rcases hdisj₀ with ⟨hh₀, hnp, hnf₀⟩ | ⟨hh₀, hnp, hnf₀⟩
+            · exfalso
+              have hsS : root.FoldedSpineAlong S :=
+                Value.FoldedSpineAlong.prefix_m73D (B := e :: T') (by rw [← hπ]; exact hsp)
+              have hpin : Ω.PinnablePath α₀ ⟨k, S⟩ := by
+                refine ⟨x, root, hget, fun P₁ e₁ P₂ w₁ hS₁ hR₁ hb₁ => ?_⟩
+                have hsS₁ : root.FoldedSpineAlong (P₁ ++ e₁ :: P₂) := by
+                  rw [← hS₁]
+                  exact hsS
+                obtain ⟨η, hη, hHη⟩ :=
+                  Value.FoldedSpineAlong.blocker_ownHidden_m112D hsS₁ hR₁ hb₁
+                obtain ⟨T₁, n₁, cons₁, αs₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, rfl, hη₁⟩ :=
+                  Value.ownHidden_mem hη
+                cases cons₁ with
+                | true =>
+                    rw [hcons P₁ T₁ n₁ αs₁ τs₁ vs₁ ηs₁ ζ₁ φ₁ hR₁] at hη₁
+                    simp at hη₁
+                | false =>
+                    refine hnf₀ (Env.insideFoldedHidingChain_iff_value.mpr ⟨_, root, hget, ?_⟩)
+                    refine ⟨P₁, e₁, P₂, T₁, n₁, αs₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, hS₁, hR₁, ?_⟩
+                    rcases hHη with hα | hc
+                    · exact .inl (hα ▸ hη₁)
+                    · exact .inr ⟨η, hη₁, hc⟩
+              exact hnp (hp2 ⟨k, S⟩ ℓ α₀ (some a) τ_p_0 τ_p w
+                (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩) hpin (List.mem_toFinset.mp hh₀))
+            · exact hcross2 S e T' ℓ α₀ a τ_p_0 τ_p w w' hπ hrd0 hrd'' hvis hne
+                (List.mem_toFinset.mp hh₀) hnp hnf₀
     · push Not at hS
       obtain ⟨T, rfl⟩ := hS
       obtain ⟨m, hm, hmT⟩ := Read.split hrd''
       rw [Read.det hm hW.readback] at hmT
       obtain ⟨R', w, hR', htr, hback⟩ := hmb.1 T ℓ α₀ a τ_p_0 τ_p w' hmT
       refine htr _ (h ⟨k, π ++ R'⟩ ℓ α₀ a τ_p_0 τ_p w
-        (EnvRead.iff_bindings.mpr ⟨_, root, hget, hr.append hR'⟩) ?_ hh₀ hnp ha
-        fun hi => hf (hfi ((hfo hi).back_ext_m119D hW hr (hback _))))
-      rintro ⟨y, v, hv, hvv⟩
-      have hv' : Ω.bindings[k]? = some (.named y, v) := hv
-      rw [hget] at hv'
-      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
-      exact hnvN R' ℓ α₀ (some a) τ_p_0 τ_p w hR' hvv
-  · have hne : (Ω.update i out).bindings[k]? = Ω.bindings[k]? := by
+        (EnvRead.iff_bindings.mpr ⟨_, root, hget, hr.append hR'⟩) ?_ hne ?_)
+      · rintro ⟨y, v, hv, hvv⟩
+        have hv' : Ω.bindings[k]? = some (.named y, v) := hv
+        rw [hget] at hv'
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
+        exact hnvN R' ℓ α₀ (some a) τ_p_0 τ_p w hR' hvv
+      · exact hdisj.imp
+          (fun ⟨hh, hnp, hf⟩ =>
+            ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)),
+              hPr ▸ hnp, fun hi => hf (hfi ((hfo hi).back_ext_m119D hW hr (hback α₀ _)))⟩)
+          (fun ⟨hh, hnp, hf⟩ =>
+            ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)),
+              hPr ▸ hnp, fun hi => hf (hfi ((hfo hi).back_ext_m119D hW hr (hback a _)))⟩)
+  · have hne' : (Ω.update i out).bindings[k]? = Ω.bindings[k]? := by
       rw [hbind, List.getElem?_set_ne (Ne.symm hki)]
     have hb'' : Ω.bindings[k]? = some (b', u') := by
-      rw [← hne]
+      rw [← hne']
       exact hb'
     refine h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w' (EnvRead.iff_bindings.mpr ⟨b', u', hb'', hrd'⟩)
-      (fun ⟨y, v, hv, hvv⟩ => hvis ⟨y, v, hne.trans hv, hvv⟩) hh₀ hnp ha fun hi => ?_
-    obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
-    refine hf (Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩)
-    · exact (show (Ω.update i out).bindings[(⟨k, S⟩ : Path).pos]? = _ from hne).trans hb₀
-    · rw [hC]
-      exact hin
+      (fun ⟨y, v, hv, hvv⟩ => hvis ⟨y, v, hne'.trans hv, hvv⟩) hne ?_
+    refine hdisj.imp
+      (fun ⟨hh, hnp, hf⟩ =>
+        ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)), hPr ▸ hnp, fun hi => ?_⟩)
+      (fun ⟨hh, hnp, hf⟩ =>
+        ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)), hPr ▸ hnp, fun hi => ?_⟩)
+    · obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
+      refine hf (Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩)
+      · exact (show (Ω.update i out).bindings[(⟨k, S⟩ : Path).pos]? = _ from hne').trans hb₀
+      · rw [hC]; exact hin
+    · obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
+      refine hf (Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩)
+      · exact (show (Ω.update i out).bindings[(⟨k, S⟩ : Path).pos]? = _ from hne').trans hb₀
+      · rw [hC]; exact hin
+
+theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {x : String} {root out N u : Value} {π : PathElems}
+    (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hp2 : Env.HiddenPinned2 Γ Ω)
+    (hp2V : Env.CurHiddenPinned2V Γ Ω)
+    (hcons : ∀ P T n αs τs vs ηs ζ φ, Read root P (.adt T n true αs τs vs ηs ζ φ) → ηs = [])
+    (hi : i < Ω.curFrame.bindings.length)
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
+    (hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
+    (hsp : root.FoldedSpineAlong π)
+    (hnvN : ∀ (R' : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), Read N R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        ¬ root.VisibleAlong (π ++ R'))
+    (hr : Read root π N) (hW : Write root π u out)
+    (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
+    Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out) := by
+  refine h.rewriteNV_guard_m375B hp2 hcons hget hH hA hsp hnvN hr hW hmb ?_
+  intro S e T' ℓ α₀ a τ_p_0 τ_p w _ hπ hrd0 _ _ _ ha hnp hnf₀
+  exfalso
+  have hsS : root.FoldedSpineAlong S :=
+    Value.FoldedSpineAlong.prefix_m73D (B := e :: T') (by rw [← hπ]; exact hsp)
+  have hpin : Ω.PinnablePath a ⟨i, S⟩ := by
+    refine ⟨x, root, hget, fun P₁ e₁ P₂ w₁ hS₁ hR₁ hb₁ => ?_⟩
+    have hsS₁ : root.FoldedSpineAlong (P₁ ++ e₁ :: P₂) := by
+      rw [← hS₁]
+      exact hsS
+    obtain ⟨η, hη, hHη⟩ := Value.FoldedSpineAlong.blocker_ownHidden_m112D hsS₁ hR₁ hb₁
+    obtain ⟨T₁, n₁, cons₁, αs₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, rfl, hη₁⟩ := Value.ownHidden_mem hη
+    cases cons₁ with
+    | true =>
+        rw [hcons P₁ T₁ n₁ αs₁ τs₁ vs₁ ηs₁ ζ₁ φ₁ hR₁] at hη₁
+        simp at hη₁
+    | false =>
+        refine hnf₀ (Env.insideFoldedHidingChain_iff_value.mpr ⟨_, root, hget, ?_⟩)
+        refine ⟨P₁, e₁, P₂, T₁, n₁, αs₁, τs₁, vs₁, ηs₁, ζ₁, φ₁, hS₁, hR₁, ?_⟩
+        rcases hHη with hα | hc
+        · exact .inl (hα ▸ hη₁)
+        · exact .inr ⟨η, hη₁, hc⟩
+  exact hnp (hp2V ⟨i, S⟩ ℓ α₀ a τ_p_0 τ_p w (EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩)
+    (fun hout => Nat.not_le_of_lt hi hout) hpin ha)
 
 /-- **F‴ₕ across a rewrite of a node of a named binding at a folded-spine position that is not
     visible** (round m119D; since round m375B the instance of
@@ -240,7 +308,9 @@ theorem Env.FksViewHidUnprot_m112D.rewriteNV_m375B {Δ : TyVarCtx} {Γ : BC.LftC
 theorem Env.FksViewHidUnprot_m112D.rewrite_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {x : String} {root out N u : Value} {π : PathElems}
     (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hp2 : Env.HiddenPinned2 Γ Ω)
+    (hp2V : Env.CurHiddenPinned2V Γ Ω)
     (hcons : ∀ P T n αs τs vs ηs ζ φ, Read root P (.adt T n true αs τs vs ηs ζ φ) → ηs = [])
+    (hi : i < Ω.curFrame.bindings.length)
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden)
     (hA : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors)
@@ -248,7 +318,7 @@ theorem Env.FksViewHidUnprot_m112D.rewrite_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hr : Read root π N) (hW : Write root π u out)
     (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
     Env.FksViewHidUnprot_m112D D Δ Γ (Ω.update i out) :=
-  h.rewriteNV_m375B hp2 hcons hget hH hA hsp
+  h.rewriteNV_m375B hp2 hp2V hcons hi hget hH hA hsp
     (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hr hnv R') hr hW hmb
 
 end BorrowCheck.LLBCA

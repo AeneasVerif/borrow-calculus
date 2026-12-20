@@ -495,8 +495,8 @@ theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env
     (hD : D.WellFormed) (h : Env.AllValidLifetimes Γ Ω)
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (he : Env.EndLifetimes D Γ Ω Ω') :
     Env.EndLifetimes D Γ Ω Ω := by
-  refine ⟨rfl, ?_⟩
-  have hh := he.2
+  refine ⟨rfl, ?_, rfl⟩
+  have hh := he.2.1
   replace h : ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes (Env.hctx Γ Ω) := h
   generalize Env.hctx Γ Ω = Γh at h hh ⊢
   generalize Ω.bindings = bs at h hw hh ⊢
@@ -528,16 +528,17 @@ theorem metadata_ending_pushCallFrame {D : BC.DeclCtx} {Γ : BC.LftCtx}
       exact ⟨fun h => h.elim id (fun h => (hhid a).1 h), Or.inl⟩
   have hcal : Γ.extend Ω.hidden [] = Γ.extend Ω_c.hidden [] :=
     BC.LftCtx.extend_nil_congr Γ hhid
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · simp only [Env.frames, Env.pushCallFrame, List.map_append, List.map_cons]
     exact congrArg (fun es => es ++ true :: Ω.frames) hc.1
-  · have hc2 := hc.2
-    have ht2 := ht.2
+  · have hc2 := hc.2.1
+    have ht2 := ht.2.1
     rw [hcal] at ht2
     have hbind' : (Ω'_c.pushCallFrame Ω).bindings = Ω'_c.bindings ++ Ω.bindings := by
       simp only [Env.pushCallFrame, Env.bindings, List.filterMap_append, List.filterMap_cons]
     rw [hpush, hbind, hbind']
     exact List.rel_append hc2 ht2
+  · simp only [Env.pushCallFrame, hc.2.2]
 
 end BorrowCheck.LLBCA.Call
 

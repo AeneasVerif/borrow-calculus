@@ -63,7 +63,8 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hwfOut : Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
-    (hresk : root.ResKept out) (hac : root.ACKept out) (hanch : root.AnchStep_m155I out)
+    (hresk : root.ResKept out) (hac : root.ACKept out) (hvk : root.ViewKept (Env.hctx Γ Ω) out)
+    (hanch : root.AnchStep_m155I out)
     (hP37b : ∀ P x, t.Crossed P → Read c P x → c.ForgetFreeAlong P →
       ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden)
     (hres : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -82,7 +83,8 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
       ¬ (Ω.update i out).VisiblePath π' → (Ω.update i out).OutsideCurFrame π' →
-      α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      α₀ ∉ (Ω.update i out).hidden.toFinset → a ∉ (Ω.update i out).hidden.toFinset →
+      (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
       HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)
     (hresO : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
@@ -132,14 +134,14 @@ theorem Env.SimInvariant.outerSubtypeWalk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     intro π' ℓ α₀ α τ_p_0 τ_p w' _ hout hr hnv hα₀ hkres
     refine ⟨fun hfr hch => hres π' ℓ α₀ α τ_p_0 τ_p w' hr hnv
       (.inr ⟨hout, fun hm => (Finset.mem_union.mp hm).elim hfr hα₀⟩) hch hkres, ?_⟩
-    rintro a rfl hfr
-    exact hres3 π' ℓ α₀ a τ_p_0 τ_p w' hr hnv hout hα₀ hfr hkres
+    rintro a rfl hah hfr
+    exact hres3 π' ℓ α₀ a τ_p_0 τ_p w' hr hnv hout hα₀ hah hfr hkres
   have hrest' : ∀ j ∉ ({i} : Finset Nat), (Ω.update i out).bindings[j]? = Ω.bindings[j]? :=
     fun j hj => by
       rw [Env.bindings_update Ω i out hget, List.getElem?_set_ne
         (fun he => hj (Finset.mem_singleton.mpr he.symm))]
   exact Env.SimInvariant.subtypeNamed_resOnO hinv hget hsub halOut hwfOut hmutOut hsharedOut hto
-    hinit (fun _ => hanch) hfks horc hresk hac houtcls
+    hinit (fun _ => hanch) hfks horc hresk hac hvk houtcls
     (hbindings.outerProtForms_of_residualOn hD
       (fun p hp => UnfoldedClean.of_wellFormed hD (hwf.bindingsWf p hp)) hinv.core.anonDroppable
       (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)

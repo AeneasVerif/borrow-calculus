@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.InitProt
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19LiveEntry401
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.LayoutRestoreLanding
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SynDepthDefs372
 
@@ -504,29 +505,55 @@ theorem EvalOp.chain_avoidsLand_m537 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 theorem Env.NfSynK_m372B.synV_m537 {G : Finset Lifetime} {Ω : Env}
     (h : Env.NfSynK_m372B G 1 Ω) {x : String} {r : Value}
     (hm : (BC.Binder.named x, r) ∈ Ω.outFrames.bindings) :
-    Value.SynV_m537 Value.SubjA_m402A (· ∉ G) Ω r := by
+    Value.SynV_m537 Value.SubjA_m402A (fun a => a ∉ G ∧ a ∉ Ω.reach G) Ω r := by
   obtain ⟨i, hi, hget⟩ := Call.Env.exists_pos_of_mem_outFrames hm
   intro P a hs hg
-  exact h i x r P a (by simpa [Call.Env.outOffset] using hi) hget hs hg
+  have hs' : (r.LandSubjectAt P a ∧ a ∉ G) ∨
+      (r.RbNeAt_m402A P a ∧ a ∉ G ∧ a ∉ Ω.reach G) :=
+    hs.imp (fun hl => ⟨hl, hg.1⟩) (fun hrb => ⟨hrb, hg⟩)
+  exact h i x r P a (by simpa [Call.Env.outOffset] using hi) hget hs'
 
 /-- **The entry of the caller's frame at depth `1`, for the set `G`** (the loan twin of
     `Env.mbSynK_entry_m443A`): from the callee's stored clause at the frozen set `Γ.live ∪ Γ.frozen`
     (`Γ.freeze`), the target's outer bindings being bindings of the caller's state `E`, the rest
-    `Γ.live \ G` the lifetime of no subject of `E` (m532I's `Env.NfSynK_m372B.erase_m532I`). -/
+    `Γ.live \ G` the lifetime of no subject of `E` and starting no anchor pair of `E`
+    (m532I's `Env.NfSynK_m372B.erase_m532I`). -/
 theorem Env.nfSynK_entry_m537 {Γ : BC.LftCtx} {G : Finset Lifetime} {E Ω₁ : Env}
     (hst : Env.NfSynK_m372B (Γ.live ∪ Γ.frozen) 1 Ω₁)
     (hav : ∀ a ∈ Γ.live \ G, E.AvoidsLandB_m537 a)
+    (hanc : ∀ p ∈ E.anchors, p.1 ∉ Γ.live \ G)
+    (hA : ∀ p ∈ Ω₁.anchors, p ∈ E.anchors)
     (hs : ∀ j, Ω₁.curFrame.bindings.length ≤ j → ∃ k : Nat, Ω₁.bindings[j]? = E.bindings[k]?) :
     Env.NfSynK_m372B G 1 Ω₁ := by
-  intro i x root P a hi hb hsj hg
-  by_cases haF : a ∈ Γ.live ∪ Γ.frozen
-  · exfalso
-    have hal : a ∈ Γ.live := (Finset.mem_union.mp haF).elim id fun h => Γ.frozenLive h
-    have hi' : Ω₁.curFrame.bindings.length ≤ i := by simpa [Call.Env.outOffset] using hi
-    obtain ⟨k, hk⟩ := hs i hi'
-    rw [hk] at hb
-    exact hav a (Finset.mem_sdiff.mpr ⟨hal, hg⟩) _ (List.mem_of_getElem? hb) P hsj
-  · exact hst i x root P a hi hb hsj haF
+  intro i x root P a hi hb hsj
+  rcases hsj with ⟨hl, hg⟩ | ⟨hrb, hg, hgr⟩
+  · by_cases haF : a ∈ Γ.live ∪ Γ.frozen
+    · exfalso
+      have hal : a ∈ Γ.live := (Finset.mem_union.mp haF).elim id fun h => Γ.frozenLive h
+      have hi' : Ω₁.curFrame.bindings.length ≤ i := by simpa [Call.Env.outOffset] using hi
+      obtain ⟨k, hk⟩ := hs i hi'
+      rw [hk] at hb
+      exact hav a (Finset.mem_sdiff.mpr ⟨hal, hg⟩) _ (List.mem_of_getElem? hb) P (.inl hl)
+    · exact hst i x root P a hi hb (.inl ⟨hl, haF⟩)
+  · by_cases haF : a ∈ Γ.live ∪ Γ.frozen
+    · exfalso
+      have hal : a ∈ Γ.live := (Finset.mem_union.mp haF).elim id fun h => Γ.frozenLive h
+      have hi' : Ω₁.curFrame.bindings.length ≤ i := by simpa [Call.Env.outOffset] using hi
+      obtain ⟨k, hk⟩ := hs i hi'
+      rw [hk] at hb
+      exact hav a (Finset.mem_sdiff.mpr ⟨hal, hg⟩) _ (List.mem_of_getElem? hb) P (.inr hrb)
+    · have haR : a ∉ Ω₁.reach (Γ.live ∪ Γ.frozen) := by
+        intro hreach
+        have hreachL : a ∈ Ω₁.reach Γ.live :=
+          Env.reach_mono (fun z hz => (Finset.mem_union.mp hz).elim id fun h => Γ.frozenLive h)
+            hreach
+        have hreachE : a ∈ Ω₁.reach (Γ.live \ (Γ.live \ G)) :=
+          Env.reach_sdiff_of_noStart_m401 (fun p hp => hanc p (hA p hp)) hreachL
+        exact hgr (Env.reach_mono (fun z hz => by
+          obtain ⟨h1, h2⟩ := Finset.mem_sdiff.mp hz
+          by_contra hnG
+          exact h2 (Finset.mem_sdiff.mpr ⟨h1, hnG⟩)) hreachE)
+      exact hst i x root P a hi hb (.inr ⟨hrb, haF, haR⟩)
 
 end BorrowCheck.LLBCA
 
@@ -536,13 +563,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- **The seventh caller fact at the gate of the CallPtr `End {γ}`** (round m537A; the loan twin of
     `Call.callerFacts_mbSyn_m447A`): at `G = Γ.live`, whose rest `{γ}` is the lifetime of no subject
-    of the operand's result (the caller's state is valid, `γ` is fresh). -/
-theorem callerFacts_nfSyn_m537 {Γ : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr : Env}
+    of the operand's result and starts no anchor pair (the caller's state is valid, `γ` is fresh). -/
+theorem callerFacts_nfSyn_m537 {Γ Ξ' : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr : Env}
     {op : BC.Operand} {f : String} {τs_v : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hi : Env.SimInvariant D Δ Γ [] Ω) (hγΓ : γ ∉ Γ.live) (hγX : γ ∉ Ω.hidden)
-    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁) :
-    ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
-      Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u := by
+    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hanγ : ∀ p ∈ Ω₁.anchors, p.1 ∉ ({γ} : Finset Lifetime)) :
+    ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ξ' Ωr u →
+      Value.SynV_m537 Value.SubjA_m402A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr u := by
   have hlive : Γ.live ⊆ (Γ.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
   have hrest : ∀ {a}, a ∈ (Γ.freshBelow γ).live \ Γ.live → a = γ := fun ha => by
     obtain ⟨h₁, h₂⟩ := Finset.mem_sdiff.mp ha
@@ -558,7 +586,8 @@ theorem callerFacts_nfSyn_m537 {Γ : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr : 
       · exact hγΓ h
       · exact hγX h
   have hav : Ω₁.AvoidsLandB_m537 γ := (EvalOp.avoidsLand_m537 heop hav₀).2
-  exact fun u hu => hu.2.2.2.2.2.2 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+  exact fun u hu => hu.2.2.2.2.2.2.1 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+    (fun p hp ha => hanγ p hp (by rw [hrest ha]; exact Finset.mem_singleton_self γ))
 
 end BorrowCheck.LLBCA.Call
 

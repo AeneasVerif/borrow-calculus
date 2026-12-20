@@ -376,6 +376,10 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hγX : γ ∉ Ω.hidden)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
+  have hγ_nlive : γ ∉ Γ.live := hfresh.1
+  have hup_orig : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
+  have hup_ne : ∀ c ∈ Ω.upConstraints, c.longer ≠ γ := fun c hc he =>
+    hγ_nlive (he ▸ (hup_orig.1 c hc).2)
   have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
       Reorg D Δ Γ Ω (Γ.freshBelowOn γ S) Ω ∧
         Env.SimInvariant D Δ (Γ.freshBelowOn γ S) [] Ω := by
@@ -385,7 +389,7 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         intro _
         rw [BC.LftCtx.freshBelowOn_empty]
         exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
-          Env.SimInvariant.addLive hfresh hγX hinv⟩
+          Env.SimInvariant.addLive hfresh hγX hup_ne hinv⟩
     | insert l S _ ih =>
         intro hsub
         have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
@@ -395,8 +399,24 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         have hγ : BC.LftLive (Γ.freshBelowOn γ S) γ := Finset.mem_insert_self _ _
         have hl' : BC.LftLive (Γ.freshBelowOn γ S) l :=
           Finset.mem_insert_of_mem (Finset.mem_union_left _ hl)
+        have hguard : ∀ c ∈ Ω.upConstraints,
+            ¬ BC.LftLe (Γ.freshBelowOn γ S) (some c.longer) (some γ) := by
+          intro c hc hle
+          have hsubC : (Γ.freshBelowOn γ S).constraints ⊆ (Γ.freshBelow γ).constraints := by
+            intro d hd
+            rcases Finset.mem_union.mp hd with hΓ | hI
+            · exact Finset.mem_union_left _ hΓ
+            · obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hI
+              exact Finset.mem_union_right _ (Finset.mem_image_of_mem _ (hS hx))
+          have hcl_live : c.longer ∈ (Γ.freshBelowOn γ S).live :=
+            Finset.mem_insert_of_mem (Finset.mem_union_left _ (hup_orig.1 c hc).2)
+          have hle_fb : BC.LftLe (Γ.freshBelow γ) (some c.longer) (some γ) :=
+            BC.LftLe.of_constraints_live hsubC hle c.longer rfl hcl_live
+          rcases BC.LftLe.freshBelow_to_fresh hγ_nlive hle_fb rfl with he | hd
+          · exact hup_ne c hc (Option.some.inj he)
+          · exact BC.LftDead.not_live hd (Finset.mem_insert_of_mem (hup_orig.1 c hc).2)
         exact ⟨hr.trans (Reorg.single (DirectReorg.addConstraint hγ hl' rfl rfl)),
-          hi.addConstraint hγ hl'⟩
+          hi.addConstraint hγ hl' (.inl hguard)⟩
   have h := hstep Γ.live (subset_refl _)
   rwa [BC.LftCtx.freshBelowOn_live] at h
 
@@ -410,6 +430,7 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {γ : Lifetime} {Ω : Env}
     (hγ : γ ∉ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live)
     (hendable : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω) Ω)
     (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.NoLifetimeFor Γ)
     (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω) (hdying : Env.DyingLoansIfHard D Δ Γ Ω)
@@ -434,10 +455,11 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have h := hinv.varFrozen
     simp only [Env.consAnonList_nil] at h
     exact h
-  obtain ⟨Ω', hreorg, hinv', hto, -, -, -⟩ :=
+  obtain ⟨Ω', hreorg, hinv', hto, -, -, -, -, -, -, -, -, -⟩ :=
     Call.reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ.freshBelow γ)
       (Φ := fun _ => (Γ.freshBelow γ).frozen) subset_rfl hinv
-      (BC.LftCtx.noOutliveFrozen_freshBelow hγ) (by rw [hk]; exact hendable)
+      (BC.LftCtx.noOutliveFrozen_freshBelow hγ) (by rw [hk]; exact hup_live)
+      (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
         hwfBC) hvars (by rw [hk]; exact hR1') (by rw [hk]; exact hdying) (by rw [hk]; exact hca)
       hG19 hPin

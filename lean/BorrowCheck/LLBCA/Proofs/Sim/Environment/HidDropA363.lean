@@ -570,6 +570,7 @@ theorem SpineToA_m363I.exFold {v u : Value} {R : PathElems} {π : List HStep_m61
     existential instantiation, and every fold inside activated content is a fold of the binding,
     `Value.folds`). -/
 theorem Env.seesHiddenLandedA_m363I {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     {i : Nat} {x : String} {root u : Value} {P : PathElems} {π : List HStep_m61D} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsp : SpineToA_m363I root P π u)
     (ha : a ∈ Ω.hidden) (hs : Sees_m61D D (Env.hctx Γ Ω) root.toBC π (some a)) :
@@ -583,23 +584,32 @@ theorem Env.seesHiddenLandedA_m363I {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidde
         cases he
         exact hn (by simp only [Env.hctx, Finset.mem_union]; exact .inr (List.mem_toFinset.mpr ha))
     | emptyDead he => cases he
-  · obtain ⟨b, hbe, hbh, hba⟩ := hctx_le_hidden_m67D hhw hle a rfl ha
-    cases hbe
-    rcases hm with hm | hm
-    · exfalso
-      have hi : ℓ ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh, hm⟩
-      rw [hhw.2.2.1 x root hmem] at hi
-      simp at hi
-    · obtain ⟨Q, e, S, T, n, hdr, τs, vs, ηs, φ, hR, hr, hℓ, hf⟩ := hsp.exFold hm
-      rcases hba with rfl | ⟨ζ, hζ⟩
-      · exact ⟨Q, e, S, T, n, hdr, τs, vs, ηs, none, φ, hR, hr, .inl hℓ⟩
+  · rcases hctx_le_hidden_m67D hhw hup hle a rfl ha with ⟨b, hbe, hbh, hba⟩ | ⟨c, hcu, b, hbe, hcb⟩
+    · cases hbe
+      rcases hm with hm | hm
       · exfalso
-        obtain ⟨ηs', hG, hℓ'⟩ := Env.mem_anchors.mp hζ
-        have hF : (ηs, (none : Option Lifetime)) ∈ Ω.folds :=
-          List.mem_flatMap.mpr ⟨_, hmem, hf⟩
-        have hnd : (Ω.folds.flatMap (·.1)).Nodup := Env.hidden_eq_folds Ω ▸ hhw.1
-        exact folds_disjoint_m67D hnd hF hG (by simp) hℓ hℓ'
+        have hi : ℓ ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh, hm⟩
+        rw [hhw.2.2.1 x root hmem] at hi
+        simp at hi
+      · obtain ⟨Q, e, S, T, n, hdr, τs, vs, ηs, φ, hR, hr, hℓ, hf⟩ := hsp.exFold hm
+        rcases hba with rfl | ⟨ζ, hζ⟩
+        · exact ⟨Q, e, S, T, n, hdr, τs, vs, ηs, none, φ, hR, hr, .inl hℓ⟩
+        · exfalso
+          obtain ⟨ηs', hG, hℓ'⟩ := Env.mem_anchors.mp hζ
+          have hF : (ηs, (none : Option Lifetime)) ∈ Ω.folds :=
+            List.mem_flatMap.mpr ⟨_, hmem, hf⟩
+          have hnd : (Ω.folds.flatMap (·.1)).Nodup := Env.hidden_eq_folds Ω ▸ hhw.1
+          exact folds_disjoint_m67D hnd hF hG (by simp) hℓ hℓ'
+    · cases hbe
+      exfalso
+      rcases hm with hm | hm
+      · exact hup.2.1 c hcu ℓ hcb x root hmem hm
+      · obtain ⟨Q, e, S, T, n, hdr, τs, vs, ηs, φ, hR, hr, hℓ, hf⟩ := hsp.exFold hm
+        have hℓ_hid : ℓ ∈ Ω.hidden := by
+          rw [Env.hidden_eq_folds]
+          exact List.mem_flatMap.mpr ⟨(ηs, none), List.mem_flatMap.mpr ⟨_, hmem, hf⟩, hℓ⟩
+        exact hhw.not_live ℓ hℓ_hid (hcb.live (hup.1 c hcu).2)
 
 /-! ## 5. THE COVERAGE LEMMA of V1 -/
 
@@ -611,8 +621,8 @@ theorem Env.seesHiddenLandedA_m363I {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidde
     exists: the trigger of the extended pass (the activated twin of
     `Env.noHidDropCur_trigger_m349I` / `Env.unrealized_foldDrop_m70D`). -/
 theorem Env.coverA_m363I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
-    {root : Value} {P : PathElems} {a : Lifetime}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {i : Nat} {x : String} {root : Value} {P : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
     (ha : a ∈ Ω.hidden) (hsp : root.FoldedSpineAlong P)
     (hnc : ¬ root.InsideFoldedHidingChainAlong Ω P a) :
@@ -626,21 +636,21 @@ theorem Env.coverA_m363I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
   refine ⟨u, hn, ?_⟩
   rcases hπ.seesOrDropA hwf.declsWf hn (hwf.bindingsWf _ hmem) hah (BC.Ctx.Le.refl _) with
     hs | hdrop | hact
-  · exact absurd (Env.seesHiddenLandedA_m363I (D := D) hhw hb hπ ha hs) hnc
+  · exact absurd (Env.seesHiddenLandedA_m363I (D := D) hhw hup hb hπ ha hs) hnc
   · exact .inl hdrop
   · exact .inr hact
 
 /-- The drop found by the coverage lemma for a subject IN activated content and not below any
     fold drop is an activated drop: the dichotomy restated (no new content; for the report). -/
 theorem Env.coverA_inContent_m363I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
-    {root : Value} {P : PathElems} {a : Lifetime}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {i : Nat} {x : String} {root : Value} {P : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
     (ha : a ∈ Ω.hidden) (hsp : root.FoldedSpineAlong P)
     (hnc : ¬ root.InsideFoldedHidingChainAlong Ω P a)
     (hnf : ∀ u, ¬ Value.FoldDropA_m363I D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) root P u a) :
     ∃ u, u.LandNode_m62D a ∧ Value.ActDropA_m363I D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) root P u a := by
-  obtain ⟨u, hn, hd | hd⟩ := Env.coverA_m363I hwf hhw hb hsub ha hsp hnc
+  obtain ⟨u, hn, hd | hd⟩ := Env.coverA_m363I hwf hhw hup hb hsub ha hsp hnc
   · exact absurd hd (hnf u)
   · exact ⟨u, hn, hd⟩
 
@@ -687,7 +697,7 @@ theorem Env.NoHidDropCurA_m363I.toV2 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 /-- **Under V1's target every hidden current-frame subject is off spine or chain-landed**
     (proved, from the coverage lemma) — no activated-content disjunct. -/
 theorem Env.NoHidDropCurA_m363I.syn {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (h : Env.NoHidDropCurA_m363I D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {P : PathElems}
     {a : Lifetime} (hi : i < Ω.curFrame.bindings.length)
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
@@ -697,7 +707,7 @@ theorem Env.NoHidDropCurA_m363I.syn {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} 
   · by_cases hnc : root.InsideFoldedHidingChainAlong Ω P a
     · exact .inr hnc
     · exfalso
-      obtain ⟨u, hn, hd | hd⟩ := Env.coverA_m363I hwf hhw hb hsub ha hsp hnc
+      obtain ⟨u, hn, hd | hd⟩ := Env.coverA_m363I hwf hhw hup hb hsub ha hsp hnc
       · exact (h i x root P a u hi hb ha hsp hn).1 hd
       · exact (h i x root P a u hi hb ha hsp hn).2 hd
   · exact .inl hsp
@@ -706,7 +716,7 @@ theorem Env.NoHidDropCurA_m363I.syn {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} 
     of a lifetime not frozen in the callee's context is off spine or chain-landed — the
     current-frame half of `Env.OuterNFSynA_m363I` at the callee's entry. -/
 theorem Env.NoHidDropCurA_m363I.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (h : Env.NoHidDropCurA_m363I D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {P : PathElems}
     {a : Lifetime} (hi : i < Ω.curFrame.bindings.length)
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
@@ -716,7 +726,7 @@ theorem Env.NoHidDropCurA_m363I.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     rcases hlive with hl | hh
     · exact absurd (Finset.mem_union_left _ hl) (by simpa [BC.LftCtx.freeze] using hnf)
     · exact hh
-  exact h.syn hwf hhw hi hb hsub ha
+  exact h.syn hwf hhw hup hi hb hsub ha
 
 /-- **`outer_nf_syn` without the activated-content exemption (V1's stored loan clause)**. -/
 def Env.OuterNFSynA_m363I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
@@ -730,7 +740,7 @@ def Env.OuterNFSynA_m363I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     loan clause. -/
 theorem Env.OuterNFSyn_m349I.toA_m402A {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterNFSyn_m349I Γ Ω) :
     Env.OuterNFSynA_m363I Γ Ω :=
-  fun i x root P a hi hb hs hf => h i x root P a hi hb (.inl hs) hf
+  fun i x root P a hi hb hs hf => h i x root P a hi hb (.inl ⟨hs, hf⟩)
 
 end BorrowCheck.LLBCA
 

@@ -521,7 +521,12 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
       Value.hidden_cyclicSnapshot_selfref bases ∅ v, hanc, hnamed,
       Value.cyclicSnapshot_var_frozen hΩ.declsWf hb hr fun hq =>
         (show Env.VarPayloadsFrozen Γ Ω by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
-          _ hmem hq⟩
+          _ hmem hq,
+      fun a ha => by
+        have hclosed : Ω.ClosedCycles := by
+          have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
+          rwa [Env.consAnonList_nil] at hc
+        rwa [v.cyclicSnapshot_toBC bases ∅ (hclosed.cyclesHidden hlook)] at ha⟩
     intro _ hsrc
     have hclosed : Ω.ClosedCycles := by
       have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles

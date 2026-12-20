@@ -43,7 +43,7 @@ variable {D : BC.DeclCtx}
     its initial lifetime hidden unprotected with the index good and `F` `HUC` for it. `Env.crossAbove_m549B`
     with the node `w` rewritten by itself. -/
 theorem Value.crossAtCDC_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {f : Value} {Α : BC.LftSet} {F : BC.Ty}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {f : Value} {Α : BC.LftSet} {F : BC.Ty}
     (hgF : BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω) F)
     {P₁ : PathElems} {R' : BC.PathElems} (hs : f.SLPathFP (P₁ ++ [.deref]) R')
     {ℓ : LoanId} {α₀ : Lifetime} {a : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -52,11 +52,11 @@ theorem Value.crossAtCDC_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w.toBC t)
     (hsel : BC.LftDead (Env.hctx Γ Ω) a ∨
       (α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) a (some α₀) ∧
-        BC.LftSet.Good_m536C Ω α₀ Α ∧ BC.Ty.HUC_m544 Ω α₀ F)) :
+        BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α ∧ BC.Ty.HUC_m544 (Env.hctx Γ Ω) Ω α₀ F)) :
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p := by
   have hrw : Read f (P₁ ++ [.deref]) w :=
     hr.append (Read.cons_iff.mpr ⟨w, by simp [Value.childAt], .base rfl rfl⟩)
-  exact Env.crossAbove_m549B hhw hgF hs hrw hcdc hw hrw.write_self rfl hr hr hsel
+  exact Env.crossAbove_m549B hhw hup hgF hs hrw hcdc hw hrw.write_self rfl hr hr hsel
 
 /-- **At a mutable borrow crossed by its path, a certificate passes by target peels and the congruence;
     the index stays good under SLHUC** (round m612A; `BC.CDC_m521B.crossMB_m549B` with its index clause
@@ -64,15 +64,15 @@ theorem Value.crossAtCDC_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     target shared loan's region is inserted, a transparent layer of the target). -/
 theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime → Prop}
     {Γ₀ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live)
-    (hhw : Ω.hidden.toFinset ∩ Γ₀.lifetimes = ∅) {α₀ : Lifetime} {Γ : BC.LftCtx}
+    (hup : Env.UpWf Γ₀ Ω) {α₀ : Lifetime} {Γ : BC.LftCtx}
     (hΓ : Γ = Env.hctx Γ₀ Ω) {Α Α' : BC.LftSet} {σ τ N t : BC.Ty} {P : BC.PathElems}
     (h : BC.CDC_m521B D Δ Γ Α σ τ P N t Α') :
     ∀ {P₁ P₂ : BC.PathElems} {a : Option Lifetime} {τ_p σZ : BC.Ty},
       P = P₁ ++ .deref :: P₂ → BC.Ty.LoanAtFP σ P₁ (.mutBorrow (a : Option BC.LftVar) τ_p σZ) →
       ∃ (ΑZ : BC.LftSet) (β : Option Lifetime) (τ'_p τc : BC.Ty) (PG : BC.PathElems),
         BC.Ty.GPath_m256A D ok τ PG (.mutBorrow (β : Option BC.LftVar) τ'_p τc) ∧
-        (BC.Ty.SLHUC_m559B D ok Ω α₀ τ → BC.LftSet.Good_m536C Ω α₀ Α →
-          BC.LftSet.Good_m536C Ω α₀ ΑZ) ∧
+        (BC.Ty.SLHUC_m559B D ok Γ Ω α₀ τ → BC.LftSet.Good_m536C Γ Ω α₀ Α →
+          BC.LftSet.Good_m536C Γ Ω α₀ ΑZ) ∧
         BC.LftGe Γ a β ∧ BC.SubtypeTF D Δ Γ ∅ τ'_p τ_p ∧
         BC.CDC_m521B D Δ Γ (BC.LftSet.filterLe Γ a ΑZ) σZ τc P₂ N t Α' := by
   induction h with
@@ -88,7 +88,7 @@ theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime →
       intro P₁ P₂ a τ_p σZ hP hL
       obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
       exact ⟨ΑZ, β, τ'_p, τc, PG, .shrLoan hg, fun hs hgo => hgd (hs.along (.shrLoan .nil))
-        (hgo.insert_m544 fun x hx hh => hs.head_m559B x hx hh), hge, hp, hc⟩
+        (hgo.insert_m544 fun x hx => hs.head_m559B x hx), hge, hp, hc⟩
   | resLoanR _ _ _ _ _ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
@@ -128,7 +128,7 @@ theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime →
           | mutBorrow hL =>
               obtain ⟨ΑZ, β', τ''_p, τc, PG, hg, hgd, hge', hp', hc'⟩ := ih hP hL
               exact ⟨ΑZ, β', τ''_p, τc, _, .mutBorrow hg, fun hs hgo => hgd (hs.along (.mutBorrow .nil))
-                (by subst hΓ; exact BC.LftSet.filterLe_good_m536C hnl hhw _ hgo), hge', hp', hc'⟩
+                (by subst hΓ; exact BC.LftSet.filterLe_good_m536C hnl hup _ hgo), hge', hp', hc'⟩
   | tuple hσ hτ _ _ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       cases P₁ with
@@ -262,7 +262,7 @@ theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime →
           | shrLoan hL =>
               obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
               exact ⟨ΑZ, β, τ'_p, τc, PG, .shrLoan hg, fun hs hgo => hgd (hs.along (.shrLoan .nil))
-                (hgo.insert_m544 fun x hx hh => hs.head_m559B x hx hh), hge, hp, hc⟩
+                (hgo.insert_m544 fun x hx => hs.head_m559B x hx), hge, hp, hc⟩
   | subsumed _ _ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       cases P₁ with
@@ -297,11 +297,11 @@ theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime →
     shielded) in place of DEAD-GOOD and `HUC`, and the index good under SLHUC (`BC.CDC_m521B.crossMBS_m612A`):
     the certificate's node `&β mut (τ'_p | τc)` at the crossing has `β ≤ view ≤ α₀`, hence `τc ≤ τ'_p`. -/
 theorem Value.crossAtCDCL_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {f : Value} {Α : BC.LftSet} {F : BC.Ty} {α₀ : Lifetime}
-    (hαh : α₀ ∈ Ω.hidden) (hαp : α₀ ∉ Env.prot Γ Ω)
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {f : Value} {Α : BC.LftSet} {F : BC.Ty}
+    {α₀ : Lifetime} (hαh : α₀ ∈ Ω.hidden) (hαp : α₀ ∉ Env.prot Γ Ω)
     (hLG : BC.Ty.LowGood_m559B D Δ.toBC (Env.hctx Γ Ω) (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) α₀ F)
-    (hSL : BC.Ty.SLHUC_m559B D (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) Ω α₀ F)
-    (hgo : BC.LftSet.Good_m536C Ω α₀ Α)
+    (hSL : BC.Ty.SLHUC_m559B D (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) (Env.hctx Γ Ω) Ω α₀ F)
+    (hgo : BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α)
     {P₁ : PathElems} {R' : BC.PathElems} (hs : f.SLPathFP (P₁ ++ [.deref]) R')
     {ℓ : LoanId} {a : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : Read f P₁ (.mutBorrow ℓ α₀ a τ_p_0 τ_p w)) (hle : BC.LftLe (Env.hctx Γ Ω) a (some α₀))
@@ -321,11 +321,11 @@ theorem Value.crossAtCDCL_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       have hLA := hsA.read_toBC hr
       simp only [Value.toBC] at hLA
       obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ :=
-        BC.CDC_m521B.crossMBS_m612A (ok := BC.OkS_m559B Γh Ω α₀) (α₀ := α₀) hhw.not_live hhw.2.1 rfl
+        BC.CDC_m521B.crossMBS_m612A (ok := BC.OkS_m559B Γh Ω α₀) (α₀ := α₀) hhw.not_live hup rfl
           hcdc hR' hLA
       have hw'c := BC.CDC_m521B.rebuild_m549B hc .nil hw
       have hflt : BC.LftSet.filterLe Γh a ΑZ = ∅ :=
-        BC.LftSet.filterLe_shield_m536C hhw.not_live hhw.2.1 hαh hαp hle (hgd hSL hgo)
+        BC.LftSet.filterLe_shield_m536C hhw.not_live hhw.2.1 hup hαh hαp hle (hgd hSL hgo)
       rw [hflt] at hw'c
       have hCP : BC.Subtype D Δ.toBC Γh ∅ τc τ'_p :=
         hLG PG β τ'_p τc (by rw [← BC.LftVar.monadLift_eq_ofOpt]; exact hg) (.trans hge hle)
@@ -520,20 +520,14 @@ def Env.LSCrossRes_m612A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (Ω 
     ((¬ ∃ (R' : BC.PathElems) (t : BC.Ty) (Α' : BC.LftSet), f'.SLPathFP (P₁ ++ [.deref]) R' ∧
         BC.CDC_m521B D Δ.toBC Γh Α f'.toBC F R' w'.toBC t Α' ∧
         BC.SubtypeTF D Δ.toBC Γh Α' w'.toBC t) ∨
-      ¬ (BC.LftSet.Good_m536C Ω α₀ Α ∧
-        BC.Ty.SLHUC_m559B D (BC.OkS_m559B Γh Ω α₀) Ω α₀ F ∧
+      ¬ (BC.LftSet.Good_m536C Γh Ω α₀ Α ∧
+        BC.Ty.SLHUC_m559B D (BC.OkS_m559B Γh Ω α₀) Γh Ω α₀ F ∧
         BC.Ty.LowGood_m559B D Δ.toBC Γh (BC.OkS_m559B Γh Ω α₀) α₀ F)))
 
-/-- **The crossing fact at a crossing of a rewritten fold field, or the CROSS-FREE residue** (round m612A):
-    at a fold `K` (field `k`) on a binding's folded spine with G_vis at its position, the new field `f'` typed
-    against `K`'s field type (`hsubF`, at the fold's index), a mutable borrow read at `P₁` of the old field
-    `vs[k]` (content `w`) and of `f'` (content `w'`), whose initial lifetime is hidden and unprotected or whose
-    view is `none`: the new content keeps every typing of the old one at the promise (`Value.CrossTransfer`, from
-    the new content passing the promise at `∅`: `Value.crossAtCDC_m612A` / `Value.crossDeadForg_m612A` at a dead
-    view, `Value.crossAtCDCL_m612A` at a live one), or the crossing is in `Env.LSCrossRes_m612A` for every
-    declaration. -/
+/-- **The crossing fact at a crossing of a rewritten fold field, or the CROSS-FREE residue** (round m612A). -/
 theorem Env.lsCross_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwfL : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    (hwfL : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {i : Nat} {x : String}
     {root : Value} (hb : Ω.bindings[i]? = some (.named x, root)) {Q : PathElems} {T : String}
     {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) (hQ : root.FoldedSpineAlong Q)
@@ -570,8 +564,8 @@ theorem Env.lsCross_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         BC.CDC_m521B D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k] R' w'.toBC t Α' ∧
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w'.toBC t) ∧
-      (BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
-        BC.Ty.SLHUC_m559B D (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) Ω α₀
+      (BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ∧
+        BC.Ty.SLHUC_m559B D (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) (Env.hctx Γ Ω) Ω α₀
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k] ∧
         BC.Ty.LowGood_m559B D Δ.toBC (Env.hctx Γ Ω) (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) α₀
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) := fun hd =>
@@ -600,12 +594,12 @@ theorem Env.lsCross_m612A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k] R' w'.toBC t Α' ∧
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w'.toBC t
       · obtain ⟨t, Α', hcdc, hw⟩ := hcert
-        exact Value.crossAtCDC_m612A hhw hgF hs hr' hcdc hw (.inl hd)
+        exact Value.crossAtCDC_m612A hhw hup hgF hs hr' hcdc hw (.inl hd)
       · exact Value.crossDeadForg_m612A hD (hsubF T_d hTd hk') hwff hs hr' hd hcert
     · obtain ⟨⟨R', t, Α', hs, hcdc, hw⟩, hgo, hSL, hLG⟩ := hlive hd
       rcases hsel with hα | rfl
       · obtain ⟨hαh, hαp⟩ := Finset.mem_sdiff.mp hα
-        exact Value.crossAtCDCL_m612A hhw (List.mem_toFinset.mp hαh) hαp hLG hSL hgo hs hr' hle hcdc hw
+        exact Value.crossAtCDCL_m612A hhw hup (List.mem_toFinset.mp hαh) hαp hLG hSL hgo hs hr' hle hcdc hw
       · exact absurd (.emptyDead rfl) hd
   exact fun G hG _ => BC.Subtype.mono hG hty
 

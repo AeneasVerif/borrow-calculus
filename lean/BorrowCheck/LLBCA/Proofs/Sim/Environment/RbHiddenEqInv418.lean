@@ -194,7 +194,8 @@ theorem Env.RbHiddenEq.ofResBorrow {Ω Ω' : Env} {π : Path} (h : Env.RbHiddenE
   intro r l x y z w u v s t he hh
   simp only [Value.resBorrow.injEq] at he
   obtain ⟨-, -, h₁, -, -, -, h₂, -, -, -⟩ := he
-  rw [← h₁, ← h₂] at hh ⊢
+  rw [← h₁]
+  rw [← h₂] at hh ⊢
   exact hn res ℓ a₀ α τ_p τs b₀ β g f rfl hh
 
 end BorrowCheck.LLBCA

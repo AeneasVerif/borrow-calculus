@@ -269,7 +269,7 @@ private theorem Env.hidden_live_hctx_m45w3 {Γ : BC.LftCtx} {Ω : Env} {y : Life
 theorem Env.resBorrow_alpha0_not_hidden_m45w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ allowDead)
-    (hhw : Env.HiddenWf Γ Ω) {x : String} {root : Value} {P : PathElems}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {x : String} {root : Value} {P : PathElems}
     (hb : (BC.Binder.named x, root) ∈ Ω.bindings) (hvis : root.VisibleAlong P)
     {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {τ_p : BC.Ty} {τs : List BC.Ty}
     {β : Option Lifetime} {τ_f_0 τ_f : BC.Ty}
@@ -277,27 +277,38 @@ theorem Env.resBorrow_alpha0_not_hidden_m45w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {
   intro hα
   obtain ⟨Α', hn⟩ := (hwf _ hb).read hr hD
   obtain ⟨hle, -, -, hres, -⟩ := hn
-  obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hhw.not_live hle α₀ rfl hα
-  obtain rfl : α = y := Option.some.inj hy
-  cases res with
-  | true =>
-      have hm : α ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hr hvis (by
-        simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-      have hin : α ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hyh, hm⟩
-      rw [hhw.2.2.1 x root hb] at hin
-      exact Finset.notMem_empty _ hin
-  | false =>
-      exact BC.LftDead.not_live (hres rfl) (Env.hidden_live_hctx_m45w3 hyh)
+  rcases Env.hctx_lftLe_hidden hhw.not_live hup hle α₀ rfl hα with
+    ⟨y, hy, hyh⟩ | ⟨c, hcu, y, hy, hcy⟩
+  · obtain rfl : α = y := Option.some.inj hy
+    cases res with
+    | true =>
+        have hm : α ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hr hvis (by
+          simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+        have hin : α ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hyh, hm⟩
+        rw [hhw.2.2.1 x root hb] at hin
+        exact Finset.notMem_empty _ hin
+    | false =>
+        exact BC.LftDead.not_live (hres rfl) (Env.hidden_live_hctx_m45w3 hyh)
+  · obtain rfl : α = y := Option.some.inj hy
+    cases res with
+    | true =>
+        have hm : α ∈ root.toBC.lifetimes := Read.toBC_lifetimes_subset hr hvis (by
+          simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+        exact hup.2.1 c hcu α hcy x root hb hm
+    | false =>
+        exact BC.LftDead.not_live (hres rfl)
+          (Finset.mem_union_left _ (hcy.live (hup.1 c hcu).2))
 
 /-- **A reserved loan at a BC-visible position of a named binding has no hidden reservation
-    lifetime** (P2's visible slice): its borrow lifetimes `β₀ ≤ β` are then hidden, and `β` is
-    either in its BC view (`res = true`, or a visible mutable loan), which `hidden_wf` excludes,
-    or dead (a hidden mutable-loan view), while hidden lifetimes are live in `Γ^Ω`. -/
+    lifetime** (P2's visible slice): its borrow lifetimes `β₀ ≤ β` are then hidden or above an
+    upward target, and `β` is either in its BC view (`res = true`, or a visible mutable loan), which
+    `hidden_wf` / `up_wf` excludes, or dead (a hidden mutable-loan view), while both hidden and
+    upward-target lifetimes are live in `Γ^Ω`. -/
 theorem Env.resLoan_alpha0_not_hidden_m45w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ allowDead)
-    (hhw : Env.HiddenWf Γ Ω) {x : String} {root : Value} {P : PathElems}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {x : String} {root : Value} {P : PathElems}
     (hb : (BC.Binder.named x, root) ∈ Ω.bindings) (hvis : root.VisibleAlong P)
     {res : Bool} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {v_c : Value}
     {vis : Bool} {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
@@ -305,49 +316,67 @@ theorem Env.resLoan_alpha0_not_hidden_m45w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   intro hα
   obtain ⟨Α', hn⟩ := (hwf _ hb).read hr hD
   obtain ⟨-, hββ, hαβ, -, -, -, -, -, hvisd, -⟩ := hn
-  obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hhw.not_live hαβ α₀ rfl hα
-  obtain rfl : β₀ = y := Option.some.inj hy
-  obtain ⟨z, hz, hzh⟩ := Env.hctx_lftLe_hidden hhw.not_live hββ β₀ rfl hyh
-  subst hz
-  have hview : z ∈ root.toBC.lifetimes → False := fun hm => by
-    have hin : z ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hzh, hm⟩
-    rw [hhw.2.2.1 x root hb] at hin
-    exact Finset.notMem_empty _ hin
-  cases res with
-  | true =>
-      exact hview (Read.toBC_lifetimes_subset hr hvis (by
-        simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
-  | false =>
-      cases vis with
-      | true =>
-          exact hview (Read.toBC_lifetimes_subset hr hvis (by
-            simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
-      | false =>
-          exact BC.LftDead.not_live (hvisd rfl) (Env.hidden_live_hctx_m45w3 hzh)
+  rcases Env.hctx_lftLe_hidden hhw.not_live hup (hαβ.trans hββ) α₀ rfl hα with
+    ⟨z, hz, hzh⟩ | ⟨c, hcu, z, hz, hcz⟩
+  · subst hz
+    have hview : z ∈ root.toBC.lifetimes → False := fun hm => by
+      have hin : z ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hzh, hm⟩
+      rw [hhw.2.2.1 x root hb] at hin
+      exact Finset.notMem_empty _ hin
+    cases res with
+    | true =>
+        exact hview (Read.toBC_lifetimes_subset hr hvis (by
+          simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
+    | false =>
+        cases vis with
+        | true =>
+            exact hview (Read.toBC_lifetimes_subset hr hvis (by
+              simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
+        | false =>
+            exact BC.LftDead.not_live (hvisd rfl) (Env.hidden_live_hctx_m45w3 hzh)
+  · subst hz
+    have hview : z ∈ root.toBC.lifetimes → False := fun hm =>
+      hup.2.1 c hcu z hcz x root hb hm
+    cases res with
+    | true =>
+        exact hview (Read.toBC_lifetimes_subset hr hvis (by
+          simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
+    | false =>
+        cases vis with
+        | true =>
+            exact hview (Read.toBC_lifetimes_subset hr hvis (by
+              simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
+        | false =>
+            exact BC.LftDead.not_live (hvisd rfl)
+              (Finset.mem_union_left _ (hcz.live (hup.1 c hcu).2))
 
 /-- **A reserved borrow with a hidden reservation lifetime is still reserved** (`res = true`;
-    round m47, w3; atk-hrb's replacement (i) for the dropped (N1), `reports/bc3-atk-hrb.md`): at
-    any position of any binding, its current reservation lifetime is at or above the hidden `α₀`
-    in `Γ^Ω`, hence hidden (`Env.hctx_lftLe_hidden`), hence live there, while `res = false` asks
-    it dead. No End-run rule turns `res` off (ReservedBorrow-Keep keeps it), so such a borrow is
-    activated with `res = true`: its activated content is never IFNH. -/
+    round m47, w3): at any position of any binding, its current reservation lifetime is at or above
+    the hidden `α₀` in `Γ^Ω`, hence hidden or above an upward target (`Env.hctx_lftLe_hidden`),
+    hence live in `Γ^Ω`, while `res = false` asks it dead. -/
 theorem Env.resBorrow_res_of_hidden_m47w3 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {allowDead : Bool} (hD : D.WellFormed)
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω) ∅ allowDead)
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {b : BC.Binder} {root : Value} {P : PathElems}
-    (hb : (b, root) ∈ Ω.bindings)
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {b : BC.Binder} {root : Value}
+    {P : PathElems} (hb : (b, root) ∈ Ω.bindings)
     {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {τ_p : BC.Ty} {τs : List BC.Ty}
     {β : Option Lifetime} {τ_f_0 τ_f : BC.Ty}
     (hr : Read root P (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) (hα : α₀ ∈ Ω.hidden) :
     res = true := by
   obtain ⟨Α', hn⟩ := (hwf _ hb).read hr hD
   obtain ⟨hle, -, -, hres, -⟩ := hn
-  obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hX hle α₀ rfl hα
-  obtain rfl : α = y := Option.some.inj hy
-  cases res with
-  | true => rfl
-  | false => exact absurd (Env.hidden_live_hctx_m45w3 hyh) (BC.LftDead.not_live (hres rfl))
+  rcases Env.hctx_lftLe_hidden hX hup hle α₀ rfl hα with ⟨y, hy, hyh⟩ | ⟨c, hcu, y, hy, hcy⟩
+  · obtain rfl : α = y := Option.some.inj hy
+    cases res with
+    | true => rfl
+    | false => exact absurd (Env.hidden_live_hctx_m45w3 hyh) (BC.LftDead.not_live (hres rfl))
+  · obtain rfl : α = y := Option.some.inj hy
+    cases res with
+    | true => rfl
+    | false =>
+        exact absurd (Finset.mem_union_left _ (hcy.live (hup.1 c hcu).2))
+          (BC.LftDead.not_live (hres rfl))
 
 end BorrowCheck.LLBCA
 

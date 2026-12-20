@@ -260,7 +260,8 @@ theorem EnvWrite.initialRefine
       have hto : out.toBC = root.toBC := hw.toBC_congr hr (by simp only [Value.toBC])
       refine .step (.initial hlook hr hsub hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_,
+        fun a ha => by rwa [hto] at ha⟩
       · intro hAnon
         exact hrel.forgettable (hinv.core.anonDroppable hmem hAnon)
       · rintro - hfold

@@ -302,6 +302,7 @@ theorem Env.RaiseStepOuter_m174C.outerNFSyn_m354A {Γ : BC.LftCtx} {i : Nat} {Ω
     Value.walkHeadEq_adtHdr_m224B
     (fun a hl => absurd hl (Value.adt_not_hardLoanAt_m224B a))
     (fun _ h' => by simp [Value.SoftNode] at h') (fun _ h => absurd h (Value.noRbNe_of_m402A rfl _))
+    (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [hanc]))
     (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [hanc]))
 
 /-- **`outer_mb_syn` across a certified RAISE, in any frame** (round m367B; the borrow twin of
@@ -424,11 +425,24 @@ theorem Env.RaiseStepOuter_m174C.simInvariant {Γ : BC.LftCtx} {i : Nat} {Ω Ω'
     (hplf := fun _ => by simpa only [Env.consAnonList_nil] using hland.2)
     (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
       (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
-      (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _))
+      (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _)
+      fun _ P₁ e T' ℓ α₀ a τ_p_0 τ_p w _ hP₁ hr₁ _ _ _ _ _ => by
+        subst hP₁
+        obtain ⟨m, hm, hmR⟩ := Read.split hrc
+        cases Read.det hm hr₁
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hmR
+        cases e with
+        | deref => exact (hz P₁ T' ℓ α₀ (some a) τ_p_0 τ_p w rfl hr₁).elim
+        | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc)
     /- round m252B: `outer_unexposed` across the raise, by clause 4 (`FoldPassRaiseMembers252.lean`) -/
     (houf := fun _ => hcert.outerUnexposed_m252B hinv hget hrK hwK hrc hwP ha)
     (hnff := fun _ => by simpa only [Env.consAnonList_nil] using hnfR)
-    (hmbf := fun _ => by simpa only [Env.consAnonList_nil] using hmbR),
+    (hmbf := fun _ => by simpa only [Env.consAnonList_nil] using hmbR)
+    (hpin2V := fun _ => (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+      Env.CurHiddenPinned2V Γ Ω).sameChild_m216A hget
+      (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hwAll
+      (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+      (fun _ hbl => hbl) (fun _ _ _ _ _ _ he => by cases he) hf.hidden (fun p => by rw [ha])),
     hto, hf.hidden, ha⟩
   refine EnvWrite.keptFrom_belowSameFold_m177B hr₀ hew
     (Value.SameFold.adtRaise_m174C T₁ n₁ (some (αs₁, θ₁)) (some (αs'₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁

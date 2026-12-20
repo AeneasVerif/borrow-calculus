@@ -66,7 +66,9 @@ theorem Env.SimInvariant.callRealize_of_m102D_m106I {Δ : TyVarCtx} {Γ : BC.Lft
       Env.RealStepClass_m75D D Δ Γ Ω₁ Ω₂ → I Ω₂) (h₀ : I Ω)
     (hO : ∀ Ω₁, Env.SimInvariantEC_m68D D Δ Γ [] Ω₁ → I Ω₁ → Env.RealRel_m68D Ω Ω₁ →
       Env.FoldOpen_m102D D Δ Γ Ω₁)
-    (hvar : ∀ Ω', Reorg D Δ Γ Ω Γ Ω' → Env.RealRel_m68D Ω Ω' → ∀ Γ₀ : BC.LftCtx,
+    (hvar : ∀ Ω', Reorg D Δ Γ Ω Γ Ω' →
+      Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧ Ω'.outFrames = Ω.outFrames →
+      ∀ Γ₀ : BC.LftCtx,
       (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
       ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -98,7 +100,9 @@ theorem Env.SimInvariant.callRealize_of_m113C_m113C {Δ : TyVarCtx} {Γ : BC.Lft
       Env.RealStepClass_m75D D Δ Γ Ω₁ Ω₂ → I Ω₂) (h₀ : I Ω)
     (hO : ∀ Ω₁, Env.SimInvariantEC_m68D D Δ Γ [] Ω₁ → I Ω₁ → Env.RealRel_m68D Ω Ω₁ →
       Env.FoldOpen_m113C D Δ Γ Ω₁)
-    (hvar : ∀ Ω', Reorg D Δ Γ Ω Γ Ω' → Env.RealRel_m68D Ω Ω' → ∀ Γ₀ : BC.LftCtx,
+    (hvar : ∀ Ω', Reorg D Δ Γ Ω Γ Ω' →
+      Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧ Ω'.outFrames = Ω.outFrames →
+      ∀ Γ₀ : BC.LftCtx,
       (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
       ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
@@ -141,7 +145,9 @@ theorem Env.SimInvariant.callRealize_of_m116C_m116C {Δ : TyVarCtx} {Γ : BC.Lft
     (hA : BC.ForgetReplayStruct_m101C D Δ.toBC) (hS : BC.CoreReplayWF_m91D D Δ.toBC)
     (hO : ∀ Ω₁, Env.SimInvariantEC_m68D D Δ Γ [] Ω₁ → I Ω₁ → Env.RealRel_m68D Ω Ω₁ →
       Env.FoldOpen_m116C D Δ Γ Ω₁)
-    (hvar : ∀ Ω', Reorg D Δ Γ Ω Γ Ω' → Env.RealRel_m68D Ω Ω' → ∀ Γ₀ : BC.LftCtx,
+    (hvar : ∀ Ω', Reorg D Δ Γ Ω Γ Ω' →
+      Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧ Ω'.outFrames = Ω.outFrames →
+      ∀ Γ₀ : BC.LftCtx,
       (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
       ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (h : Env.SimInvariant D Δ Γ [] Ω) :

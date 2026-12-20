@@ -35,7 +35,7 @@ def Value.MbFoldBack_m119D (N u : Value) : Prop :=
   (∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
     ∃ R', Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
-      ∀ ch, N.InsideFoldedHidingIn α₀ ch R' → u.InsideFoldedHidingIn α₀ ch R) ∧
+      ∀ x ch, N.InsideFoldedHidingIn x ch R' → u.InsideFoldedHidingIn x ch R) ∧
   ∀ (R : PathElems) (name : String) (w : Value), Read u R (.var name w) →
     ∃ R', Read N R' (.var name w)
 
@@ -55,7 +55,7 @@ theorem Value.MbFoldBack_m119D.wrap {N u : Value} {e₀ : PathElem}
   rcases Read.head_cases_frf h with ⟨-, he⟩ | ⟨e, R', c, rfl, hc, hcr⟩
   · exact absurd he.symm (hnt _ _ _ _ _ _)
   · obtain ⟨-, rfl⟩ := (hchild e c).mp hc
-    refine ⟨R', hcr, fun ch hi => ?_⟩
+    refine ⟨R', hcr, fun _ _ hi => ?_⟩
     obtain ⟨Q_f, e', S', T, n, αs, τs, υs, ηs, ζ, φ, rfl, hrf, hη⟩ := hi
     exact ⟨e :: Q_f, e', S', T, n, αs, τs, υs, ηs, ζ, φ, rfl, Read.cons_iff.mpr ⟨_, hc, hrf⟩,
       hη⟩
@@ -75,7 +75,7 @@ theorem Value.MbFoldBack_m119D.same {N u : Value} (hch : ∀ e, u.childAt e = N.
     · exact ⟨e :: R', Read.cons_iff.mpr ⟨c, (hch e).symm.trans hc, hcr⟩⟩
   rcases Read.head_cases_frf h with ⟨-, he⟩ | ⟨e, R', c, rfl, hc, hcr⟩
   · exact absurd he.symm (hnt _ _ _ _ _ _)
-  · refine ⟨e :: R', Read.cons_iff.mpr ⟨c, (hch e).symm.trans hc, hcr⟩, fun ch hi => ?_⟩
+  · refine ⟨e :: R', Read.cons_iff.mpr ⟨c, (hch e).symm.trans hc, hcr⟩, fun _ _ hi => ?_⟩
     obtain ⟨Q_f, e', S', T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩ := hi
     cases Q_f with
     | nil =>
@@ -209,7 +209,7 @@ def Value.MbFoldBackLe_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) (N u : Value) : Pr
     Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
     ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
       (∀ (Γk : BC.LftCtx) (τ : BC.Ty), HasType D Δ Γk ∅ w τ → HasType D Δ Γk ∅ w' τ) ∧
-      ∀ ch, N.InsideFoldedHidingIn α₀ ch R' → u.InsideFoldedHidingIn α₀ ch R) ∧
+      ∀ x ch, N.InsideFoldedHidingIn x ch R' → u.InsideFoldedHidingIn x ch R) ∧
   ∀ (R : PathElems) (name : String) (w : Value), Read u R (.var name w) →
     ∃ R', Read N R' (.var name w)
 
@@ -240,7 +240,7 @@ def Value.MbFoldBackLeK_m126D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx)
     ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧
       (∀ τ : BC.Ty, HasType D Δ (Γh.killOpt (some a)) ∅ w τ →
         HasType D Δ (Γh.killOpt (some a)) ∅ w' τ) ∧
-      ∀ ch, N.InsideFoldedHidingIn α₀ ch R' → u.InsideFoldedHidingIn α₀ ch R) ∧
+      ∀ x ch, N.InsideFoldedHidingIn x ch R' → u.InsideFoldedHidingIn x ch R) ∧
   ∀ (R : PathElems) (name : String) (w : Value), Read u R (.var name w) →
     ∃ R', Read N R' (.var name w)
 

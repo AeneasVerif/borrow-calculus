@@ -2230,7 +2230,8 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       exact ⟨π_l, vis, α_l, τ_f, τs, hloan.endHardShrBorrows, hpf,
         BC.Subtype.trans hresult htype⟩,
     (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω).anchorsAcyclicW
-      hinv.anchorsAcyclic⟩
+      hinv.anchorsAcyclic,
+    (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ) (Ξ := Ξh) hdead Ω).upWfPair hinv.upWf⟩
 end BorrowCheck.LLBCA
 
 end

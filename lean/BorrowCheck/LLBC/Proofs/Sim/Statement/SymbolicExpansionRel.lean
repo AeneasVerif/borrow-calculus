@@ -747,30 +747,35 @@ theorem envToLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Boo
   induction h generalizing Ω' with
   | empty he hl =>
       subst he
-      obtain ⟨es'⟩ := Ω'
+      obtain ⟨es', U'⟩ := Ω'
       simp only [Env.Expand] at hexp
+      obtain ⟨hexp, -⟩ := hexp
       cases hexp
       exact .empty rfl hl
   | frame he hl h ih =>
       subst he
-      obtain ⟨es'⟩ := Ω'
+      obtain ⟨es', U'⟩ := Ω'
       simp only [Env.Expand, Env.pushFrame] at hexp
+      obtain ⟨hexp, hU⟩ := hexp
+      subst hU
       obtain ⟨e', es'', hx, hrest, rfl⟩ := List.forall₂_cons_left_iff.mp hexp
       rcases hx with ⟨-, rfl⟩ | ⟨binder, v, v', he, -, -⟩
-      · exact .frame rfl hl (ih (fun p hp => hw p (by simpa [Env.bindings, Env.pushFrame]
-          using hp)) hrest)
+      · exact .frame (Ω'_r := ⟨es'', _⟩) rfl hl (ih (fun p hp => hw p (by simpa [Env.bindings, Env.pushFrame]
+          using hp)) ⟨hrest, rfl⟩)
       · cases he
   | @binding Ω_r Ω'_r Ω_l Ω'_l binder v w he hl hv h ih =>
       subst he
-      obtain ⟨es'⟩ := Ω'
+      obtain ⟨es', U'⟩ := Ω'
       simp only [Env.Expand] at hexp
+      obtain ⟨hexp, hU⟩ := hexp
+      subst hU
       obtain ⟨e', es'', hx, hrest, rfl⟩ := List.forall₂_cons_left_iff.mp hexp
       rcases hx with ⟨he, -⟩ | ⟨binder', v₁, v', he, rfl, hv'⟩
       · cases he
       · obtain ⟨rfl, rfl⟩ := EnvElem.binding.inj he
         have hwv : v.WeakWellFormed D Δ := hw (binder, v) (by simp [Env.bindings])
-        exact .binding rfl hl (toLLBC_rel hD hv' (hΔc := hΔc) hwv hv)
-          (ih (fun p hp => hw p (by simpa [Env.bindings] using Or.inr hp)) hrest)
+        exact .binding (Ω'_r := ⟨es'', _⟩) rfl hl (toLLBC_rel hD hv' (hΔc := hΔc) hwv hv)
+          (ih (fun p hp => hw p (by simpa [Env.bindings] using Or.inr hp)) ⟨hrest, rfl⟩)
 
 private theorem rel_some_left {α β : Type} {R : α → β → Prop} {a : α} {o : Option β}
     (h : Option.Rel R (some a) o) : ∃ b, o = some b ∧ R a b := by
@@ -1037,9 +1042,10 @@ theorem heads_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} {
 theorem bindings_rel {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω') :
     List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.Expand s b p.2 p'.2)
       Ω.bindings Ω'.bindings := by
-  obtain ⟨es⟩ := Ω
-  obtain ⟨es'⟩ := Ω'
+  obtain ⟨es, U⟩ := Ω
+  obtain ⟨es', U'⟩ := Ω'
   simp only [Env.Expand] at h
+  obtain ⟨h, -⟩ := h
   simp only [Env.bindings]
   induction h with
   | nil => exact .nil

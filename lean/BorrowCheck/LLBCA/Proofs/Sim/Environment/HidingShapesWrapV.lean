@@ -84,7 +84,7 @@ theorem Value.not_exposedMB_below_vml_m71D {v : Value} {N R : PathElems} {e : Pa
 theorem Env.FoldWrapVStepM.realStep_m71D {Mb : Value → Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.FoldWrapVStepM Mb D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
-  obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL⟩ := hs
+  obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL, hup⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := h.reorg hwf hhw hacyc hcc
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, hcur, hget,
     -, hrK, hwK, -, -, hrN, hwP, -, -, -, -, -, -, -, -, rfl⟩ := h
@@ -102,9 +102,18 @@ theorem Env.FoldWrapVStepM.realStep_m71D {Mb : Value → Prop} {Δ : TyVarCtx} {
   have houtB : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj =>
     Env.update_rest hget out j (by omega)
-  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hlen houtB
-    hhid hanc hLL hPL
-  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL'⟩, ⟨hto, hhid, hanc, hout⟩⟩
+  have hup' : Env.UpWf Γ (Ω.update i out) :=
+    hup.update (fun c hc => by rw [hhid]; exact List.mem_toFinset.mp (hup.1 c hc).1)
+      (fun p hp => by rw [hanc] at hp; exact hp)
+      (fun x' old hg c hc β hle => by
+        rw [hget] at hg
+        cases hg
+        rw [hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)]
+        exact hup.2.1 c hc β hle x root (List.mem_of_getElem? hget))
+  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hup' hlen
+    houtB hhid hanc hLL hPL
+  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL', hup'⟩,
+    ⟨hto, hhid, hanc, hout, rfl⟩⟩
 
 /-- **After WRAP-V-F every path strictly below the written virtual loan is landed**: the new root
     of the (current-frame) binding reads the virtual loan at the written path. -/
@@ -481,8 +490,8 @@ theorem Env.realCover_of_dropSelect_m71D {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂
       by_contra hla
       exact hno ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩
   obtain ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩ := hex
-  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_foldDrop_m70D hs.1.toWellFormed hs.2.1 hb hl ha
-    hla
+  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_foldDrop_m70D hs.1.toWellFormed hs.2.1
+    hs.2.2.2.2.2.2.2 hb hl ha hla
   obtain ⟨j, hj, hrow⟩ := hsel Ω hI hrel hn i x root P a u hb hi hl ha hla hun hsp hdrop
   exact hrow.step hs hj
 

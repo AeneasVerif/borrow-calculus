@@ -6,7 +6,6 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 public import BorrowCheck.LLBC.Proofs.Sim.Operand.RawRelocation
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
-public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
 import all BorrowCheck.LLBC.Proofs.Sim.Operand.Preservation
 @[expose] public section
 

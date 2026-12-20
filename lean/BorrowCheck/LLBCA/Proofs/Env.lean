@@ -12,21 +12,21 @@ namespace BorrowCheck.LLBCA
 quantifying over the whole environment uses; these are the equations that let
 `simp` see through it. See `doc/Proofs/llbca.typ` (§ Environments). -/
 
-@[simp] theorem Env.bindings_nil : (Env.mk []).bindings = [] := rfl
+@[simp] theorem Env.bindings_nil (U : Finset BC.LftConstraint) : (Env.mk [] U).bindings = [] := rfl
 
 @[simp] theorem Env.bindings_cons_binding (b : Binder) (v : Value)
-    (rest : List EnvElem) :
-    (Env.mk (.binding b v :: rest)).bindings = (b, v) :: (Env.mk rest).bindings := rfl
+    (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.binding b v :: rest) U).bindings = (b, v) :: (Env.mk rest U).bindings := rfl
 
-@[simp] theorem Env.bindings_cons_frame (rest : List EnvElem) :
-    (Env.mk (.frame :: rest)).bindings = (Env.mk rest).bindings := rfl
+@[simp] theorem Env.bindings_cons_frame (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.frame :: rest) U).bindings = (Env.mk rest U).bindings := rfl
 
 @[simp] theorem Env.lookup_cons_succ (b : Binder) (v : Value)
-    (rest : List EnvElem) (i : Nat) :
-    (Env.mk (.binding b v :: rest)).lookup (i + 1) = (Env.mk rest).lookup i := rfl
+    (rest : List EnvElem) (U : Finset BC.LftConstraint) (i : Nat) :
+    (Env.mk (.binding b v :: rest) U).lookup (i + 1) = (Env.mk rest U).lookup i := rfl
 
-@[simp] theorem Env.lookup_cons_frame (rest : List EnvElem) (i : Nat) :
-    (Env.mk (.frame :: rest)).lookup i = (Env.mk rest).lookup i := rfl
+@[simp] theorem Env.lookup_cons_frame (rest : List EnvElem) (U : Finset BC.LftConstraint) (i : Nat) :
+    (Env.mk (.frame :: rest) U).lookup i = (Env.mk rest U).lookup i := rfl
 
 @[simp] theorem Env.bindings_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).bindings =
@@ -45,12 +45,12 @@ quantifying over the whole environment uses; these are the equations that let
     (Env.pushAnon Ω v).curFrame = Env.pushAnon Ω.curFrame v := rfl
 
 @[simp] theorem Env.curFrame_cons_binding (b : Binder) (v : Value)
-    (rest : List EnvElem) :
-    (Env.mk (.binding b v :: rest)).curFrame =
-      Env.mk (.binding b v :: (Env.mk rest).curFrame.elems) := rfl
+    (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.binding b v :: rest) U).curFrame =
+      Env.mk (.binding b v :: (Env.mk rest U).curFrame.elems) ∅ := rfl
 
-@[simp] theorem Env.curFrame_cons_frame (rest : List EnvElem) :
-    (Env.mk (.frame :: rest)).curFrame = Env.mk [] := rfl
+@[simp] theorem Env.curFrame_cons_frame (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.frame :: rest) U).curFrame = Env.mk [] ∅ := rfl
 
 @[simp] theorem Env.bindings_consAnonList (vs : List Value) (Ω : Env) :
     (Env.consAnonList vs Ω).bindings =
@@ -77,7 +77,7 @@ theorem Env.bindings_update_of_none : ∀ (Ω : Env) (i : Nat) (v : Value),
     Ω.bindings[i]? = none → (Ω.update i v).bindings = Ω.bindings := by
   intro Ω
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => intro i v _; rfl
       | cons e rest ih =>
@@ -99,7 +99,7 @@ theorem Env.bindings_update (Ω : Env) (i : Nat) (v : Value) {b : Binder}
     (Ω.update i v).bindings = Ω.bindings.set i (b, v) := by
   unfold Env.update
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems generalizing i with
       | nil => simp [Env.bindings] at h
       | cons e rest ih =>
@@ -154,7 +154,7 @@ theorem Env.curFrame_bindings_update_of_none :
       (Ω.update i v).curFrame.bindings = Ω.curFrame.bindings := by
   intro Ω
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => intro i v _; rfl
       | cons e rest ih =>
@@ -185,7 +185,7 @@ theorem Env.curFrame_bindings_update (Ω : Env) (i : Nat) (v : Value)
     (Ω.update i v).curFrame.bindings = Ω.curFrame.bindings.set i (b, v) := by
   unfold Env.update
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems generalizing i with
       | nil => simp [Env.curFrame, Env.bindings] at h
       | cons e rest ih =>
@@ -263,7 +263,7 @@ unchanged. -/
     Unlike `Env.outFrames` it *keeps* the delimiting `Frame`, so that it is the
     exact complement of `Env.curFrame` (`Env.elems_curFrame_append`). -/
 def Env.afterCurFrame (Ω : Env) : Env :=
-  ⟨Ω.elems.dropWhile (fun e => match e with | .frame => false | _ => true)⟩
+  ⟨Ω.elems.dropWhile (fun e => match e with | .frame => false | _ => true), ∅⟩
 
 theorem Env.elems_curFrame_append (Ω : Env) :
     Ω.curFrame.elems ++ Ω.afterCurFrame.elems = Ω.elems :=
@@ -271,9 +271,9 @@ theorem Env.elems_curFrame_append (Ω : Env) :
 
 /-- The current frame has no frame of its own: `Env.afterCurFrame` starts at one. -/
 theorem Env.curFrame_afterCurFrame (Ω : Env) :
-    Ω.afterCurFrame.curFrame = Env.mk [] := by
+    Ω.afterCurFrame.curFrame = Env.mk [] ∅ := by
   cases Ω with
-  | mk elems =>
+  | mk elems _ =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
@@ -286,7 +286,7 @@ theorem Env.curFrame_afterCurFrame (Ω : Env) :
 theorem Env.afterCurFrame_afterCurFrame (Ω : Env) :
     Ω.afterCurFrame.afterCurFrame = Ω.afterCurFrame := by
   cases Ω with
-  | mk elems =>
+  | mk elems _ =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
@@ -299,7 +299,7 @@ theorem Env.afterCurFrame_afterCurFrame (Ω : Env) :
 theorem Env.outFrames_bindings (Ω : Env) :
     Ω.outFrames.bindings = Ω.afterCurFrame.bindings := by
   cases Ω with
-  | mk elems =>
+  | mk elems _ =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
@@ -311,16 +311,16 @@ theorem Env.outFrames_bindings (Ω : Env) :
 theorem Env.bindings_eq_curFrame_append (Ω : Env) :
     Ω.bindings = Ω.curFrame.bindings ++ Ω.afterCurFrame.bindings := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame => rfl
           | binding b v =>
-              show (b, v) :: (Env.mk rest).bindings =
-                ((b, v) :: (Env.mk rest).curFrame.bindings) ++
-                  (Env.mk rest).afterCurFrame.bindings
+              show (b, v) :: (Env.mk rest U).bindings =
+                ((b, v) :: (Env.mk rest U).curFrame.bindings) ++
+                  (Env.mk rest U).afterCurFrame.bindings
               rw [ih]
               rfl
 
@@ -334,9 +334,9 @@ theorem Env.bindings_eq_curFrame_append (Ω : Env) :
     (Env.pushAnon Ω v).outFrames.bindings = Ω.outFrames.bindings := rfl
 
 /-- Replace the *current frame* of `Ω` by the bindings `bl`, leaving every outer
-    frame exactly where it is. -/
+    frame and `Ω.upConstraints` exactly where they are. -/
 def Env.withCurFrame (Ω : Env) (bl : List (Binder × Value)) : Env :=
-  ⟨bl.map (fun p => EnvElem.binding p.1 p.2) ++ Ω.afterCurFrame.elems⟩
+  ⟨bl.map (fun p => EnvElem.binding p.1 p.2) ++ Ω.afterCurFrame.elems, Ω.upConstraints⟩
 
 @[simp] theorem Env.bindings_withCurFrame (Ω : Env)
     (bl : List (Binder × Value)) :
@@ -392,13 +392,13 @@ theorem Env.afterCurFrame_update_of_lt :
     ∀ (Ω : Env) (i : Nat) (v : Value),
       i < Ω.curFrame.bindings.length →
       (Ω.update i v).afterCurFrame = Ω.afterCurFrame
-  | ⟨[]⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
-  | ⟨.frame :: _⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
-  | ⟨.binding b w :: rest⟩, 0, v, _ => rfl
-  | ⟨.binding b w :: rest⟩, i + 1, v, h => by
-      have hrest : i < (Env.mk rest).curFrame.bindings.length := by
+  | ⟨[], _⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
+  | ⟨.frame :: _, _⟩, _, _, h => by simp [Env.curFrame, Env.bindings] at h
+  | ⟨.binding b w :: rest, _⟩, 0, v, _ => rfl
+  | ⟨.binding b w :: rest, U⟩, i + 1, v, h => by
+      have hrest : i < (Env.mk rest U).curFrame.bindings.length := by
         simpa [Env.curFrame, Env.bindings] using h
-      exact Env.afterCurFrame_update_of_lt ⟨rest⟩ i v hrest
+      exact Env.afterCurFrame_update_of_lt ⟨rest, U⟩ i v hrest
 
 /-- The outer-frame bindings are invariant under an update of a current-frame
     binding. -/
@@ -415,17 +415,17 @@ theorem Env.mem_bindings_update :
       p ∈ (Ω.update i v).bindings →
       p ∈ Ω.bindings ∨
         (p.2 = v ∧ ∃ w, (p.1, w) ∈ Ω.bindings ∧ Ω.lookup i = some w)
-  | ⟨[]⟩, _, _, _, hp => by simp [Env.update, Env.updateElems, Env.bindings] at hp
-  | ⟨.frame :: rest⟩, i, v, p, hp =>
-      Env.mem_bindings_update ⟨rest⟩ i v p hp
-  | ⟨.binding b w :: rest⟩, 0, v, p, hp => by
+  | ⟨[], _⟩, _, _, _, hp => by simp [Env.update, Env.updateElems, Env.bindings] at hp
+  | ⟨.frame :: rest, U⟩, i, v, p, hp =>
+      Env.mem_bindings_update ⟨rest, U⟩ i v p hp
+  | ⟨.binding b w :: rest, _⟩, 0, v, p, hp => by
       rcases List.mem_cons.mp hp with rfl | hp
       · exact Or.inr ⟨rfl, w, List.mem_cons_self .., rfl⟩
       · exact Or.inl (List.mem_cons_of_mem _ hp)
-  | ⟨.binding b w :: rest⟩, i + 1, v, p, hp => by
+  | ⟨.binding b w :: rest, U⟩, i + 1, v, p, hp => by
       rcases List.mem_cons.mp hp with rfl | hp
       · exact Or.inl (List.mem_cons_self ..)
-      · rcases Env.mem_bindings_update ⟨rest⟩ i v p hp with hp | ⟨hv, w', hmem, hlook⟩
+      · rcases Env.mem_bindings_update ⟨rest, U⟩ i v p hp with hp | ⟨hv, w', hmem, hlook⟩
         · exact Or.inl (List.mem_cons_of_mem _ hp)
         · exact Or.inr ⟨hv, w', List.mem_cons_of_mem _ hmem, hlook⟩
 
@@ -435,13 +435,13 @@ theorem Env.mem_outFrames_bindings_update :
       p ∈ (Ω.update i v).outFrames.bindings →
       p ∈ Ω.outFrames.bindings ∨
         (p.2 = v ∧ ∃ w, (p.1, w) ∈ Ω.outFrames.bindings ∧ Ω.lookup i = some w)
-  | ⟨[]⟩, _, _, _, hp => by
+  | ⟨[], _⟩, _, _, _, hp => by
       simp [Env.update, Env.updateElems, Env.outFrames, Env.bindings] at hp
-  | ⟨.frame :: rest⟩, i, v, p, hp =>
-      Env.mem_bindings_update ⟨rest⟩ i v p hp
-  | ⟨.binding b w :: rest⟩, 0, v, p, hp => Or.inl hp
-  | ⟨.binding b w :: rest⟩, i + 1, v, p, hp =>
-      Env.mem_outFrames_bindings_update ⟨rest⟩ i v p hp
+  | ⟨.frame :: rest, U⟩, i, v, p, hp =>
+      Env.mem_bindings_update ⟨rest, U⟩ i v p hp
+  | ⟨.binding b w :: rest, _⟩, 0, v, p, hp => Or.inl hp
+  | ⟨.binding b w :: rest, U⟩, i + 1, v, p, hp =>
+      Env.mem_outFrames_bindings_update ⟨rest, U⟩ i v p hp
 
 @[simp] theorem Value.loanSet_tuple (vs : List Value) :
     (Value.tuple vs).loanSet =
@@ -516,6 +516,50 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
 @[simp] theorem Env.consAnonList_cons (v : Value) (vs : List Value) (env : Env) :
     Env.consAnonList (v :: vs) env = Env.consAnon v (Env.consAnonList vs env) := rfl
 
+@[simp] theorem Env.elems_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).elems = Ω.elems := rfl
+
+@[simp] theorem Env.upConstraints_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).upConstraints = U := rfl
+
+@[simp] theorem Env.bindings_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).bindings = Ω.bindings := rfl
+
+@[simp] theorem Env.curFrame_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).curFrame = Ω.curFrame := rfl
+
+@[simp] theorem Env.outFrames_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).outFrames = Ω.outFrames := rfl
+
+@[simp] theorem Env.afterCurFrame_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).afterCurFrame = Ω.afterCurFrame := rfl
+
+@[simp] theorem Env.hidden_withUp (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).hidden = Ω.hidden := rfl
+
+@[simp] theorem Env.upConstraints_consAnon (v : Value) (Ω : Env) :
+    (Env.consAnon v Ω).upConstraints = Ω.upConstraints := rfl
+
+@[simp] theorem Env.upConstraints_consAnonList (vs : List Value) (Ω : Env) :
+    (Env.consAnonList vs Ω).upConstraints = Ω.upConstraints := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => exact ih
+
+@[simp] theorem Env.upConstraints_update (Ω : Env) (i : Nat) (v : Value) :
+    (Ω.update i v).upConstraints = Ω.upConstraints := rfl
+
+@[simp] theorem Env.upConstraints_pushAnon (Ω : Env) (v : Value) :
+    (Ω.pushAnon v).upConstraints = Ω.upConstraints := rfl
+
+@[simp] theorem Env.upConstraints_pushFrame (Ω : Env) :
+    Ω.pushFrame.upConstraints = Ω.upConstraints := rfl
+
+@[simp] theorem Env.upConstraints_popFrame (Ω : Env) :
+    Ω.popFrame.upConstraints = Ω.upConstraints := rfl
+
+@[simp] theorem Env.upConstraints_withCurFrame (Ω : Env) (bl : List (Binder × Value)) :
+    (Ω.withCurFrame bl).upConstraints = Ω.upConstraints := rfl
 
 end BorrowCheck.LLBCA
 

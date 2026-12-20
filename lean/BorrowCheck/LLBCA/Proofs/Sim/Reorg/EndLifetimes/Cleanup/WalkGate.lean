@@ -48,7 +48,9 @@ def Env.WalkGate (D : BC.DeclCtx) (Γ : BC.LftCtx) (Tr : Nat → Lifetime → Pr
   (Ω.curFrame.bindings.length ≤ i ∧ root.BelowBotD D Q) ∨
     (∃ d, Call.Env.outOffset (d + 1) Ω ≤ i ∧ (Tr d α₀ ∨ ∃ b, α = some b ∧ Tr d b)) ∨
     (Env.FksSubject Γ Ω ⟨i, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ α₀) ∨
-    (Ω.curFrame.bindings.length ≤ i ∧ Env.OClass Γ Ω α₀ α) ∨ (α = none ∧ α₀ ∈ Ω.hidden)
+    (Ω.curFrame.bindings.length ≤ i ∧ Env.OClass Γ Ω α₀ α) ∨ (α = none ∧ α₀ ∈ Ω.hidden) ∨
+    (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+      ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ [.field 0]⟩ a)
 
 /-- **G-IFHC selects every FKS subject off the folds hiding its chain** (round m440B; m429I's
     scratch `Env.WalkGateNH_m429I.of_fks`): a crossed borrow at `⟨i, Q⟩ ++ (e :: S)` that is not

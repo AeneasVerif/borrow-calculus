@@ -44,6 +44,16 @@ def Env.TrigSubj_m466B (Γ : BC.LftCtx) (Ω : Env) (π : Path) (x : String) (roo
     root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs ∧
     α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot Γ Ω
 
+/-- Proof-only: **a view-pinnable subject of the trigger cover** — a mutable borrow
+    `MB(ℓ, α₀, some a, τ_p_0, τ_p, w)` at the path `π` of a current-frame binding named `x`, along
+    a pin path pinnable for `a`'s chain, with `a` hidden and unprotected in `Γ`. -/
+def Env.TrigSubjV_m625A (Γ : BC.LftCtx) (Ω : Env) (π : Path) (x : String) (root : Value)
+    (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) : Prop :=
+  ¬ Ω.OutsideCurFrame π ∧ Ω.bindings[π.pos]? = some (.named x, root) ∧
+    Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧ root.PinAlong π.projs ∧
+    root.PinnableAlong (fun η => η = a ∨ η ∈ Ω.chain a) π.projs ∧
+    a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω
+
 /-- Proof-only (round m466B; round m537A, `reports/bc3-wA-m537.md`, R-COV + P5a): **the cover of a
     subject** at the path `P` of `root` in the context `G`: a node at a VISIBLE prefix of `P` is
     dead-good (G_vis) and a node at a visible prefix of `P` is res-good (R_vis). Round m537A drops the
@@ -80,6 +90,13 @@ def Env.TrigCovAll_m620A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω :
     (w : Value), Env.TrigSubj_m466B Γ Ω π x root ℓ α₀ α τ_p_0 τ_p w →
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨
       Env.TrigCovAt_m466B D Δ (Env.hctx Γ Ω) root π.projs
+
+/-- Proof-only: **the unrestricted trigger cover for view-pinnable subjects** — every
+    `Env.TrigSubjV_m625A` has a dead-good and res-good visible ancestor (`Env.TrigCovAt_m466B`). -/
+def Env.TrigCovAllV_m625A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value), Env.TrigSubjV_m625A Γ Ω π x root ℓ α₀ a τ_p_0 τ_p w →
+    Env.TrigCovAt_m466B D Δ (Env.hctx Γ Ω) root π.projs
 
 /-- The unrestricted cover gives the IFR one. -/
 theorem Env.TrigCovAll_m620A.toTrigCov {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

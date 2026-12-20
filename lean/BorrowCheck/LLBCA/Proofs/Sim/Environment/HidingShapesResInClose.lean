@@ -252,8 +252,8 @@ theorem Env.realCover_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
       by_contra hla
       exact hno ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩
   obtain ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩ := hex
-  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_innerDrop_m76D hs.1.toWellFormed hs.2.1 hb hl ha
-    hla
+  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_innerDrop_m76D hs.1.toWellFormed hs.2.1
+    hs.2.2.2.2.2.2.2 hb hl ha hla
   obtain ⟨F, Rrest, π, Γw, hroot, hst, hnb⟩ := Env.descSeedIn_m76D hs hb hi hla hsp hdrop
   exact Env.selectIn_m82A hs (hopen Ω hI hrel hn) hb ha hla hun hsp _ F Rrest π Γw rfl hroot hst
     hnb

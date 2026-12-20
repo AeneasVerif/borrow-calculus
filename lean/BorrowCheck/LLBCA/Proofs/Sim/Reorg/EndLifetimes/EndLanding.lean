@@ -45,21 +45,21 @@ theorem Value.LandedAt.chainMono {E E' : Env} (hC : Env.ChainSubTuD E E') {root 
     · exact .inr ⟨η, hm, hC _ hc⟩
 
 /-- Updating a binding keeps the size of the current frame. -/
-theorem Env.curFrame_length_updateElems_ls :
+theorem Env.curFrame_length_updateElems_ls {U : Finset BC.LftConstraint} :
     ∀ (l : List EnvElem) (i : Nat) (v : Value),
-      (Env.curFrame ⟨Env.updateElems l i v⟩).bindings.length =
-        (Env.curFrame ⟨l⟩).bindings.length
+      (Env.curFrame ⟨Env.updateElems l i v, U⟩).bindings.length =
+        (Env.curFrame ⟨l, U⟩).bindings.length
   | [], _, _ => rfl
   | .frame :: t, i, v => by simp [Env.updateElems, Env.curFrame, Env.bindings]
   | .binding b w :: t, 0, v => by simp [Env.updateElems, Env.curFrame, Env.bindings]
   | .binding b w :: t, i + 1, v => by
-      have ih := Env.curFrame_length_updateElems_ls t i v
+      have ih := Env.curFrame_length_updateElems_ls (U := U) t i v
       simp only [Env.curFrame, Env.bindings] at ih
       simp [Env.updateElems, Env.curFrame, Env.bindings, ih]
 
 theorem Env.curFrame_length_update_ls (Ω : Env) (i : Nat) (v : Value) :
     (Ω.update i v).curFrame.bindings.length = Ω.curFrame.bindings.length :=
-  Env.curFrame_length_updateElems_ls Ω.elems i v
+  Env.curFrame_length_updateElems_ls (U := Ω.upConstraints) Ω.elems i v
 
 /-- Proof-only: **`loans_landed` off a set of sites** `S` (binding index, path): every hard loan
     `loans_landed` asks about is landed, unless it sits at a site of `S`. -/

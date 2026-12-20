@@ -42,7 +42,8 @@ def Env.FksMain (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (h : Nat) (Ω 
 def Env.FksOuter (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset ∧
+    (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p
 
 /-- A held revealable position is not visible: its binding is anonymous. -/
@@ -368,14 +369,14 @@ theorem Env.FksOuter.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hW : Env.hctx Γ Ω' = Env.hctx Γ Ω)
     (hmb : ∀ {π' : Path} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
-      Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
+      Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset → α ∉ Ω'.hidden.toFinset →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
-        ¬ Ω.VisiblePath π ∧ Ω.OutsideCurFrame π ∧ α₀ ∉ Ω.hidden.toFinset)
+        ¬ Ω.VisiblePath π ∧ Ω.OutsideCurFrame π ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset)
     (hf : Env.FksOuter D Δ Γ Ω) : Env.FksOuter D Δ Γ Ω' := by
-  rintro π' ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hf'⟩
-  obtain ⟨π, w₀, hr₀, he, hnv₀, ho₀, hh₀⟩ := hmb hr hnv ho hh
+  rintro π' ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hαh, hf'⟩
+  obtain ⟨π, w₀, hr₀, he, hnv₀, ho₀, hh₀, hαh₀⟩ := hmb hr hnv ho hh hαh
   rw [hW]
-  exact Env.fksHasType_of_toBC he (hf π ℓ α₀ α τ0 τp w₀ ⟨hr₀, hnv₀, ho₀, hh₀, hf'⟩)
+  exact Env.fksHasType_of_toBC he (hf π ℓ α₀ α τ0 τp w₀ ⟨hr₀, hnv₀, ho₀, hh₀, hαh₀, hf'⟩)
 
 /-- **Transport of the held v2 body** (`Env.FksMain.transport'` and `Env.FksOuter.transport'`). -/
 theorem Env.FrozenKillStepsHeld2.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -391,9 +392,9 @@ theorem Env.FrozenKillStepsHeld2.transport' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         (Env.FksLivePremise h' Ω' π' α₀ → Env.FksLivePremise h Ω π α₀))
     (hmbO : ∀ {π' : Path} {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead Ω' π' (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → ¬ Ω'.VisiblePath π' →
-      Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset →
+      Ω'.OutsideCurFrame π' → α₀ ∉ Ω'.hidden.toFinset → α ∉ Ω'.hidden.toFinset →
       ∃ π w₀, EnvRead Ω π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₀) ∧ w.toBC = w₀.toBC ∧
-        ¬ Ω.VisiblePath π ∧ Ω.OutsideCurFrame π ∧ α₀ ∉ Ω.hidden.toFinset)
+        ¬ Ω.VisiblePath π ∧ Ω.OutsideCurFrame π ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset)
     (hf : Env.FrozenKillStepsHeld2 D Δ Γ h Ω) : Env.FrozenKillStepsHeld2 D Δ Γ h' Ω' :=
   .of_parts (hf.main.transport' hW hmb) (hf.outer.transport' hW hmbO)
 
@@ -417,8 +418,8 @@ theorem Env.FksMain.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {
 theorem Env.FksOuter.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω)) (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hf : Env.FksOuter D Δ Γ Ω) : Env.FksOuter D Δ Γ' Ω := by
-  rintro π ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hα⟩
-  exact HasType.mono (hle.kill _) (hf π ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh,
+  rintro π ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hαh, hα⟩
+  exact HasType.mono (hle.kill _) (hf π ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hαh,
     hα.imp (fun h hm => h (hfrozen hm)) (fun h hm => h (hfrozen hm))⟩)
 
 /-- The held v2 body across a context change (`Env.FksMain.mono`, `Env.FksOuter.mono`). -/
@@ -503,14 +504,15 @@ theorem Env.FrozenKillStepsHeld2.consAnon_of_noMutBorrow {D : BC.DeclCtx} {Δ : 
           rcases Finset.mem_union.mp hm with hm | hm
           · exact Finset.mem_union_left _ hm
           · exact Finset.mem_union_right _ ((hHf _).mpr hm)
-  · intro π' ℓ α₀ α τ0 τp u hr hnv ho hh
+  · intro π' ℓ α₀ α τ0 τp u hr hnv ho hh hαh
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero => exact absurd (consAnon_envRead_zero.mp hr) hmb
     | succ k =>
         exact ⟨_, u, consAnon_envRead_succ.mp hr, rfl,
           fun hv => hnv (Env.visiblePath_consAnon_succ.mpr hv),
-          Env.outsideCurFrame_consAnon_succ.mp ho, fun hm => hh ((hHf _).mpr hm)⟩
+          Env.outsideCurFrame_consAnon_succ.mp ho, fun hm => hh ((hHf _).mpr hm),
+          fun hm => hαh ((hHf _).mpr hm)⟩
 
 /-! ### Revealable positions -/
 
@@ -851,7 +853,7 @@ theorem Env.FksOuter.of_outer_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.L
     (hH : ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden)
     (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω')) (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (hf : Env.FksOuter D Δ Γ Ω) : Env.FksOuter D Δ Γ' Ω' := by
-  rintro π ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hα⟩
+  rintro π ℓ α₀ α τ0 τp w ⟨hr, hnv, ho, hh, hαh, hα⟩
   have ho₀ : Ω.OutsideCurFrame π := by
     unfold Env.OutsideCurFrame at ho ⊢
     omega
@@ -859,6 +861,7 @@ theorem Env.FksOuter.of_outer_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.L
   refine HasType.mono (hle.kill _) (hf π ℓ α₀ α τ0 τp w ⟨hr.of_bindings_getElem?_eq hbπ,
     fun hv => hnv ((Env.visiblePath_of_bindings_getElem?_eq hbπ).mpr hv), ho₀,
     fun hm => hh (List.mem_toFinset.mpr (hH _ (List.mem_toFinset.mp hm))),
+    fun hm => hαh (List.mem_toFinset.mpr (hH _ (List.mem_toFinset.mp hm))),
     hα.imp (fun h hm => h (hfrozen hm)) (fun h hm => h (hfrozen hm))⟩)
 
 /-- (O) across a write in the current frame (`Env.FksOuter.of_outer_eq`). -/
@@ -916,10 +919,10 @@ theorem Env.FrozenKillStepsHeld2.replaceLeaf {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       · exact .inr ⟨(hout q).mp ho, by rwa [hHeq] at hn⟩
     · exact absurd (Read.leaf_eq hln hS) hnmb
     · exact absurd (hprefix hπ hq) hnv
-  · intro q ℓ α₀ α τ_p_0 τ_p w hq hnv ho hh
+  · intro q ℓ α₀ α τ_p_0 τ_p w hq hnv ho hh hαh
     rcases EnvWrite.read_cases hw hq with ⟨hd, hr₀⟩ | ⟨S, -, hS⟩ | ⟨S, hπ, -, -, -, -⟩
     · exact ⟨q, w, hr₀, rfl, fun hv => hnv ((hw.visiblePath_iff q (hqext hd)).mpr hv),
-        (hout q).mp ho, by rwa [hHeq] at hh⟩
+        (hout q).mp ho, by rwa [hHeq] at hh, by rwa [hHeq] at hαh⟩
     · exact absurd (Read.leaf_eq hln hS) hnmb
     · exact absurd (hprefix hπ hq) hnv
 
@@ -1023,7 +1026,7 @@ theorem Env.FrozenKillStepsHeld2.moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
                 hq).mp (Env.revealablePathHeld_consAnon_succ.mp hl))⟩)
         · exact absurd (Read.leaf_eq hleaf hS) hnmb
         · exact absurd (Env.visiblePath_consAnon_succ.mpr (hprefix hπ hr₁)) hnv
-  · intro π' ℓ α₀ α τ_p_0 τ_p w hr' hnv ho hh
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr' hnv ho hh hαh
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero => exact absurd ho Env.not_outsideCurFrame_consAnon_zero
@@ -1033,7 +1036,7 @@ theorem Env.FrozenKillStepsHeld2.moveOut {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         · exact ⟨_, w, hr₀, rfl, fun hv₀ => hnv (Env.visiblePath_consAnon_succ.mpr
               ((hw.visiblePath_iff _ (hqext hd)).mpr hv₀)),
             (hout _).mp (Env.outsideCurFrame_consAnon_succ.mp ho),
-            fun hm => hh ((hHf _).mpr hm)⟩
+            fun hm => hh ((hHf _).mpr hm), fun hm => hαh ((hHf _).mpr hm)⟩
         · exact absurd (Read.leaf_eq hleaf hS) hnmb
         · exact absurd (Env.visiblePath_consAnon_succ.mpr (hprefix hπ hr₁)) hnv
 
@@ -1252,16 +1255,17 @@ theorem Env.FrozenKillStepsHeld2.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
               Env.InsideFoldedHidingChain.transport (hch _) fun _ =>
                 (hw.insideFoldedHiding_iff q hne').mpr,
               Env.FksLivePremise.envWrite_back hw hne' fun hm => hHeq ▸ hm⟩
-  · intro q ℓ α₀ α τ_p_0 τ_p w hq hnv ho hh
+  · intro q ℓ α₀ α τ_p_0 τ_p w hq hnv ho hh hαh
     rcases EnvWrite.read_cases hw hq with ⟨hd, hr₀⟩ | ⟨S, rfl, hS⟩ | ⟨S, hπ, hne, old, hold, hW⟩
     · exact ⟨q, w, hr₀, rfl, fun hv => hnv ((hw.visiblePath_iff q (hqext hd)).mpr hv),
-        (hout q).mp ho, by rwa [hHeq] at hh⟩
+        (hout q).mp ho, by rwa [hHeq] at hh, by rwa [hHeq] at hαh⟩
     · rcases hnvread hS with he | ⟨S', rfl, hS'⟩
       · exact absurd he hnmb
       · have hrs : EnvRead Ω (π ++ S') (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) := by
           obtain ⟨πp, πP⟩ := π
           exact hr.append hS'
-        refine ⟨π ++ S', w, hrs, rfl, fun hv => hnv ?_, ?_, by rwa [hHeq] at hh⟩
+        refine ⟨π ++ S', w, hrs, rfl, fun hv => hnv ?_, ?_, by rwa [hHeq] at hh,
+          by rwa [hHeq] at hαh⟩
         · have hv' := ((hr.visiblePath_append S').mp hv)
           refine (hw.visiblePath_append (e₀ :: S')).mpr ⟨hv'.1, ?_⟩
           exact Value.visibleAlong_cons.mpr ⟨v_a, hvchild, hv'.2⟩
@@ -1284,7 +1288,7 @@ theorem Env.FrozenKillStepsHeld2.wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
             have hne' := Path.not_strict_extends_of_prefix hπ hne
             exact ⟨q, w₀, hold, habove hπ' hq' hW' hbc,
               fun hv => hnv ((hw.visiblePath_iff q hne').mpr hv), (hout q).mp ho,
-              by rwa [hHeq] at hh⟩
+              by rwa [hHeq] at hh, by rwa [hHeq] at hαh⟩
 
 /-! ### Pushes, wraps and drops on top of the stack -/
 
@@ -1313,10 +1317,10 @@ theorem Env.FrozenKillStepsHeld2.of_consAnon {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       · exact .inr (.inl (Env.insideFoldedNotHidingHeld_consAnon_succ.mpr hl))
       · exact .inr (.inr ⟨by rwa [hH], .inl (Env.revealablePath_consAnon_succ.mpr hl)⟩)
       · exact .inr (.inr ⟨by rwa [hH], .inr (Env.revealablePathHeld_consAnon_succ.mpr hl)⟩)
-  · rintro ⟨k, P⟩ ℓ α₀ α τ_p_0 τ_p v hr hnv ho hh
+  · rintro ⟨k, P⟩ ℓ α₀ α τ_p_0 τ_p v hr hnv ho hh hαh
     exact ⟨⟨k + 1, P⟩, v, consAnon_envRead_succ.mpr hr, rfl,
       fun hv => hnv (Env.visiblePath_consAnon_succ.mp hv),
-      Env.outsideCurFrame_consAnon_succ.mpr ho, by rwa [hH]⟩
+      Env.outsideCurFrame_consAnon_succ.mpr ho, by rwa [hH], by rwa [hH]⟩
 
 /-- **Pushing a leaf** without hidden lifetimes that is not a mutable borrow (twin of
     `Env.selfrefFields_consAnon_leaf`). -/
@@ -1425,7 +1429,7 @@ theorem Env.FrozenKillStepsHeld2.consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} 
           · exact .inr (.inr ⟨(hHf _).mp hh, .inl (Env.revealablePath_consAnon_succ.mpr
               (Env.revealablePath_consAnon_succ.mp hl))⟩)
           · exact .inr (.inr ⟨(hHf _).mp hh, .inr (hl.of_binding_eq hb)⟩)
-  · intro π' ℓ α₀ α τ_p_0 τ_p w hr hnv ho hh
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr hnv ho hh hαh
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero => exact absurd ho Env.not_outsideCurFrame_consAnon_zero
@@ -1433,7 +1437,7 @@ theorem Env.FrozenKillStepsHeld2.consAnon_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} 
         exact ⟨⟨k + 1, P⟩, w, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), rfl,
           fun hv => hnv (Env.visiblePath_consAnon_succ.mpr (Env.visiblePath_consAnon_succ.mp hv)),
           Env.outsideCurFrame_consAnon_succ.mpr (Env.outsideCurFrame_consAnon_succ.mp ho),
-          fun hm => hh ((hHf _).mpr hm)⟩
+          fun hm => hh ((hHf _).mpr hm), fun hm => hαh ((hHf _).mpr hm)⟩
 
 /-- **Boxing the top of the stack** (`Rv-New`; twin of `Env.selfrefFields_consAnon_box`). -/
 theorem Env.FrozenKillStepsHeld2.consAnon_box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.HiddenCtx
 public import BorrowCheck.LLBCA.Proofs.Anchors
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenExtMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RevealCoverBC
 
@@ -28,32 +28,33 @@ namespace BorrowCheck.LLBCA
 
 /-! ### The reveal-free set of a revealed hidden lifetime in `Γ^Ω` (stage 5a, §5.11) -/
 
-/-- The up-closure of `a` along the anchor pairs of `Ω`: `a` and the hidden lifetimes reached
-    from it (§3.1's `reach` from `{a}`). -/
-noncomputable def Env.upClosure (Ω : Env) (a : Lifetime) : Finset Lifetime :=
-  insert a (Ω.reach {a})
+open Classical in
+/-- The up-closure of `a` in `Γ^Ω`: all live lifetimes of `Γ^Ω` at or above `a`. -/
+noncomputable def Env.upClosure (Γ : BC.LftCtx) (Ω : Env) (a : Lifetime) : Finset Lifetime :=
+  (Env.hctx Γ Ω).live.filter (fun u => BC.LftLe (Env.hctx Γ Ω) (some a) (some u))
 
+open Classical in
 /-- **A hidden lifetime with no incoming constraint heads a reveal-free set in `Γ^Ω`**
-    (`reports/bc3-hcs-design-v16.md` §5.11, step (1)): the constraints of `Γ` mention no hidden
-    lifetime, and the anchor pairs leaving a member of the up-closure end in it. -/
-theorem Env.HiddenWf.revealFree {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {a : Lifetime}
-    (ha : a ∈ Ω.hidden) (hunanch : ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer ≠ a) :
-    (Env.hctx Γ Ω).RevealFree a (Ω.upClosure a) ∧ ∀ u ∈ Ω.upClosure a, u ∈ Ω.hidden := by
-  have hU : ∀ u ∈ Ω.upClosure a, u ∈ Ω.hidden := by
-    intro u hu
-    rcases Finset.mem_insert.mp hu with rfl | hu
-    · exact ha
-    · exact (Env.mem_reach.mp hu).mem_hidden
-  refine ⟨⟨⟨fun u hu => Finset.mem_union_right _ (List.mem_toFinset.mpr (hU u hu)), ?_⟩,
-    Finset.mem_insert_self a _, hunanch⟩, hU⟩
-  intro c hc hs
-  rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hp, -⟩
-  · exact absurd (Γ.liveValid c hc).1 (hhw.not_live _ (hU _ hs))
-  · refine Finset.mem_insert_of_mem (Env.mem_reach.mpr ?_)
-    rcases Finset.mem_insert.mp hs with hs | hs
-    · exact ⟨a, Finset.mem_singleton_self a, .single (Env.anchorStep_iff.mpr (hs ▸ hp))⟩
-    · obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hs
-      exact ⟨ζ, hζ, .tail hr (Env.anchorStep_iff.mpr hp)⟩
+    (`reports/bc3-hcs-design-v16.md` §5.11, step (1)): the full upward cone `Env.upClosure Γ Ω a`
+    is live and upward-closed along every constraint of `Γ^Ω`, and every member is either hidden or
+    above an upward hidden constraint target in `Γ`. -/
+theorem Env.HiddenWf.revealFree {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {a : Lifetime} (ha : a ∈ Ω.hidden)
+    (hunanch : ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer ≠ a) :
+    (Env.hctx Γ Ω).RevealFree a (Env.upClosure Γ Ω a) ∧
+      ∀ u ∈ Env.upClosure Γ Ω a,
+        u ∈ Ω.hidden ∨ ∃ c ∈ Ω.upConstraints, BC.LftLe Γ (some c.longer) (some u) := by
+  refine ⟨⟨⟨fun u hu => (Finset.mem_filter.mp hu).1, fun c hc hs => ?_⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_union_right _ (List.mem_toFinset.mpr ha), .reflOld rfl⟩,
+      hunanch⟩, fun u hu => ?_⟩
+  · exact Finset.mem_filter.mpr ⟨((Env.hctx Γ Ω).liveValid c hc).2,
+      .trans (Finset.mem_filter.mp hs).2 (.assum hc)⟩
+  · rcases Env.hctx_lftLe_hidden hhw.not_live hup (Finset.mem_filter.mp hu).2 a rfl ha with
+      ⟨y, hy, hym⟩ | ⟨c, hcu, y, hy, hcy⟩
+    · cases hy
+      exact .inl hym
+    · cases hy
+      exact .inr ⟨c, hcu, hcy⟩
 
 /-! `Env.hctx_extend_hidden` and `Env.hctx_idem` are in `Proofs/WfCtx.lean`. -/
 

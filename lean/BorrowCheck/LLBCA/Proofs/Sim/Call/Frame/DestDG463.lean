@@ -290,21 +290,24 @@ theorem ReorgEnd.destCovG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwfΩ.declsWf
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
-  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
-    Env.hctx_killSet_filter hhw.not_live hgroup
+  have hup : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω
       (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
     Env.endHardShrBorrows_shr (fun _ hα => BC.LftDead.dead rfl hα) Ω
+  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
+    (ShrEnvEnd.reorgEnd hbatch).trans hchecked.toReorgEnd
+  have hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live := fun c hc =>
+    hif.upWf.2 c ((ReorgEnd.upConstraints_eq htr).symm ▸ hc)
+  have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
+    Env.hctx_killSet_filter hhw.not_live hgroup hup hup_live
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1) (fun c hc _ => hup_live c hc)
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
-    (ShrEnvEnd.reorgEnd hbatch).trans hchecked.toReorgEnd
   have hΞf : Env.hctx (Γ.kill Alpha) Ω_f = Env.hctx (Γ.kill Alpha) Ω := ReorgEnd.hctx_eq htr
   have hΞ : Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden = Env.hctx (Γ.kill Alpha) Ω := by
     rw [Env.hctx_dropDeadHidden]

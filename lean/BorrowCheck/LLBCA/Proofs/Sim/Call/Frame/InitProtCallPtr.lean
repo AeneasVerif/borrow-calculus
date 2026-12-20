@@ -24,6 +24,8 @@ visible mutable-borrow view (`BC.SubtypeM.fnptr_covView_live`, `callPtr_output_v
 
 @[expose] public section
 
+open scoped Classical
+
 namespace BorrowCheck.LLBCA.Call
 
 /-- **The caller's named bindings at the call, rooted at the caller's live lifetimes**: L7.1 at
@@ -45,7 +47,8 @@ theorem Env.NamedInitRooted.of_fnPtr_operand {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     pair reaches a hidden lifetime from `Z`, and no lifetime rooted at `Z` is dead in `Γ^Ω`. -/
 theorem Env.lftLe_hctx_rooted {Γ : BC.LftCtx} {Ω : Env} {Z : Finset Lifetime}
     (hZ : Z ⊆ Γ.live) (hcl : ∀ c ∈ Γ.constraints, c.shorter ∈ Z → c.longer ∈ Z)
-    (hX : ∀ a ∈ Ω.hidden, a ∉ Γ.live) {a b : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a b) :
+    (hX : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hup : ∀ c ∈ Ω.upConstraints, c.longer ∈ Z)
+    {a b : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a b) :
     ∀ x, a = some x → x ∈ Z ∪ Ω.reach Z → ∃ y, b = some y ∧ y ∈ Z ∪ Ω.reach Z := by
   induction h with
   | refl he =>
@@ -55,21 +58,18 @@ theorem Env.lftLe_hctx_rooted {Γ : BC.LftCtx} {Ω : Env} {Z : Finset Lifetime}
       intro x hx hm
       cases hx
       refine ⟨β, rfl, ?_⟩
-      rcases Finset.mem_union.mp hc with hc | hc
+      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hp, hη⟩ | ⟨hcu, -, -, -⟩
       · rcases Finset.mem_union.mp hm with hz | hr
         · exact Finset.mem_union_left _ (hcl _ hc hz)
         · exact absurd (Γ.liveValid _ hc).1
             (hX α (List.mem_toFinset.mp (Env.reach_subset_hidden Ω Z hr)))
-      · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map,
-          List.mem_filter, decide_eq_true_eq] at hc
-        obtain ⟨⟨⟨ζ, η⟩, ⟨hp, hη⟩, he⟩, -⟩ := hc
-        simp only [BC.LftConstraint.mk.injEq] at he
-        obtain ⟨rfl, rfl⟩ := he
-        refine Finset.mem_union_right _ (Env.mem_reach.mpr ?_)
+      · refine Finset.mem_union_right _ (Env.mem_reach.mpr ?_)
+        have hβh : β ∈ Ω.hidden := Env.mem_hidden_of_mem_anchors hp
         rcases Finset.mem_union.mp hm with hz | hr
-        · exact ⟨ζ, hz, .single ⟨hp, hη⟩⟩
+        · exact ⟨α, hz, .single ⟨hp, hβh⟩⟩
         · obtain ⟨ζ₀, hζ₀, hr₀⟩ := Env.mem_reach.mp hr
-          exact ⟨ζ₀, hζ₀, .tail hr₀ ⟨hp, hη⟩⟩
+          exact ⟨ζ₀, hζ₀, .tail hr₀ ⟨hp, hβh⟩⟩
+      · exact Finset.mem_union_left _ (hup _ hcu)
   | trans _ _ ih₁ ih₂ =>
       intro x hx hm
       obtain ⟨y, hy, hym⟩ := ih₁ x hx hm
@@ -89,28 +89,36 @@ theorem Env.lftLe_hctx_rooted {Γ : BC.LftCtx} {Ω : Env} {Z : Finset Lifetime}
 
 /-- **G-19 (R1′ at the CallPtr End), from the carry**: every mutable borrow at a visible path of a
     named binding of the caller's frame after the call, with a hidden initial lifetime, has it
-    reached from `Γ.live`, given, for the visible mutable borrows of the written outputs, a view
-    live in `Γ` or that very protection (`hout`). -/
-theorem callPtr_visibleHiddenProt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : BC.LftCtx}
+    reached from `Γ_kill.live`, given `Γ_base.live ⊆ Γ_call.live` and `Γ_base.live ⊆ Γ_kill.live`
+    (with `Γ_kill.live ⊆ Γ_out.live` closed under `Γ_out.constraints`), and for the visible mutable
+    borrows of the written outputs, a view live in `Γ_kill` or that very protection (`hout`). -/
+theorem callPtr_visibleHiddenProt {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_base Γ_call Γ_out Γ_kill : BC.LftCtx}
     {Ω₁ Ωr : Env} {F : Finset Lifetime} {Pv : Value → Prop} (hD : D.WellFormed)
-    (hir : Env.SimInvariant D Δ Γ' [] Ωr)
-    (hcaller : OutcomeCallerFrame F Pv (CallerFacts D Δ Γ' Ω₁) Ω₁ (.state .unit Ξ Ωr))
-    (hlive : Γ.live ⊆ Γ'.live) (hcl : ∀ c ∈ Γ'.constraints, c.shorter ∈ Γ.live → c.longer ∈ Γ.live)
-    (hroot : Env.NamedInitRooted Γ.live Ω₁)
+    (hir : Env.SimInvariant D Δ Γ_out [] Ωr)
+    (hcaller : OutcomeCallerFrame F Pv (CallerFacts D Δ Γ_call Ω₁) Ω₁ (.state .unit Γ_out Ωr))
+    (hbase_call : Γ_base.live ⊆ Γ_call.live)
+    (hbase_kill : Γ_base.live ⊆ Γ_kill.live)
+    (hkill_out : Γ_kill.live ⊆ Γ_out.live)
+    (hcl : ∀ c ∈ Γ_out.constraints, c.shorter ∈ Γ_kill.live → c.longer ∈ Γ_kill.live)
+    (hup : ∀ c ∈ Ωr.upConstraints, c.longer ∈ Γ_kill.live)
+    (hroot : Env.NamedInitRooted Γ_base.live Ω₁)
     (hout : ∀ v, Pv v → ∀ (x : String) (root : Value) (P S : PathElems) (ℓ : LoanId)
       (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (BC.Binder.named x, root) ∈ Ωr.curFrame.bindings → root.VisibleAlong (P ++ S) →
       Read root P v → v.VisibleAlong S → Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      α₀ ∈ Ωr.hidden → (∃ x, α = some x ∧ x ∈ Γ.live) ∨ α₀ ∈ Env.prot Γ Ωr) :
-    Env.VisibleHiddenProt Γ Ωr := by
+      α₀ ∈ Ωr.hidden → (∃ x, α = some x ∧ x ∈ Γ_kill.live) ∨ α₀ ∈ Env.prot Γ_kill Ωr) :
+    Env.VisibleHiddenProt Γ_kill Ωr := by
   intro x root Pc ℓ α₀ α τ_p_0 τ_p w hmem hva hr hh
-  have hXnl' : ∀ a ∈ Ωr.hidden, a ∉ Γ'.live := fun a ha =>
+  have hXnl' : ∀ a ∈ Ωr.hidden, a ∉ Γ_out.live := fun a ha =>
     hir.hiddenWf.not_live a (by simpa [Env.consAnonList] using ha)
-  have hXnl : ∀ a ∈ Ωr.hidden, a ∉ Γ.live := fun a ha hl => hXnl' a ha (hlive hl)
+  have hXnl : ∀ a ∈ Ωr.hidden, a ∉ Γ_kill.live := fun a ha hl => hXnl' a ha (hkill_out hl)
+  have hXnl_b : ∀ a ∈ Ωr.hidden, a ∉ Γ_base.live := fun a ha hl => hXnl a ha (hbase_kill hl)
   have hα₀ : α₀ ∈ (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).initLfts := by simp [Value.initLfts]
   /- an initial lifetime of a binding carrying the facts is protected -/
-  have hprot : ∀ u, CallerFacts D Δ Γ' Ω₁ Ωr u → α₀ ∈ u.initLfts → α₀ ∈ Env.prot Γ Ωr :=
-    fun u hu hm => (hu.2.1 Γ.live hlive hroot).initProtAt hXnl α₀ hm hh
+  have hprot : ∀ u, CallerFacts D Δ Γ_call Ω₁ Γ_out Ωr u → α₀ ∈ u.initLfts →
+      α₀ ∈ Env.prot Γ_kill Ωr := fun u hu hm =>
+    Env.reach_mono hbase_kill ((hu.2.1 Γ_base.live hbase_call hroot).initProtAt hXnl_b α₀ hm hh)
   obtain ⟨_, _, _, _, hcase⟩ := hcaller hmem
   rcases hcase with ⟨-, hPb⟩ | ⟨u_c, P, v, -, hPb, hPv, hvisP, hwr⟩
   · exact hprot root hPb (Read.initLfts_subset hr hva hα₀)
@@ -122,14 +130,13 @@ theorem callPtr_visibleHiddenProt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : 
         exact hrest
       rcases hout v hPv x root P S ℓ α₀ α τ_p_0 τ_p w hmem hva hwr.readback
           (Value.visibleAlong_append_read hva hwr.readback) hrS hh with ⟨y, rfl, hy⟩ | hp
-      · /- the view `y ≤ α₀` in `Γ'^Ωr` (well-formedness), with `y` live in `Γ` -/
-        have hmemR : (BC.Binder.named x, root) ∈ (Env.consAnonList [] Ωr).bindings := by
+      · have hmemR : (BC.Binder.named x, root) ∈ (Env.consAnonList [] Ωr).bindings := by
           simpa only [Env.consAnonList] using Env.mem_bindings_of_mem_curFrame hmem
         have hW := hir.core.wellFormedAndLive.bindingsWf _ hmemR
         simp only [Env.consAnonList] at hW
         obtain ⟨Αc, hwc⟩ := hW.read hr hD
-        obtain ⟨z, hz, hzm⟩ := Env.lftLe_hctx_rooted hlive hcl
-          (fun a ha => hXnl' a ha) hwc.1 y rfl (Finset.mem_union_left _ hy)
+        obtain ⟨z, hz, hzm⟩ := Env.lftLe_hctx_rooted hkill_out hcl
+          (fun a ha => hXnl' a ha) hup hwc.1 y rfl (Finset.mem_union_left _ hy)
         cases hz
         rcases Finset.mem_union.mp hzm with hl | hp
         · exact absurd hl (hXnl _ hh)
@@ -147,6 +154,14 @@ theorem callPtr_visibleHiddenProt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' Ξ : 
         rw [hwo.ownInitLfts_cons] at hown
         exact Read.initLfts_subset hold hvis_c (Value.ownInitLfts_subset_initLfts old hown)
 
+/-- The stored constraints of `Γ` from `(Γ.kill A).live` stay in `(Γ.kill A).live`. -/
+theorem LftCtx.kill_constraints_closed (Γ : BC.LftCtx) (A : Finset Lifetime) :
+    ∀ c ∈ Γ.constraints, c.shorter ∈ (Γ.kill A).live → c.longer ∈ (Γ.kill A).live := by
+  intro c hc hs
+  refine Finset.mem_filter.mpr ⟨(Γ.liveValid c hc).2, ?_⟩
+  rintro ⟨γ, hγ, hle⟩
+  exact (Finset.mem_filter.mp hs).2 ⟨γ, hγ, .trans (.assum hc) hle⟩
+
 /-- The stored constraints of `Γ.freshBelow γ` from the live lifetimes of `Γ` stay among them:
     `γ` is only ever the shorter end of the added constraints. -/
 theorem LftCtx.freshBelow_constraints_closed {Γ : BC.LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live) :
@@ -161,16 +176,17 @@ theorem LftCtx.freshBelow_constraints_closed {Γ : BC.LftCtx} {γ : Lifetime} (h
     of the output is the instantiated output (`CallOutputValue`), whose lifetimes are the lifetime
     arguments (live in `Γ.freshBelow γ`) and those of the type arguments, `replace_dead` instances
     (`γ` or not dead). The view `γ` is excluded by `callPtr_output_view_not_fresh`. -/
-theorem callPtr_output_view_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ : Lifetime}
+theorem callPtr_output_view_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_bc Γ_l : BC.LftCtx}
+    {γ : Lifetime}
     {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime} {τs_i τs_v : List BC.Ty}
     {ρ : Lifetime → Lifetime} {v : Value} {f_d : BC.FunDecl} (hdecl : D.HasFunDecl f f_d)
-    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
+    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ_bc.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hinst : τs_i = τs_v.map
-      (fun x => BC.Ty.replaceDead (Γ.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
+      (fun x => BC.Ty.replaceDead (Γ_bc.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v)
     {S : PathElems} {ℓ : LoanId} {α₀ x : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hvis : v.VisibleAlong S) (hr : Read v S (.mutBorrow ℓ α₀ (some x) τ_p_0 τ_p w)) :
-    x ∈ (Γ.freshBelow γ).live := by
+    x ∈ (Γ_bc.freshBelow γ).live := by
   have hτsγ : τs_i.map (BC.Ty.substSymbolicIds ν) = τs_i :=
     (List.map_congr_left (fun τ hτ =>
       BC.Ty.substSymbolicIds_eq_self_of_symbolicIds τ (hτsym τ hτ))).trans (List.map_id _)
@@ -317,15 +333,15 @@ theorem Read.covView_toBC {D : BC.DeclCtx} (ν : SymbolicId → SymbolicId) {v :
 /-- **No visible mutable borrow of the output has view `γ` or `∅`**: the instantiated output is
     a subtype of the all-live `τ_out` in the `fnptr` mode of the pin (`BC.FunDecl.callPtr_collapse`),
     which keeps a view below each of its covariant views (`BC.SubtypeM.fnptr_covView_live`). -/
-theorem callPtr_output_view_not_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callPtr_output_view_not_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_bc Γ_l : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
-    (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
+    (hD : D.WellFormed) (hγ : γ ∉ Γ_bc.live) (hdecl : D.HasFunDecl f f_d)
     (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v)
     {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hvis : v.VisibleAlong S) (hr : Read v S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hα : α = none ∨ α = some γ) : False := by
@@ -338,66 +354,72 @@ theorem callPtr_output_view_not_fresh {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   rw [heq] at hcov
   exact BC.SubtypeM.fnptr_covView_live hD hγ hsigF hwout hliveout hcov hα
 
-/-- **Discharge of G-19** (R1′ at the fresh-lifetime End of Eval-CallPtr-Body-Return), from the
-    G-19 carry of the call (`CallerFacts`), L7.1 at the caller's environment, and the views of the
-    output's visible mutable borrows: live in `Γ.freshBelow γ` (`callPtr_output_view_fresh`) and
-    neither `γ` nor `∅` (`callPtr_output_view_not_fresh`, from the `fnptr`-mode output subtyping
-    `hsigF` of the pin and the all-live `τ_out`). -/
-theorem callPtr_visibleHiddenProtAll_m395A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+/-- **Discharge of G-19** (R1′ at the fresh-lifetime End of Eval-CallPtr-Body-Return), generalized
+    to decoupled `(Γ_bc, Γ_l)` and post-call context `Γ_out` with `Γ_kill = Γ_out.kill {γ}`. -/
+theorem callPtr_visibleHiddenProtAll_m395A {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l Γ_out : BC.LftCtx}
     {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
     {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {ρ : Lifetime → Lifetime} {f_d : BC.FunDecl} (hD : D.WellFormed)
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
-    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
-    (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
-      (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
-      (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
-    (hir : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ωr) (hdecl : D.HasFunDecl f f_d)
-    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
+    (hi : Env.SimInvariant D Δ Γ_l [] Ω) (hγ_bc : γ ∉ Γ_bc.live)
+    (hbc_kill : Γ_bc.live ⊆ (Γ_out.kill {γ}).live)
+    (hl_kill : Γ_l.live ⊆ (Γ_out.kill {γ}).live)
+    (heop : EvalOp D Δ (Γ_l.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hcaller : OutcomeCallerFrame (Γ_l.freshBelow γ).live
+      (CallOutputValue D Δ (Γ_l.freshBelow γ) ν f lγ τs_i)
+      (CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁) Ω₁ (.state .unit Γ_out Ωr))
+    (hir : Env.SimInvariant D Δ Γ_out [] Ωr) (hdecl : D.HasFunDecl f f_d)
+    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ_bc.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hinst : τs_i = τs_v.map
-      (fun x => BC.Ty.replaceDead (Γ.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
+      (fun x => BC.Ty.replaceDead (Γ_bc.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
     {τ_out : BC.Ty}
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
-    Env.VisibleHiddenProt Γ Ωr :=
-  callPtr_visibleHiddenProt (Ξ := Ξ) hD hir hcaller (fun _ h => Finset.mem_insert_of_mem h)
-    (LftCtx.freshBelow_constraints_closed hfresh.1)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hup : ∀ c ∈ Ωr.upConstraints, c.longer ∈ (Γ_out.kill {γ}).live) :
+    Env.VisibleHiddenProt (Γ_out.kill {γ}) Ωr :=
+  callPtr_visibleHiddenProt (Γ_base := Γ_l) (Γ_call := Γ_l.freshBelow γ) (Γ_out := Γ_out)
+    (Γ_kill := Γ_out.kill {γ}) hD hir hcaller (fun _ h => Finset.mem_insert_of_mem h)
+    hl_kill (fun _ h => (Finset.mem_filter.mp h).1)
+    (LftCtx.kill_constraints_closed Γ_out {γ}) hup
     (Env.NamedInitRooted.of_fnPtr_operand hi heop)
     fun v hPv _ _ _ S ℓ α₀ α τ_p_0 τ_p w _ _ _ hvis hr _ => by
       cases α with
       | none =>
-          exact (callPtr_output_view_not_fresh hD hfresh.1 hdecl hτsym hsigF hwout hliveout hPv
+          exact (callPtr_output_view_not_fresh hD hγ_bc hdecl hτsym hsigF hwout hliveout hPv
             hvis hr (.inl rfl)).elim
       | some x =>
           rcases Finset.mem_insert.mp
               (callPtr_output_view_fresh hdecl hlγ hτsym hinst hPv hvis hr) with rfl | hx
-          · exact (callPtr_output_view_not_fresh hD hfresh.1 hdecl hτsym hsigF hwout hliveout
+          · exact (callPtr_output_view_not_fresh hD hγ_bc hdecl hτsym hsigF hwout hliveout
               hPv hvis hr (.inr rfl)).elim
-          · exact .inl ⟨x, rfl, hx⟩
+          · exact .inl ⟨x, rfl, hbc_kill hx⟩
 
-/-- `callPtr_visibleHiddenProtAll_m395A` under the premise of the hard End (the interface of
-    `callPtr_return`; round m395A: the unconditional form is also read by E1). -/
-theorem callPtr_visibleHiddenProtIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+/-- `callPtr_visibleHiddenProtAll_m395A` under the premise of the hard End. -/
+theorem callPtr_visibleHiddenProtIfHard {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l Γ_out : BC.LftCtx}
     {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
     {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {ρ : Lifetime → Lifetime} {f_d : BC.FunDecl} (hD : D.WellFormed)
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
-    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
-    (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
-      (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
-      (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
-    (hir : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ωr) (hdecl : D.HasFunDecl f f_d)
-    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
+    (hi : Env.SimInvariant D Δ Γ_l [] Ω) (hγ_bc : γ ∉ Γ_bc.live)
+    (hbc_kill : Γ_bc.live ⊆ (Γ_out.kill {γ}).live)
+    (hl_kill : Γ_l.live ⊆ (Γ_out.kill {γ}).live)
+    (heop : EvalOp D Δ (Γ_l.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hcaller : OutcomeCallerFrame (Γ_l.freshBelow γ).live
+      (CallOutputValue D Δ (Γ_l.freshBelow γ) ν f lγ τs_i)
+      (CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁) Ω₁ (.state .unit Γ_out Ωr))
+    (hir : Env.SimInvariant D Δ Γ_out [] Ωr) (hdecl : D.HasFunDecl f f_d)
+    (hlγ : ∀ α ∈ lγ, BC.LftLive (Γ_bc.freshBelow γ) α) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
     (hinst : τs_i = τs_v.map
-      (fun x => BC.Ty.replaceDead (Γ.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
+      (fun x => BC.Ty.replaceDead (Γ_bc.freshBelow γ) γ (BC.Ty.substLifetimes ρ x)))
     {τ_out : BC.Ty}
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
-    Env.VisibleHiddenProtIfHard D Δ Γ Ωr := fun _ =>
-  callPtr_visibleHiddenProtAll_m395A (Ξ := Ξ) hD hi hfresh heop hcaller hir hdecl hlγ hτsym hinst
-    hsigF hwout hliveout
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hup : ∀ c ∈ Ωr.upConstraints, c.longer ∈ (Γ_out.kill {γ}).live) :
+    Env.VisibleHiddenProtIfHard D Δ (Γ_out.kill {γ}) Ωr := fun _ =>
+  callPtr_visibleHiddenProtAll_m395A hD hi hγ_bc hbc_kill hl_kill heop hcaller hir hdecl hlγ hτsym
+    hinst hsigF hwout hliveout hup
 
 end BorrowCheck.LLBCA.Call
 

@@ -25,7 +25,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- **A step keeping the hidden lifetimes and the anchor pairs (one way) and the run context,
     whose outer-view clause transport holds in every context above the step's.** -/
 theorem Env.RCarryF_m297A.of_transport_m297A {L : Finset Lifetime} {Ξ : LftCtx} {Ω Ω' : Env}
-    (hanc : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
+    (hanc : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors)
     (hK : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω)
     (hstep : ∀ (k : Nat) (P : Lifetime → Lifetime → Prop) (Θ : LftCtx),
       BC.Ctx.Le (Env.hctx Ξ Ω) Θ →
@@ -37,8 +37,7 @@ theorem Env.RCarryF_m297A.of_transport_m297A {L : Finset Lifetime} {Ξ : LftCtx}
   exact (hstep k _ _ ((Env.hctx_le_thaw Ξ Ω).trans (BC.Ctx.Le.kill_self _ x)) (h x)).mono
     (fun α₀ a hP => by
       cases x with
-      | none => exact ⟨Env.reach_mono_of_anchors subset_rfl hanc hP.1,
-          List.mem_toFinset.mpr (hhid a (List.mem_toFinset.mp hP.2))⟩
+      | none => exact Env.reach_mono_of_anchors subset_rfl hanc hP
       | some y => exact ⟨hP.1, Env.reach_mono_of_anchors subset_rfl hanc hP.2⟩)
     (BC.Ctx.Le.refl _)
 
@@ -49,8 +48,8 @@ theorem Env.RCarryF_m297A.initialPreparation_m297A {L : Finset Lifetime} {Γ : L
   have hD : D.WellFormed := hinv.core.wellFormedAndLive.declsWf
   refine Env.RCarryF_m297A.of_transport_m297A
     (fun p hp => (h.refinement.anchors_iff hD p).mp hp)
-    (fun a ha => by rwa [h.refinement.hidden_eq] at ha)
-    (Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) (h.refinement.anchors_iff hD))
+    (Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) (h.refinement.anchors_iff hD)
+      h.refinement.upConstraints_eq)
     fun k _ _ _ hk => ?_
   obtain ⟨hfr, hb⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm h.views k
   exact hk.initialViews hfr hb
@@ -98,8 +97,8 @@ theorem Env.RCarryF_m297A.cyclicPreparation_m297A {L : Finset Lifetime} {Γ : Lf
     | some hpq => exact hpq.2.2
   refine Env.RCarryF_m297A.of_transport_m297A
     (fun p hp => (h.refinement.anchors_iff hD p).mp hp)
-    (fun a ha => by rwa [h.refinement.hidden_eq] at ha)
-    (Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) (h.refinement.anchors_iff hD))
+    (Env.hctx_congr (fun x => by rw [h.refinement.hidden_eq]) (h.refinement.anchors_iff hD)
+      h.refinement.upConstraints_eq)
     fun k _ _ hle hk => ?_
   obtain ⟨hfrk, hbk⟩ := Env.iterate_outFrames_bindingsRel (refine_frames h.refinement).symm hb k
   exact hk.cyclicRepr (Γs := Env.hctx Γ Ω) (Γw := Env.hctx Γ Ω) (allowDead := false) hD hfrk

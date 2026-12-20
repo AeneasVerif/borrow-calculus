@@ -68,6 +68,22 @@ theorem Value.rlFalse_noSpine_m402A {ℓ : LoanId} {α₀ : Lifetime} {α : Opti
   cases e with
   | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at h
 
+/-- The de-reservation's landing subject is the reserved loan's (same initial lifetime). -/
+theorem Value.rlFalse_hatL_m402A {ℓ : LoanId} {α₀ : Lifetime} {α α' : Option Lifetime}
+    {τ_p : BC.Ty} {v_c : Value} {vis vis' : Bool} {β₀ : Lifetime} {β : Option Lifetime}
+    {τ_f : BC.Ty} {τs : List BC.Ty} :
+    ∀ a, (Value.resLoan false ℓ α₀ α' τ_p v_c vis' β₀ β τ_f τs).LandSubjectAt [] a →
+      (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).LandSubjectAt [] a := by
+  intro a h
+  rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
+  · cases he
+  · cases he
+  · cases he
+  · simp only [Value.SoftNode] at hsn
+    subst hsn
+    exact .inl (.inr ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, .base rfl rfl, .inl rfl⟩)
+
 /-- The de-reservation's subject is the reserved loan's (same initial lifetime). -/
 theorem Value.rlFalse_hat_m402A {ℓ : LoanId} {α₀ : Lifetime} {α α' : Option Lifetime}
     {τ_p : BC.Ty} {v_c : Value} {vis vis' : Bool} {β₀ : Lifetime} {β : Option Lifetime}
@@ -76,14 +92,7 @@ theorem Value.rlFalse_hat_m402A {ℓ : LoanId} {α₀ : Lifetime} {α α' : Opti
       (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).SubjA_m402A [] a := by
   intro a h
   rcases h with h | h
-  · rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
-        ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
-    · cases he
-    · cases he
-    · cases he
-    · simp only [Value.SoftNode] at hsn
-      subst hsn
-      exact .inl (.inl (.inr ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, .base rfl rfl, .inl rfl⟩))
+  · exact .inl (Value.rlFalse_hatL_m402A a h)
   · exact absurd h (Value.noRbNe_of_m402A rfl a)
 
 /-! ### The live cascade -/
@@ -141,14 +150,15 @@ theorem Env.exitCascadeStep_nf_m360A {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω 
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm.toF
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
-    exact hP.writeGate_m402A hget hr hw (Value.rlFalse_noSpine_m402A) (Value.rlFalse_hat_m402A)
+    exact hP.writeGate_m402A hget hr hw (Value.rlFalse_noSpine_m402A) (Value.rlFalse_hatL_m402A)
+      fun a h => absurd h (Value.noRbNe_of_m402A rfl a)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.of_outFrames_m402A (by rw [Env.outFrames_update_of_lt Ω i out hcur])
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
     exact hP.writeGate_m402A hget hrAll hwAll (Value.rlFalse_noSpine_m402A)
-      (Value.rlFalse_hat_m402A)
+      (Value.rlFalse_hatL_m402A) fun a h => absurd h (Value.noRbNe_of_m402A rfl a)
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     exact hP.update_sameNo_m402A hget hwAll hrAll Value.headEq_shrLoanVis_m402A
@@ -218,6 +228,8 @@ theorem Env.OuterNFSyn_m349I.pinStable_m360A (Γ Γ' : BC.LftCtx) :
   have hanc : Ω'.anchors.Perm Ω.anchors :=
     EnvWrite.anchors_perm_of_anchorList_eq hw (.base hl hrr)
       (by simp only [Value.anchorList, Value.folds])
+  have hfz : Env.frz Γ' Ω ⊆ Env.frz Γ' Ω' :=
+    Env.frz_sub_of_iff_m367B subset_rfl fun _ => hanc.mem_iff
   have hC : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a :=
     Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) fun _ => hanc.mem_iff
   cases hw with
@@ -227,7 +239,7 @@ theorem Env.OuterNFSyn_m349I.pinStable_m360A (Γ Γ' : BC.LftCtx) :
       subst hΩ
       exact ((hk.toInA_m402A.leaf_m402A hget hrr hwr
         (fun _ _ h => by simp [Value.FoldedSpineAlong] at h)
-        (Value.noSubjA_of_m402A rfl)).chain_m402A hC).toNF_m402A
+        (Value.noSubjA_of_m402A rfl)).chain_m402A hfz hC).toNF_m402A
 
 end BorrowCheck.LLBCA
 

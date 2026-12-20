@@ -36,8 +36,8 @@ open BorrowCheck.BC (LftCtx)
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- Proof-only (round m297A): the pairs of the component `x` of the reach-tracked forms. -/
-def Env.rPair_m297A (S H : Finset Lifetime) : Option Lifetime → Lifetime → Lifetime → Prop
-  | none => fun α₀ a => α₀ ∈ S ∧ a ∈ H
+def Env.rPair_m297A (S _H : Finset Lifetime) : Option Lifetime → Lifetime → Lifetime → Prop
+  | none => fun _ a => a ∈ S
   | some y => fun α₀ _ => α₀ = y ∧ α₀ ∈ S
 
 /-- Proof-only (round m297A): **the reach-tracked forms, as outer-view clauses**: for every `x`,
@@ -51,8 +51,8 @@ theorem Env.lftDead_kill_of_le_m297A {Θ : LftCtx} {a y : Lifetime}
     (hle : BC.LftLe Θ (some a) (some y)) : BC.LftDead (Θ.killOpt (some y)) (some a) :=
   .dead rfl fun h => (BC.LftLive.kill_some_iff.mp h).2 hle
 
-/-- **From the forms read at `rSel` to the clause family**, at a state whose views are below their
-    initial lifetimes in `Θ`. -/
+/-- **From the forms to the clause family**, at a state whose views are below their initial
+    lifetimes in `Θ`. -/
 theorem Env.RFormsS_m297A.toX {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
     (hvl : ∀ {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead E π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → BC.LftLe Θ (some a) (some α₀))
@@ -61,40 +61,32 @@ theorem Env.RFormsS_m297A.toX {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
   cases x with
   | none =>
       intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
-      have ht := h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP.1
-      rw [Env.rSel_of_mem_m297A hP.2] at ht
-      exact ht
+      exact h.2 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
   | some y =>
       intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
       obtain ⟨rfl, hS⟩ := hP
-      have ht := h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS
       rw [BC.LftCtx.kill_eq_of_dead (Env.lftDead_kill_of_le_m297A (hvl hr))]
-      by_cases hH : a ∈ H
-      · rw [Env.rSel_of_mem_m297A hH] at ht
-        exact (Env.estPair_of_killStep_m107B (hvl hr) ht).2 (Option.some_ne_none _)
-      · rwa [Env.rSel_of_not_mem_m297A hH] at ht
+      exact h.1 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS
 
-/-- **From the clause family to the forms read at `rSel`**, at a state whose views are below their
-    initial lifetimes in `Θ`. -/
+/-- **From the clause family to the forms**, at a state whose views are below their initial
+    lifetimes in `Θ`. -/
 theorem Env.RFormsX_m297A.toS {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
     (hvl : ∀ {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead E π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → BC.LftLe Θ (some a) (some α₀))
     (h : Env.RFormsX_m297A D Δ S H Θ E) : Env.RFormsS_m297A D Δ S H Θ E := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS
-  by_cases hH : a ∈ H
-  · rw [Env.rSel_of_mem_m297A hH]
-    exact h none π ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨hS, hH⟩
-  · rw [Env.rSel_of_not_mem_m297A hH]
-    have ht := h (some α₀) π ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨rfl, hS⟩
-    rwa [BC.LftCtx.kill_eq_of_dead (Env.lftDead_kill_of_le_m297A (hvl hr))] at ht
+  refine ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS => ?_,
+    fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS =>
+      h none π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS⟩
+  have ht := h (some α₀) π ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨rfl, hS⟩
+  rwa [BC.LftCtx.kill_eq_of_dead (Env.lftDead_kill_of_le_m297A (hvl hr))] at ht
 
 /-- Fewer subjects and a weaker typing context keep the clause family. -/
 theorem Env.RFormsX_m297A.mono {S S' H H' : Finset Lifetime} {Θ Θ' : LftCtx} {E : Env}
-    (h : Env.RFormsX_m297A D Δ S H Θ E) (hS : S' ⊆ S) (hH' : H' ⊆ H) (hle : BC.Ctx.Le Θ Θ') :
+    (h : Env.RFormsX_m297A D Δ S H Θ E) (hS : S' ⊆ S) (_hH' : H' ⊆ H) (hle : BC.Ctx.Le Θ Θ') :
     Env.RFormsX_m297A D Δ S' H' Θ' E := by
   intro x
   cases x with
-  | none => exact (h none).mono (fun _ _ hP => ⟨hS hP.1, hH' hP.2⟩) (hle.kill none)
+  | none => exact (h none).mono (fun _ _ hP => hS hP) (hle.kill none)
   | some y => exact (h (some y)).mono (fun _ _ hP => ⟨hP.1, hS hP.2⟩) (hle.kill _)
 
 /-- The clause family reads only the frames below the current one. -/

@@ -351,24 +351,24 @@ theorem Env.popFrame_bindings_split (Ω : Env) :
     Ω.popFrame.bindings =
       Ω.curFrame.bindings.map (fun p => (BC.Binder.anon, p.2)) ++ Ω.outFrames.bindings := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
           cases e with
           | frame => rfl
           | binding b v =>
-              change (BC.Binder.anon, v) :: (Env.mk es).popFrame.bindings =
+              change (BC.Binder.anon, v) :: (Env.mk es U).popFrame.bindings =
                 (BC.Binder.anon, v) ::
-                  ((Env.mk es).curFrame.bindings.map (fun p => (BC.Binder.anon, p.2)) ++
-                    (Env.mk es).outFrames.bindings)
+                  ((Env.mk es U).curFrame.bindings.map (fun p => (BC.Binder.anon, p.2)) ++
+                    (Env.mk es U).outFrames.bindings)
               rw [ih]
 
 theorem Env.popFrame_curFrame_length (Ω : Env) :
     Ω.popFrame.curFrame.bindings.length =
       Ω.curFrame.bindings.length + Ω.outFrames.curFrame.bindings.length := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
@@ -376,9 +376,9 @@ theorem Env.popFrame_curFrame_length (Ω : Env) :
           | frame => simp [Env.popFrame, Env.popFrameElems, Env.curFrame, Env.outFrames,
               Env.bindings]
           | binding b v =>
-              change ((Env.mk es).popFrame.curFrame.bindings.length + 1) =
-                ((Env.mk es).curFrame.bindings.length + 1) +
-                  (Env.mk es).outFrames.curFrame.bindings.length
+              change ((Env.mk es U).popFrame.curFrame.bindings.length + 1) =
+                ((Env.mk es U).curFrame.bindings.length + 1) +
+                  (Env.mk es U).outFrames.curFrame.bindings.length
               omega
 
 /-- **The kill-steps of the frames below the caller after the pop**: those of the outer frames of
@@ -426,57 +426,59 @@ theorem Env.SimInvariant.callerKillSteps_outer {D : BC.DeclCtx} {Δ : TyVarCtx} 
   simp only [List.length_map, Nat.add_sub_cancel_left]
 
 private theorem envSubtypeAux_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
-    ∀ (Λ : Finset LoanId) (el el' : List EnvElem), EnvSubtypeAux D Δ Γ Λ el el' →
-      (Env.mk el').hidden = (Env.mk el).hidden
-  | _, [], [], _ => rfl
-  | Λ, .binding b v :: el, .binding b' v' :: el', h => by
+    ∀ (Λ : Finset LoanId) (el el' : List EnvElem) (U U' : Finset BC.LftConstraint),
+      EnvSubtypeAux D Δ Γ Λ el el' →
+      (Env.mk el' U').hidden = (Env.mk el U).hidden
+  | _, [], [], _, _, _ => rfl
+  | Λ, .binding b v :: el, .binding b' v' :: el', U, U', h => by
       obtain ⟨-, hs, ht⟩ := h
-      have ih := envSubtypeAux_hidden _ el el' ht
+      have ih := envSubtypeAux_hidden _ el el' U U' ht
       simp only [Env.hidden, Env.bindings_cons_binding, List.flatMap_cons] at ih ⊢
       rw [hs.hidden_eq, ih]
-  | Λ, .frame :: el, .frame :: el', h => by
-      have ih := envSubtypeAux_hidden Λ el el' h
+  | Λ, .frame :: el, .frame :: el', U, U', h => by
+      have ih := envSubtypeAux_hidden Λ el el' U U' h
       simpa [Env.hidden, Env.bindings] using ih
-  | _, [], _ :: _, h => h.elim
-  | _, e :: _, [], h => by
+  | _, [], _ :: _, _, _, h => h.elim
+  | _, e :: _, [], _, _, h => by
       cases e with
       | binding => exact h.elim
       | frame => exact h.elim
-  | _, .binding _ _ :: _, .frame :: _, h => h.elim
-  | _, .frame :: _, .binding _ _ :: _, h => h.elim
+  | _, .binding _ _ :: _, .frame :: _, _, _, h => h.elim
+  | _, .frame :: _, .binding _ _ :: _, _, _, h => h.elim
 
 /-- Environment subtyping keeps the hidden lifetimes. -/
 theorem EnvSubtype.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden :=
-  envSubtypeAux_hidden _ Ω.elems Ω'.elems h
+  envSubtypeAux_hidden _ Ω.elems Ω'.elems Ω.upConstraints Ω'.upConstraints h.1
 
 private theorem envSubtypeAux_anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
-    ∀ (Λ : Finset LoanId) (el el' : List EnvElem), EnvSubtypeAux D Δ Γ Λ el el' →
-      (Env.mk el').anchors = (Env.mk el).anchors
-  | _, [], [], _ => rfl
-  | Λ, .binding b v :: el, .binding b' v' :: el', h => by
+    ∀ (Λ : Finset LoanId) (el el' : List EnvElem) (U U' : Finset BC.LftConstraint),
+      EnvSubtypeAux D Δ Γ Λ el el' →
+      (Env.mk el' U').anchors = (Env.mk el U).anchors
+  | _, [], [], _, _, _ => rfl
+  | Λ, .binding b v :: el, .binding b' v' :: el', U, U', h => by
       obtain ⟨-, hs, ht⟩ := h
-      have ih := envSubtypeAux_anchors _ el el' ht
+      have ih := envSubtypeAux_anchors _ el el' U U' ht
       have e : ∀ Ω : Env, Ω.anchors = Ω.bindings.flatMap (fun p => p.2.anchorList) := fun Ω => by
         simp only [Env.anchors, Env.folds, List.flatMap_assoc, Value.anchorList]
       rw [e, e] at ih ⊢
       simp only [Env.bindings_cons_binding, List.flatMap_cons] at ih ⊢
       rw [Subtype.anchorList_eq hs, ih]
-  | Λ, .frame :: el, .frame :: el', h => by
-      have ih := envSubtypeAux_anchors Λ el el' h
+  | Λ, .frame :: el, .frame :: el', U, U', h => by
+      have ih := envSubtypeAux_anchors Λ el el' U U' h
       simpa [Env.anchors, Env.folds, Env.bindings] using ih
-  | _, [], _ :: _, h => h.elim
-  | _, e :: _, [], h => by
+  | _, [], _ :: _, _, _, h => h.elim
+  | _, e :: _, [], _, _, h => by
       cases e with
       | binding => exact h.elim
       | frame => exact h.elim
-  | _, .binding _ _ :: _, .frame :: _, h => h.elim
-  | _, .frame :: _, .binding _ _ :: _, h => h.elim
+  | _, .binding _ _ :: _, .frame :: _, _, _, h => h.elim
+  | _, .frame :: _, .binding _ _ :: _, _, _, h => h.elim
 
 /-- Environment subtyping keeps the anchor pairs. -/
 theorem EnvSubtype.anchors_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') : Ω'.anchors = Ω.anchors :=
-  envSubtypeAux_anchors _ Ω.elems Ω'.elems h
+  envSubtypeAux_anchors _ Ω.elems Ω'.elems Ω.upConstraints Ω'.upConstraints h.1
 
 /-- The hidden lifetimes of a callee's entry frame are those of its arguments. -/
 theorem FunDecl.envCall_hidden_mem {f_d : BC.FunDecl} {σ : BC.Subst} {υs : Nat → Value}
@@ -1439,8 +1441,8 @@ theorem Env.CallerKillStepsV.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γs Γ
 /-- Two environments of the same frame shape have outer frames of the same frame shape. -/
 theorem Env.outFrames_frames_of_frames {Ω Ω' : Env} (h : Ω.frames = Ω'.frames) :
     Ω.outFrames.frames = Ω'.outFrames.frames := by
-  obtain ⟨es⟩ := Ω
-  obtain ⟨es'⟩ := Ω'
+  obtain ⟨es, U⟩ := Ω
+  obtain ⟨es', U'⟩ := Ω'
   induction es generalizing es' with
   | nil =>
       cases es' with
@@ -1465,7 +1467,7 @@ theorem Env.outFrames_frames_of_frames {Ω Ω' : Env} (h : Ω.frames = Ω'.frame
               cases e' with
               | frame => simp [Env.frames] at h
               | binding b' v' =>
-                  have h' : (Env.mk rest).frames = (Env.mk rest').frames := by
+                  have h' : (Env.mk rest U).frames = (Env.mk rest' U').frames := by
                     simpa [Env.frames] using h
                   simpa [Env.outFrames] using ih rest' h'
 

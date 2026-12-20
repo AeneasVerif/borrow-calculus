@@ -2103,7 +2103,7 @@ theorem Env.InsideFoldedNotHiding.unwrap {Ω Ω' : Env} {π : Path} {v_a nv : Va
 theorem Value.insideFoldedNotHidingAlong_iff_single {v : Value} {P : PathElems}
     {α₀ : Lifetime} :
     v.InsideFoldedNotHidingAlong P α₀ ↔
-      (⟨[.binding (.named "") v]⟩ : Env).InsideFoldedNotHiding ⟨0, P⟩ α₀ := by
+      (⟨[.binding (.named "") v], ∅⟩ : Env).InsideFoldedNotHiding ⟨0, P⟩ α₀ := by
   rw [Env.insideFoldedNotHiding_iff_along]
   simp [Env.bindings]
 
@@ -2132,8 +2132,8 @@ theorem Env.InsideFoldedNotHidingHeld.envWrite_iff {h : Nat} {Ω Ω' : Env} {π 
   · obtain ⟨b, r, out, hb, hb', hW⟩ := hw.binding_cases
     have hval : out.InsideFoldedNotHidingAlong q.projs α₀ ↔
         r.InsideFoldedNotHidingAlong q.projs α₀ := by
-      have hw₁ : EnvWrite (⟨[.binding (.named "") r]⟩ : Env) ⟨0, π.projs⟩ nv
-          ⟨[.binding (.named "") out]⟩ := .base rfl hW rfl
+      have hw₁ : EnvWrite (⟨[.binding (.named "") r], ∅⟩ : Env) ⟨0, π.projs⟩ nv
+          ⟨[.binding (.named "") out], ∅⟩ := .base rfl hW rfl
       rw [Value.insideFoldedNotHidingAlong_iff_single, Value.insideFoldedNotHidingAlong_iff_single]
       refine hw₁.insideFoldedNotHiding_iff ⟨0, q.projs⟩ (fun e S he => hq e S ?_)
       have := congrArg Path.projs he
@@ -2173,8 +2173,8 @@ theorem Env.InsideFoldedNotHidingHeld.unwrap {h : Nat} {Ω Ω' : Env} {π : Path
         simp only [Env.lookup, hb, Option.map_some, Option.some.injEq] at hl
         subst hl
         exact hrd
-  have hw₁ : EnvWrite (⟨[.binding (.named "") r]⟩ : Env) ⟨0, π.projs⟩ nv
-      ⟨[.binding (.named "") out]⟩ := .base rfl hW rfl
+  have hw₁ : EnvWrite (⟨[.binding (.named "") r], ∅⟩ : Env) ⟨0, π.projs⟩ nv
+      ⟨[.binding (.named "") out], ∅⟩ := .base rfl hW rfl
   have hu := Env.InsideFoldedNotHiding.unwrap (π := ⟨0, π.projs⟩) (S' := S') (.base rfl hr₁)
     hw₁ hchild hvchild (Value.insideFoldedNotHidingAlong_iff_single.mp hal)
   exact Env.insideFoldedNotHidingHeld_iff_along.mpr

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SitePipeK394
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbRealize
 
 @[expose] public section
 
@@ -229,18 +230,38 @@ theorem Env.g1bCover_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} :
 /-! ## The pass -/
 
 /-- **The call-time pass with V1's target** (proved, no hypothesis beyond the invariant at its
-    start): round m394B's `Env.callRealizeA10_m394B` with `hG1b` discharged
-    (`Env.g1bCover_m394B`). From an `Env.SimInvariantEC_m68D` state, a reorganization to a state of
-    the same invariant, related to the start, with the targets `HiddenRealized`,
-    `PromiseRealized` and V1's `NoHidDropCurA_m363I`, and the side invariant `VarBack_m119D`. -/
+    start): `Env.callRealizeAtIA_m382B` with `hAF` discharged by `Env.g1bCover_m394B`, `hAC`
+    discharged by `Env.jointCover_m394B`, and side invariant carrying `Env.VarBack_m119D`, R10.3
+    (`Env.FoldedFieldsAtEmpty`), and `Env.RbCallReady`. -/
 theorem Env.callRealizeA11_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
         Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
         (Env.VarBack_m119D Ω₀ Ω' ∧
-          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
-  Env.callRealizeA10_m394B Env.g1bCover_m394B hinv
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω') ∧
+          (Env.RbCallReady Ω₀ → Env.RbCallReady Ω')) :=
+  Env.callRealizeAtIA_m382B
+    (fun Ω => Env.VarBack_m119D Ω₀ Ω ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) ∧
+      (Env.RbCallReady Ω₀ → Env.RbCallReady Ω))
+    Env.realStepKeeps_m76D_m119D
+    (fun Ω₁ Ω₂ hinv₁ hi hst =>
+      ⟨hi.1.trans hst.varBack_m119D,
+        fun h₀ => hst.ff_m490B hinv₁.realState_m68D (hi.2.1 h₀),
+        fun h₀ => hst.rbCallReady hinv₁.realState_m68D (hi.2.2 h₀)⟩)
+    ⟨Env.VarBack_m119D.refl Ω₀, id, id⟩
+    (fun _ hinvΩ _ _ =>
+      (((Env.FoldOpenNA_m121D.of_realState_m126D hinvΩ.realState_m68D).toM116C
+        Value.actLiftContentKept_m126D hinvΩ.realState_m68D).toM113C_m116C hinvΩ.realState_m68D
+        (BC.forgetReplayStruct_m117C hinvΩ.realState_m68D.1.declsWf)
+        (BC.coreReplayWF_m117C hinvΩ.realState_m68D.1.declsWf)).toAt_m113C hinvΩ.realState_m68D)
+    (fun Ω hinvΩ _ _ => Env.foldDropInA_m392B Env.g1bCover_m394B Ω hinvΩ.realState_m68D)
+    (fun Ω hinvΩ _ _ i x root P a u hi hb ha hsp hun hd => by
+      obtain ⟨Q₀, R', rfl, hat⟩ := hd.toAt_m382B
+      exact (Env.jointCover_m394B (R'.length + 1)).1 Ω hinvΩ.realState_m68D i x root Q₀ R' a u
+        hi hb ha hsp hun (Nat.lt_succ_self _) hat)
+    hinv
 
 /-- **The call-time pass with V1's target, from `Env.callRealize_m106I`'s hypothesis** (proved):
     `Env.callRealizeA11_m394B` at the EC form of the stored invariant. -/
@@ -250,7 +271,8 @@ theorem Env.SimInvariant.callRealizeA11_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
         Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
         (Env.VarBack_m119D Ω Ω' ∧
-          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω') ∧
+          (Env.RbCallReady Ω → Env.RbCallReady Ω')) :=
   Env.callRealizeA11_m394B h.toEC_m90I
 
 end BorrowCheck.LLBCA

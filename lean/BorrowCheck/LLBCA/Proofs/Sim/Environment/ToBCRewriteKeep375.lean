@@ -29,7 +29,7 @@ theorem Env.ToBCRewriteAt_m363I.fksViewHid_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : Env.ToBCRewriteAt_m363I D Δ Γ N₀ u₀ Ω Ω') (hhid : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
-  obtain ⟨i, x, root, out, Q, N, u, P, -, hget, hQ, hrN, hwN, hNP, hrP, hwP, -, hnvN, -, -, -,
+  obtain ⟨i, x, root, out, Q, N, u, P, hcur, hget, hQ, hrN, hwN, hNP, hrP, hwP, -, hnvN, -, -, -,
     rfl⟩ := h
   have hwf := hI.realState_m68D.1
   have hD : D.WellFormed := hwf.declsWf
@@ -40,8 +40,10 @@ theorem Env.ToBCRewriteAt_m363I.fksViewHid_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx
     simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
   have hp2 : Env.HiddenPinned2 Γ Ω := by
     simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-  exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-    hH hA ((Value.FoldedSpineAlong.append_iff_tuD hrN).mpr ⟨hQ, hNP⟩) hnvN (hrN.append hrP)
+  have hp2V : Env.CurHiddenPinned2V Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hI.curHiddenPinned2V
+  exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+    hcur hget hH hA ((Value.FoldedSpineAlong.append_iff_tuD hrN).mpr ⟨hQ, hNP⟩) hnvN (hrN.append hrP)
     (Write.append hrN hwP hwN) hmb
 
 /-- A toBC-preserving node rewrite has the shape of a REAL step. -/

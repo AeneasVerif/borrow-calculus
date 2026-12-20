@@ -557,7 +557,7 @@ theorem EnvWrite.read_heads_rel
     exact ⟨u, hu, hl, hm ▸ hR _⟩
 
 private theorem updateElems_self {es : List EnvElem} {i : Nat} {v : Value}
-    (hl : (Env.mk es).lookup i = some v) : Env.updateElems es i v = es := by
+    (hl : (Env.mk es ∅).lookup i = some v) : Env.updateElems es i v = es := by
   induction es generalizing i with
   | nil => simp [Env.lookup, Env.bindings] at hl
   | cons e es ih =>
@@ -576,7 +576,7 @@ private theorem updateElems_self {es : List EnvElem} {i : Nat} {v : Value}
 theorem Env.update_self {Ω : Env} {i : Nat} {v : Value}
     (hl : Ω.lookup i = some v) : Ω.update i v = Ω := by
   cases Ω with
-  | mk es => exact congrArg Env.mk (updateElems_self hl)
+  | mk es U => exact congrArg (fun es' => Env.mk es' U) (updateElems_self hl)
 
 theorem EnvWrite.reverse {Ω Ω' : Env} {p : Path} {old new : Value}
     (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω p old) : EnvWrite Ω' p old Ω := by

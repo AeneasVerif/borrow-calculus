@@ -882,7 +882,7 @@ theorem Env.NodesOK.exit_mutBorrow {D : BC.DeclCtx} {K : BC.LftCtx} {L : Finset 
     rcases hu with hu | ⟨hu, hx⟩
     · exact ⟨v_c, hu.symm⟩
     · exact Value.dropDeadHidden_eq_mutBorrow_node hu.symm hx
-  obtain ⟨hlenB, hpt⟩ := List.forall₂_iff_get.mp hend.2
+  obtain ⟨hlenB, hpt⟩ := List.forall₂_iff_get.mp hend.2.1
   have hpos' : pos < Ω'.bindings.length := (List.getElem?_eq_some_iff.mp hbr).1
   have hpos₀ : pos < Ω_f.bindings.length := hlenB ▸ hpos'
   obtain ⟨hbind, hE⟩ := hpt pos hpos₀ hpos'

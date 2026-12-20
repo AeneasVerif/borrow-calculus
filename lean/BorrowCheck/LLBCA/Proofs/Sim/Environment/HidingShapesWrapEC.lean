@@ -135,7 +135,7 @@ theorem Env.FoldWrapVStepEC_m72D.realStep_m72D {Mb : Value → Prop} {Δ : TyVar
     {Γ : BC.LftCtx} {Ω Ω' : Env} (hs : Env.RealState_m68D D Δ Γ Ω)
     (h : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
-  obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL⟩ := hs
+  obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL, hup⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := h.reorg_m72D hwf hhw hacyc hcc
   obtain ⟨i, π, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, -, hcur,
     hget, -, hrK, hwK, -, -, hrN, hwP, -, -, -, -, -, -, -, -, rfl⟩ := h
@@ -153,9 +153,18 @@ theorem Env.FoldWrapVStepEC_m72D.realStep_m72D {Mb : Value → Prop} {Δ : TyVar
   have houtB : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj =>
     Env.update_rest hget out j (by omega)
-  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hlen houtB
-    hhid hanc hLL hPL
-  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL'⟩, ⟨hto, hhid, hanc, hout⟩⟩
+  have hup' : Env.UpWf Γ (Ω.update i out) :=
+    hup.update (fun c hc => by rw [hhid]; exact List.mem_toFinset.mp (hup.1 c hc).1)
+      (fun p hp => by rw [hanc] at hp; exact hp)
+      (fun x' old hg c hc β hle => by
+        rw [hget] at hg
+        cases hg
+        rw [hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)]
+        exact hup.2.1 c hc β hle x root (List.mem_of_getElem? hget))
+  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hup' hlen
+    houtB hhid hanc hLL hPL
+  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL', hup'⟩,
+    ⟨hto, hhid, hanc, hout, rfl⟩⟩
 
 /-- **After WRAP-V-F (EC) every path strictly below the written virtual loan is landed.** -/
 theorem Env.FoldWrapVAtEC_m72D.landed_below_m72D {Mb : Value → Prop} {Δ : TyVarCtx}

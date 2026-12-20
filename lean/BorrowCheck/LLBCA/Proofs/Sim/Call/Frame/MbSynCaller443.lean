@@ -487,22 +487,28 @@ theorem Value.insideFoldedHidingChainAlong_iff_m443A {E : Env} {root : Value} {P
     · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hr, .inr ⟨b, hη, hc⟩⟩
 
 /-- Proof-only (round m443A): **`outer_mb_syn` at one binding** — a mutable borrow of `u` whose
-    initial lifetime passes the gate `g` is off `u`'s folded spine or inside a folded value of `u`
-    hiding its initial lifetime or a lifetime of its anchor chain in `E`. -/
+    initial lifetime or view passes the gate `g` is off `u`'s folded spine or inside a folded
+    value of `u` hiding its lifetime or a lifetime of its anchor chain in `E`. -/
 def Value.MbSynV_m443A (g : Lifetime → Prop) (E : Env) (u : Value) : Prop :=
   ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-    (w : Value), Read u P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-    ¬ u.FoldedSpineAlong P ∨ u.InsideFoldedHidingChainAlong E P α₀
+    (w : Value), Read u P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (g α₀ → ¬ u.FoldedSpineAlong P ∨ u.InsideFoldedHidingChainAlong E P α₀) ∧
+    (∀ a, α = some a → g a → ¬ u.FoldedSpineAlong P ∨ u.InsideFoldedHidingChainAlong E P a)
 
 /-- A smaller gate and growing chains keep the clause. -/
 theorem Value.MbSynV_m443A.mono {g g' : Lifetime → Prop} {E E' : Env} {u : Value}
     (h : u.MbSynV_m443A g E) (hg : ∀ a, g' a → g a)
     (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) : u.MbSynV_m443A g' E' := by
-  intro P ℓ α₀ α τ_p_0 τ_p w hr hg'
-  refine (h P ℓ α₀ α τ_p_0 τ_p w hr (hg α₀ hg')).imp id fun hi => ?_
-  obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη | ⟨η, hη, hc⟩⟩ := hi
-  · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inl hη⟩
-  · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inr ⟨η, hη, hC α₀ hc⟩⟩
+  intro P ℓ α₀ α τ_p_0 τ_p w hr
+  have h0 := h P ℓ α₀ α τ_p_0 τ_p w hr
+  refine ⟨fun hg' => (h0.1 (hg α₀ hg')).imp id fun hi => ?_,
+    fun a ha hg' => (h0.2 a ha (hg a hg')).imp id fun hi => ?_⟩
+  · obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη | ⟨η, hη, hc⟩⟩ := hi
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inl hη⟩
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inr ⟨η, hη, hC α₀ hc⟩⟩
+  · obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη | ⟨η, hη, hc⟩⟩ := hi
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inl hη⟩
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inr ⟨η, hη, hC a hc⟩⟩
 
 /-- **A change of the environment** keeping the anchor pairs and keeping hidden the lifetimes
     hidden in `u` (the chains of the folds of `u` only grow), with a smaller gate. -/
@@ -510,42 +516,58 @@ theorem Value.MbSynV_m443A.env {g g' : Lifetime → Prop} {E E' : Env} {u : Valu
     (h : u.MbSynV_m443A g E) (hg : ∀ a, g' a → g a)
     (hanc : ∀ p ∈ E.anchors, p ∈ E'.anchors) (hrh : ∀ η ∈ u.hidden, η ∈ E'.hidden) :
     u.MbSynV_m443A g' E' := by
-  intro P ℓ α₀ α τ_p_0 τ_p w hr hg'
-  refine (h P ℓ α₀ α τ_p_0 τ_p w hr (hg α₀ hg')).imp id fun hi => ?_
-  obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη | ⟨η, hη, hc⟩⟩ := hi
-  · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inl hη⟩
-  · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inr ⟨η, hη,
-      Env.mem_chain_of_anchors hanc hc (hrh η (hrQ.hidden_subset η (by simp [Value.hidden, hη])))⟩⟩
+  intro P ℓ α₀ α τ_p_0 τ_p w hr
+  have h0 := h P ℓ α₀ α τ_p_0 τ_p w hr
+  refine ⟨fun hg' => (h0.1 (hg α₀ hg')).imp id fun hi => ?_,
+    fun a ha hg' => (h0.2 a ha (hg a hg')).imp id fun hi => ?_⟩
+  · obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη | ⟨η, hη, hc⟩⟩ := hi
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inl hη⟩
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inr ⟨η, hη,
+        Env.mem_chain_of_anchors hanc hc (hrh η (hrQ.hidden_subset η (by simp [Value.hidden, hη])))⟩⟩
+  · obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη | ⟨η, hη, hc⟩⟩ := hi
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inl hη⟩
+    · exact ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, .inr ⟨η, hη,
+        Env.mem_chain_of_anchors hanc hc (hrh η (hrQ.hidden_subset η (by simp [Value.hidden, hη])))⟩⟩
 
 /-- **Across a change of the stored types** (`Value.eraseTypes`, the caller's layout restore). -/
 theorem Value.MbSynV_m443A.of_eraseTypes {g : Lifetime → Prop} {E : Env} {r w : Value}
     (h : r.MbSynV_m443A g E) (he : w.eraseTypes = r.eraseTypes) : w.MbSynV_m443A g E := by
-  intro P ℓ α₀ α τ_p_0 τ_p x hr hg
+  intro P ℓ α₀ α τ_p_0 τ_p x hr
   obtain ⟨c, hc, hcc⟩ := Value.rel_read_back (Rel := fun v v' => v.eraseTypes = v'.eraseTypes)
     (fun hrel hc' => Value.eraseTypes_childAt hrel hc') he.symm hr
   simp only [Value.eraseTypes] at hcc
   obtain ⟨p₀', p', c', rfl, -⟩ := Value.eraseTypes_eq_mutBorrow_m227A hcc
-  rcases h P ℓ α₀ α p₀' p' c' hc hg with hns | hi
-  · exact .inl fun hs => hns (Value.foldedSpineAlong_of_eraseTypes_m443A he.symm hs)
-  · refine .inr ?_
-    obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩ := hi
-    obtain ⟨s, hs, hss⟩ := Value.rel_read_fwd (Rel := fun v v' => v.eraseTypes = v'.eraseTypes)
-      (fun hrel hc' => Value.eraseTypes_childAt hrel.symm hc' |>.imp fun _ h' => ⟨h'.1, h'.2.symm⟩)
-      he.symm hrQ
-    simp only [Value.eraseTypes] at hss
-    obtain ⟨τs', vs, rfl, -, -⟩ := Value.eraseTypes_eq_adt_m227A hss.symm
-    exact ⟨Q, e, S, T, n, αs, τs', vs, ηs, ζ, φ, hP, hs, hη⟩
+  have h0 := h P ℓ α₀ α p₀' p' c' hc
+  have htr : ∀ {b}, ¬ r.FoldedSpineAlong P ∨ r.InsideFoldedHidingChainAlong E P b →
+      ¬ w.FoldedSpineAlong P ∨ w.InsideFoldedHidingChainAlong E P b := by
+    intro b hrb
+    rcases hrb with hns | hi
+    · exact .inl fun hs => hns (Value.foldedSpineAlong_of_eraseTypes_m443A he.symm hs)
+    · refine .inr ?_
+      obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩ := hi
+      obtain ⟨s, hs, hss⟩ := Value.rel_read_fwd (Rel := fun v v' => v.eraseTypes = v'.eraseTypes)
+        (fun hrel hc' => Value.eraseTypes_childAt hrel.symm hc' |>.imp fun _ h' => ⟨h'.1, h'.2.symm⟩)
+        he.symm hrQ
+      simp only [Value.eraseTypes] at hss
+      obtain ⟨τs', vs, rfl, -, -⟩ := Value.eraseTypes_eq_adt_m227A hss.symm
+      exact ⟨Q, e, S, T, n, αs, τs', vs, ηs, ζ, φ, hP, hs, hη⟩
+  exact ⟨fun hg => htr (h0.1 hg), fun a ha hg => htr (h0.2 a ha hg)⟩
 
 open InvisibleBorrowsAt in
 /-- **Across `Value.strictView`** (the caller's layout restore). -/
 theorem Value.MbSynV_m443A.strictView {g : Lifetime → Prop} {E : Env} {w : Value}
     (h : w.MbSynV_m443A g E) : w.strictView.MbSynV_m443A g E := by
-  intro P ℓ α₀ α τ_p_0 τ_p x hr hg
+  intro P ℓ α₀ α τ_p_0 τ_p x hr
   obtain ⟨Q, y, hrQ, hsp, hH⟩ := Value.strictView_mbSpine_m443A hr
-  rcases h Q ℓ α₀ α τ_p_0 τ_p y hrQ hg with hns | hi
-  · exact .inl fun hs => hns (hsp hs)
-  · obtain ⟨b, hb, hfb⟩ := Value.insideFoldedHidingChainAlong_iff_m443A.mp hi
-    exact .inr (Value.insideFoldedHidingChainAlong_iff_m443A.mpr ⟨b, hb, hH b hfb⟩)
+  have h0 := h Q ℓ α₀ α τ_p_0 τ_p y hrQ
+  have htr : ∀ {b}, ¬ w.FoldedSpineAlong Q ∨ w.InsideFoldedHidingChainAlong E Q b →
+      ¬ w.strictView.FoldedSpineAlong P ∨ w.strictView.InsideFoldedHidingChainAlong E P b := by
+    intro b hwb
+    rcases hwb with hns | hi
+    · exact .inl fun hs => hns (hsp hs)
+    · obtain ⟨b', hb', hfb⟩ := Value.insideFoldedHidingChainAlong_iff_m443A.mp hi
+      exact .inr (Value.insideFoldedHidingChainAlong_iff_m443A.mpr ⟨b', hb', hH b' hfb⟩)
+  exact ⟨fun hg => htr (h0.1 hg), fun a ha hg => htr (h0.2 a ha hg)⟩
 
 end BorrowCheck.LLBCA
 
@@ -553,14 +575,17 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- Proof-only (round m443A, `reports/bc3-wA-m443.md`): **the caller's own frame off the folded
     spine after a call** — at a named binding `u` of the caller's frame after a call made in `Γ`
-    from `Ω` (reaching `Ω'`), for every set `G` of the caller's live lifetimes such that the rest
-    `Γ.live \ G` is the initial lifetime of no mutable borrow of `Ω` and starts no anchor pair of
-    `Ω`: a mutable borrow of `u` whose initial lifetime is neither in `G` nor reached from `G` in
-    `Ω'` is off `u`'s folded spine or inside a folded value hiding its chain in `Ω'`. Read by
-    Eval-CallPtr at `G = Γ.live` (the CallPtr's `γ` is the rest): the new subjects of the
-    `End {γ}` sit at no pinnable position at the End's entry. -/
+    from `Ω` (reaching `Ω'`), for every set `G` of the caller's live lifetimes containing
+    `Γ.frozen` such that the rest `Γ.live \ G` is neither the initial lifetime nor the view of
+    any mutable borrow of `Ω` and starts no anchor pair of `Ω`: a mutable borrow of `u` whose
+    initial lifetime or view is neither in `G` nor reached from `G` in `Ω'` is off `u`'s folded
+    spine or inside a folded value hiding its chain in `Ω'`. Read by Eval-CallPtr at `G = Γ.live`
+    (the CallPtr's `γ` is the rest): the new subjects of the `End {γ}` sit at no pinnable
+    position at the End's entry. -/
 def CallerMbSyn_m443A (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
-  ∀ G : Finset Lifetime, G ⊆ Γ.live → (∀ a ∈ Γ.live \ G, Ω.AvoidsInitB_m443A a) →
+  ∀ G : Finset Lifetime, G ⊆ Γ.live → Γ.frozen ⊆ G →
+    (∀ a ∈ Γ.live \ G, Ω.AvoidsInitB_m443A a) →
+    (∀ a ∈ Γ.live \ G, Ω.AvoidsViewB a) →
     (∀ p ∈ Ω.anchors, p.1 ∉ Γ.live \ G) →
     u.MbSynV_m443A (fun a => a ∉ G ∧ a ∉ Ω'.reach G) Ω'
 

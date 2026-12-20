@@ -65,12 +65,12 @@ theorem Env.varPayload_notClass_m42 {Γ : BC.LftCtx} {Ω₀ t : Env} {π : Path}
       ¬ Env.OuterGateClass (Env.G2Gate Γ Ω₀) t π α₀ α := by
   obtain ⟨⟨hf, hnh⟩, hview⟩ := h
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rintro ⟨hc | ⟨-, hc⟩, -⟩
+  · rintro ⟨hc | ⟨-, hc, -⟩, -⟩
     · exact hnh (List.mem_toFinset.mp (Finset.mem_sdiff.mp hc).1)
     · exact hc (Finset.mem_union_left _ hf)
   · rintro ⟨-, hh, -⟩
     exact hnh (List.mem_toFinset.mp hh)
-  · rintro ⟨-, -, a, rfl, ha⟩
+  · rintro ⟨-, -, a, rfl, -, ha⟩
     exact ha (hview a rfl).1
   · rintro ⟨-, hh, -⟩
     exact hnh hh

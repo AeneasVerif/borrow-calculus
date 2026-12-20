@@ -30,14 +30,14 @@ variable {D : BC.DeclCtx}
 theorem Env.SimInvariant.loansLandedEC_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {held : List Value}
     {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.LoansLandedHS_m65D D Γ (Env.consAnonList held Ω) :=
-  Env.loansLandedHS_of_outer_m65D h.core.wellFormedAndLive.toWellFormed h.hiddenWf
+  Env.loansLandedHS_of_outer_m65D h.core.wellFormedAndLive.toWellFormed h.hiddenWf h.upWf
     h.loansLandedOuter
 
 /-- **`promise_landed` of the current frame, derived (LL-HS/EC).** -/
 theorem Env.SimInvariant.promiseLandedEC_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.PromiseLandedInvHS_m65D D Γ (Env.consAnonList held Ω) :=
-  Env.promiseLandedInvHS_of_outer_m67D h.core.wellFormedAndLive.toWellFormed h.hiddenWf
+  Env.promiseLandedInvHS_of_outer_m67D h.core.wellFormedAndLive.toWellFormed h.hiddenWf h.upWf
     h.promiseLandedOuter
 
 /-- No held value: the restated `held_promise_landed` is vacuous. -/
@@ -56,7 +56,7 @@ theorem Env.SimInvariant.toEC_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH,
     Env.HeldLoansLandedHS_m65D.nil D Γ Ω,
     Env.HeldPromiseLandedHS_m65D.nil_m90I D Γ Ω, h.fksViewHidUnprot, h.outerUnexposed,
-    h.outerNFSyn, h.outerMbSyn, h.rbHiddenEq⟩
+    h.outerNFSyn, h.outerMbSyn, h.rbHiddenEq, h.upWf, h.curHiddenPinned2V, h.heldHiddenPinned2V⟩
 
 /-- **`Env.SimInvariantEC_m68D` gives `sim_inv`** (any held list; the stored outer clauses are the
     second conjuncts of the EC clauses). -/
@@ -67,7 +67,8 @@ theorem Env.SimInvariantEC_m68D.toSimInv_m90I {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     h.anchorsAcyclic, h.frozenKillSteps2, h.pmbAnchorsHidden, h.phiFoldExists, h.outerProtForms,
     h.frozenKillStepsRef, h.hiddenWfHeld, h.promiseLandedHS.2, h.loansLandedHS.2,
     h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH, ⟨⟩, ⟨⟩, h.fksViewHidUnprot,
-    h.outerUnexposed, h.outerNFSyn, h.outerMbSyn, h.rbHiddenEq⟩
+    h.outerUnexposed, h.outerNFSyn, h.outerMbSyn, h.rbHiddenEq, h.upWf, h.curHiddenPinned2V,
+    h.heldHiddenPinned2V⟩
 
 /-- **At a realized state with no held value, the old landing clauses hold** (what a call entry
     reads; `Env.LoansLandedHS_m65D.toOld`, `Env.PromiseLandedInvHS_m65D.toOld`). -/

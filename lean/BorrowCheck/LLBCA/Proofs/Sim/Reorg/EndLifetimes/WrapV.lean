@@ -190,7 +190,7 @@ theorem Env.CrossNonSubj_m230I.cross_m350B {Γ : BC.LftCtx} {Ω : Env} {π q : P
     (¬ Env.FksSubject Γ Ω q β₀ ∧ ¬ Ω.OutsideCurFrame q) ∨ Ω.InsideFoldedHidingChain q β₀ := by
   by_cases hh : β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω
   · obtain ⟨h₁, h₂⟩ := Finset.mem_sdiff.mp hh
-    exact .inr (hcf q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr (List.mem_toFinset.mp h₁) h₂)
+    exact .inr ((hcf q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr).1 (List.mem_toFinset.mp h₁) h₂)
   · exact .inl ⟨fun hs => hs.elim hh fun ho => hcur ho.1, hcur⟩
 
 /-- **A mutable borrow at a loan spine is a counted one** (round m424A, K6-UP of
@@ -1347,8 +1347,11 @@ theorem Env.FrozenKillStepsHeld2.vmlWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         (¬ Ω.OutsideCurFrame q ∧ Ω.InsideFoldedHidingChain q α₀)) :
     Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hu
   have hM := hf.main
   have hO := hf.outer
   have hnvb : ∀ T : PathElems, ¬ Ω.VisiblePath (π ++ T) := by
@@ -1367,7 +1370,7 @@ theorem Env.FrozenKillStepsHeld2.vmlWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     rw [← hlen]
     exact h
   refine .of_parts (fun q ℓ α₀ α τ0 τp w hx hnv hc hhc => ?_)
-    (fun q ℓ α₀ a τ0 τp w ⟨hx, hnv, ho, hh, hfz⟩ => ?_)
+    (fun q ℓ α₀ a τ0 τp w ⟨hx, hnv, ho, hh, hha, hfz⟩ => ?_)
   · rcases EnvWrite.insertVml_back hr hw hx with ⟨T, rfl, hx₀, hIFH, hIFNH⟩ |
       ⟨hq, w₀, hx₀, hw₀⟩
     · have hc₀ := Env.wrapAt_subject (q' := π ++ T) hhid hP' hlen rfl hc
@@ -1404,9 +1407,11 @@ theorem Env.FrozenKillStepsHeld2.vmlWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       · exact absurd hl' Env.not_revealablePathHeld_zero
   · rcases EnvWrite.insertVml_back hr hw hx with ⟨T, rfl, hx₀, -, -⟩ | ⟨hq, w₀, hx₀, hw₀⟩
     · rw [hK]
-      exact hO _ ℓ α₀ a τ0 τp w ⟨hx₀, hnvb T, hout' _ ho, by rwa [hhid] at hh, hfz⟩
+      exact hO _ ℓ α₀ a τ0 τp w
+        ⟨hx₀, hnvb T, hout' _ ho, by rwa [hhid] at hh, by rwa [hhid] at hha, hfz⟩
     · obtain ⟨hpi, -, -, -⟩ := Env.posKept_of_write hw q hq
-      have hO₀ := hO q ℓ α₀ a τ0 τp w₀ ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh, hfz⟩
+      have hO₀ := hO q ℓ α₀ a τ0 τp w₀
+        ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh, by rwa [hhid] at hha, hfz⟩
       rw [hK]
       rcases hw₀ with rfl | ⟨P₂, hπ, hwr⟩
       · exact hO₀
@@ -1724,10 +1729,13 @@ theorem Env.KillCarry.outerVmlAnch_m350B {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hh : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have ha : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors :=
     hw.anchors_iff_of_folds hr (by simp only [Value.folds])
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    rw [hΩ']
+    rfl
   have hK : Env.hctx Γ Ω = Env.hctx Γ Ω' :=
-    Env.hctx_congr (fun a => by rw [hh]) (fun q => (ha q).symm)
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => (ha q).symm) hu.symm
   have hW : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) ha
+    Env.hctx_congr (fun a => by rw [hh]) ha hu
   have hΘ := Env.hctx_le_thaw Γ Ω
   /- the anchor carry: the given anchor step -/
   have hanch : Env.AnchCarryP_m155I L Ω Ω' := by
@@ -1969,6 +1977,8 @@ theorem Env.ExitWrapVStepAct.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   · by_cases ho : (Ω.update i out).outFrames = Ω.outFrames
     · exact Call.Env.KillCarry.of_outFrames_eq ho (fun a h => by rwa [hh] at h)
         (fun p hp => by rwa [ha])
+        (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+          (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩))
     · exact (hres₂ ho).2.2 L Φ hL
   · exact Env.TrackedUncrossable.envWrite_insert hP3 hEr hew rfl
       (fun e d hd => by
@@ -2155,6 +2165,8 @@ theorem Env.ExitWrapVStepFld_m350B.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   · by_cases ho : (Ω.update i out).outFrames = Ω.outFrames
     · exact Call.Env.KillCarry.of_outFrames_eq ho (fun a h => by rwa [hh] at h)
         (fun p hp => by rwa [ha])
+        (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+          (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩))
     · exact (hres₂ ho).2.2 L Φ hL
   · exact Env.TrackedUncrossable.envWrite_insert hP3 hEr hew rfl
       (fun e d hd => by

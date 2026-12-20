@@ -293,7 +293,10 @@ theorem Env.FrozenKillStepsHeld2.deadWrapWrite {D : BC.DeclCtx} {Δ : TyVarCtx} 
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     obtain ⟨-, -, rfl⟩ := hw
     exact Env.curFrame_bindings_length_update _ _ _
-  refine hf.keptOn hhid hanc hlen (fun q ℓ α₀ α τ0 τp w w₀ hr₁ hr₀ => ?_) hfr
+  have hU : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
+  refine hf.keptOn hhid hanc hlen (fun q ℓ α₀ α τ0 τp w w₀ hr₁ hr₀ => ?_) hfr hU
   refine Env.posKept_of_write hw q fun e S hq => ?_
   subst hq
   obtain ⟨d₁, hd₁, hrd₁⟩ := EnvRead.split hr₁
@@ -346,7 +349,7 @@ theorem Env.FksAt.insertDW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     change v.VisibleAlong (π.projs ++ T'') at hvis
     exact ((Read.visibleAlong_append hrd _).mp hvis).1
   have hF := hold _ ℓ α₀ α τ_p_0 τ_p w hx₀
-  refine ⟨fun hnv hsub hnc => ?_, fun a ha' hnv hout hnh hfr => ?_⟩
+  refine ⟨fun hnv hsub hnc => ?_, fun a ha' hnv hout hnh hha hfr => ?_⟩
   · have hsub₀ := Env.wrapAt_subject (q' := π ++ T'') hh hP' hlen rfl hsub
     have hnc₀ : ¬ Ω.InsideFoldedHidingChain (π ++ T'') α₀ := fun hi =>
       hnc (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
@@ -360,7 +363,7 @@ theorem Env.FksAt.insertDW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact (Env.not_revealablePath_below_deadWrap hdw hw.read_written .bot T'' hr').elim
     · exact (Env.not_revealablePathHeld_zero hr').elim
   · rw [hK]
-    refine hF.2 a ha' hnv₀ ?_ (by rw [← hh]; exact hnh) hfr
+    refine hF.2 a ha' hnv₀ ?_ (by rw [← hh]; exact hnh) (by rw [← hh]; exact hha) hfr
     unfold Env.OutsideCurFrame at hout ⊢
     rw [hlen] at hout
     exact hout
@@ -653,7 +656,7 @@ theorem Env.CrossNonSubj_m230I.fksAt_m243A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   rcases hsub with hhu | ⟨hout, -⟩
   · rw [hh, hP] at hhu
     obtain ⟨hβ₀h, hβ₀p⟩ := Finset.mem_sdiff.mp hhu
-    exact hni (hifhc (hcf q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr (List.mem_toFinset.mp hβ₀h) hβ₀p))
+    exact hni (hifhc ((hcf q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr).1 (List.mem_toFinset.mp hβ₀h) hβ₀p))
   · exact hcur (hcfo hout)
 
 /-- (CF) at a position gives (CF) at every prefix of it (the borrows strictly above the prefix are
@@ -662,9 +665,8 @@ theorem Env.CrossNonSubj_m230I.prefix_m243A {Γ : BC.LftCtx} {Ω : Env} {i : Nat
     {P' P S : PathElems} (h : Env.CrossNonSubj_m230I Γ Ω ⟨i, P'⟩) (hP : P' = P ++ S) :
     Env.CrossNonSubj_m230I Γ Ω ⟨i, P⟩ := by
   subst hP
-  intro q S' ℓ β₀ β' σ_0 σ u₀ hq hS' hr hh hp
-  refine h q (S' ++ S) ℓ β₀ β' σ_0 σ u₀ ?_ (fun he => hS' (List.append_eq_nil_iff.mp he).1) hr hh
-    hp
+  intro q S' ℓ β₀ β' σ_0 σ u₀ hq hS' hr
+  refine h q (S' ++ S) ℓ β₀ β' σ_0 σ u₀ ?_ (fun he => hS' (List.append_eq_nil_iff.mp he).1) hr
   obtain ⟨qp, qs⟩ := q
   have h₁ : i = qp := congrArg Path.pos hq
   have h₂ : P = qs ++ S' := congrArg Path.projs hq
@@ -705,8 +707,13 @@ theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
     h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
+  have hU : Ω'.upConstraints = Ω.upConstraints := by
+    rcases h with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩
+    · rfl
+    · rfl
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hU
   obtain ⟨hft, hvar, hpre', hcore, π, n₀, d₀, hrπ, hwπ, hdw₀, hcb, hnvπ⟩ :
       Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ {ρ : Path} {name : String} {w : Value},
@@ -887,6 +894,9 @@ theorem Env.ExitWrapDRStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   · by_cases hout : Ω'.outFrames = Ω.outFrames
     · exact Call.Env.KillCarry.of_outFrames_eq hout (fun a h => by rw [hh] at h; exact h)
         (fun p hp => by rw [ha]; exact hp)
+        (Env.hctx_up_of_sub (by obtain ⟨-, -, rfl⟩ := hwπ; exact Finset.Subset.refl _)
+          (fun a ha' => .inl (by rw [hh]; exact ha'))
+          (fun _ _ hl hnh => ⟨hl, fun h => hnh (by rw [hh] at h; exact h)⟩))
     · exact hkc hout L Φ hL
   · rcases hdw₀ with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
     · exact hT.envWrite_leaf hwπ (fun e Y h => by simp [Value.BoxBorrowIteAlong] at h)

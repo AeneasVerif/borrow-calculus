@@ -57,7 +57,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     pair predicate whose initial lifetimes are hidden at the source, in every context above `Θc`,
     at every depth, the outer-view clauses are carried. -/
 def Env.VCarryG_m314 (D : BC.DeclCtx) (Δ : TyVarCtx) (Θc : LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ (Pr : Lifetime → Lifetime → Prop), (∀ α₀ a, Pr α₀ a → α₀ ∈ Ω.hidden) →
+  ∀ (Pr : Lifetime → Lifetime → Prop), (∀ α₀ a, Pr α₀ a → α₀ ∈ Ω.hidden ∨ a ∈ Ω.hidden) →
     ∀ Θ : LftCtx, BC.Ctx.Le Θc Θ → ∀ d : Nat,
       Call.Env.CallerKillStepsV D Δ Pr Θ (Env.outFrames^[d] Ω) →
       Call.Env.CallerKillStepsV D Δ Pr Θ (Env.outFrames^[d] Ω')
@@ -78,8 +78,8 @@ theorem Env.VCarryG_m314.toX {Γ : LftCtx} {Ω Ω' : Env}
   refine h _ (fun α₀ a hp => ?_) _ ((Env.hctx_le_thaw Γ Ω).trans (BC.Ctx.Le.kill_self _ x)) d
     (hX x)
   cases x with
-  | none => exact List.mem_toFinset.mp (hS hp.1)
-  | some y => exact List.mem_toFinset.mp (hS hp.2)
+  | none => exact .inr (List.mem_toFinset.mp (hS hp))
+  | some y => exact .inl (List.mem_toFinset.mp (hS hp.2))
 
 theorem Env.VCarryG_m314.of_outFrames {Θc : LftCtx} {Ω Ω' : Env}
     (hout : Ω'.outFrames = Ω.outFrames) : Env.VCarryG_m314 D Δ Θc Ω Ω' :=
@@ -94,11 +94,12 @@ theorem Env.VCarryX_m314.of_outFrames {Θ : LftCtx} {Ω Ω' : Env}
     context are those of the source. -/
 theorem Env.RCarryF_m297A.of_vCarryX_m314 {L : Finset Lifetime} {Γ : LftCtx} {Ω Ω' : Env}
     (hhid : Ω'.hidden = Ω.hidden) (hanc : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors)
-    (h : Env.VCarryX_m314 D Δ (Env.hctx Γ.thaw Ω) Ω Ω') :
+    (h : Env.VCarryX_m314 D Δ (Env.hctx Γ.thaw Ω) Ω Ω')
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.RCarryF_m297A D Δ L Γ Ω Γ Ω' := by
   intro k F _ hX
   have hK : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hhid]) hanc
+    Env.hctx_congr (fun a => by rw [hhid]) hanc hu
   rw [Env.reach_congr_anchors_m262B hanc F, hhid, hK]
   exact h _ _ (Env.reach_subset_hidden Ω F) k hX
 
@@ -156,15 +157,50 @@ theorem Env.CallerKillStepsV.foldWrapHid_m311I {Pr : Lifetime → Lifetime → P
       (fun P₁ P₂ ℓ α₀ a τ_p_0 τ_p w w' hP h₁ h₂ hpr G hG =>
         hkept hcur P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP h₁ h₂ (hPr α₀ a hpr) G hG) hΘ
 
-/-- **The WRAP's crossing record carries the reach-tracked clauses** ((K3) at the record). -/
-theorem Env.WrapCrossHid_m311.vCarryG_m314 {Γ : LftCtx} {Ω Ω' : Env}
-    (h : Env.WrapCrossHid_m311 D Δ Γ Ω Ω') : Env.VCarryG_m314 D Δ (Env.hctx Γ Ω) Ω Ω' := by
+/-- **The WRAP's crossing record carries the reach-tracked clause family** ((K3) at the record). -/
+theorem Env.WrapCrossHid_m311.vCarryX_m314 {Γ : LftCtx} {Ω Ω' : Env}
+    (h : Env.WrapCrossHid_m311 D Δ Γ Ω Ω') :
+    Env.VCarryX_m314 D Δ (Env.hctx Γ.thaw Ω) Ω Ω' := by
   obtain ⟨i, x, root, out, Q, T, n, hd, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', hget, hrK, hwK,
     hrc, hwP, hkept, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
-  intro Pr hPr Θ hΘ d hcl
-  exact Env.CallerKillStepsV.foldWrapHid_m311I hk (.base hl hrK) (.base hl hwK rfl) hrc hwP hPr
-    hkept hΘ d hcl
+  intro S H hS d hX x₀
+  cases x₀ with
+  | none =>
+      refine Call.Env.CallerKillStepsV.iterate_write (π := ⟨i, Q⟩) d (.base hl hrK)
+        (.base hl hwK rfl)
+        (fun _ => by rw [Value.toBC_fold_content hd vs]; exact BC.Subtype.refl' _)
+        (.inr (by rw [Value.toBC_fold_content hd vs])) (fun π' hp hq _ => ?_) (hX none)
+      obtain ⟨hr', hw'⟩ := Call.EnvWrite.iterate_outFrames_at (π := ⟨i, Q⟩) (.base hl hrK)
+        (.base hl hwK rfl) d hp hq
+      obtain ⟨p', Q'⟩ := π'
+      change Q' = Q at hq
+      subst hq
+      change p' + Call.Env.outOffset d Ω = i at hp
+      by_cases hlt : p' < (Env.outFrames^[d] Ω).curFrame.bindings.length
+      · exact Call.Env.CallerKillStepsVBelow.of_lt_curFrame
+          (by rw [Call.EnvWrite.curFrame_length_eq hw']; exact hlt)
+      · have hoff : Call.Env.outOffset (d + 1) Ω ≤ i := by
+          rw [Call.Env.outOffset_succ_iterate]
+          omega
+        have hcur : Ω.curFrame.bindings.length ≤ i :=
+          le_trans (Env.curFrame_le_outOffset_succ_m311I d Ω) hoff
+        intro S' ℓ α₀ a τ_p_0 τ_p w hx hnv hout hpr
+        obtain ⟨_, w₀, hx₀, hnv₀, hout₀, -, -, hcase⟩ :=
+          Call.EnvWrite.wrapAt_back hk hr' hw' hrc hwP hx hnv
+        have h₀ := hX none _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ (hout₀ hout) hpr
+        rcases hcase with rfl | ⟨P₁, P₂, hP', hr₁, hw₁⟩
+        · exact h₀
+        · exact HasType.mono ((Env.hctx_le_thaw Γ Ω).kill (some a))
+            ((hkept hcur P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w₀ w hP' hr₁ hw₁).2 a rfl
+              (List.mem_toFinset.mp (hS hpr))
+              (HasType.mono ((Env.hctx_thaw_le Γ Ω).kill (some a)) h₀))
+  | some y =>
+      exact Env.CallerKillStepsV.foldWrapHid_m311I hk (.base hl hrK) (.base hl hwK rfl) hrc hwP
+        (fun _ _ hp => List.mem_toFinset.mp (hS hp.2))
+        (fun hcur P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hh =>
+          (hkept hcur P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂).1 hh)
+        ((Env.hctx_le_thaw Γ Ω).trans (BC.Ctx.Le.kill_self _ (some y))) d (hX (some y))
 
 /-- **A zero-crossing retyped WRAP has the crossing record** (nothing is crossed). -/
 theorem Env.WrapStepRt_m171C.wrapCrossHid_m314 {Γ : LftCtx} {Ω Ω' : Env}
@@ -173,7 +209,7 @@ theorem Env.WrapStepRt_m171C.wrapCrossHid_m314 {Γ : LftCtx} {Ω Ω' : Env}
     -, hrK, hwK, -, -, -, hrc, hwP, -, -, -, -, -, -, hz, rfl⟩ := h
   exact ⟨i, x, root, out, Q, T, n, some (αs, θ₀), τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, f', hget,
     hrK, hwK, hrc, hwP,
-    fun _ P₁ P₂ ℓ α₀ α τ_p_0 τ_p w _ hPe h₁ _ _ => absurd h₁ (hz P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hPe),
+    fun _ P₁ P₂ ℓ α₀ α τ_p_0 τ_p w _ hPe h₁ _ => absurd h₁ (hz P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hPe),
     rfl⟩
 
 /-- **A tested leaf WRAP has the crossing record** ((K): every crossed borrow keeps its typing in
@@ -184,19 +220,23 @@ theorem Env.WrapStepLeaf_m195B.wrapCrossHid_m314 {Γ : LftCtx} {Ω Ω' : Env}
     hwK, -, hrc, hwP, ⟨-, -, -, -, hK⟩, rfl⟩ := h
   exact ⟨i, x, root, out, Q₀, T, n, some (αs, θ₀), τs, vs, ηs, none, φ, k, hk, W, c, τ_b, f',
     hget, hrK, hwK, hrc, hwP,
-    fun _ P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ _ G _ ht =>
-      hK P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂) G ht,
+    fun _ P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ =>
+      ⟨fun _ G _ ht =>
+          hK P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂) G ht,
+        fun a _ _ ht =>
+          hK P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂) _ ht⟩,
     rfl⟩
 
 /-! ### Rewrites below a content container -/
 
 /-- Proof-only (round m314A): **the crossing transfer at `Θ` of the borrows of `f` with an initial
-    lifetime in `H` crossed by the write `f ↦ f'` of `nv` at `P`**. -/
+    lifetime or view in `H` crossed by the write `f ↦ f'` of `nv` at `P`**. -/
 def Value.HidCrossT_m314 (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : LftCtx) (H : List Lifetime)
     (f f' nv : Value) (P : PathElems) : Prop :=
   ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w w' : Value), P = P₁ ++ .deref :: P₂ → Read f P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    Write w P₂ nv w' → Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') → α₀ ∈ H →
+    Write w P₂ nv w' → Read f' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
+    (α₀ ∈ H ∨ ∃ a, α = some a ∧ a ∈ H) →
     Value.CrossTransfer D Δ Θ w w' τ_p
 
 /-- **The crossing fact of a write below a content container, for any family of kept contexts**
@@ -309,8 +349,9 @@ theorem Env.vCarryG_container_m314 {Θc : LftCtx} {Ω : Env} {p : Nat} {Q P : Pa
     have hcr := Value.containerCrossG_m314
       (Tr := fun b β G => (∃ a, β = some a ∧ Pr b a) ∧ BC.Ctx.Le Θc G) hrK hct hKc hwK hwP
       fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ h₁' G hG ht => by
-        obtain ⟨⟨a, -, hpr⟩, hle⟩ := hG
-        exact hbelow hcur P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ h₁' (hPr α₀ a hpr) G hle ht
+        obtain ⟨⟨a, rfl, hpr⟩, hle⟩ := hG
+        exact hbelow hcur P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hPe h₁ h₂ h₁'
+          ((hPr α₀ a hpr).imp_right fun ha => ⟨a, rfl, ha⟩) G hle ht
     exact hstep Pr Θ _ _ π'.pos hcl hl' hw' hΘ
       (fun R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR h₁ h₂ htr G hG ht =>
         hcr R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR h₁ h₂ G ⟨htr, hG⟩ ht) π'
@@ -486,7 +527,10 @@ theorem Env.crossHidKept_of_guard176_m314 {Γ : LftCtx} {Ω : Env} {root : Value
   rcases (hg P₁ (.deref :: P₂) hPe (by simp)).2 with hgood | hfrz
   · exact (hgood vs[k] ℓ α₀ α τ_p_0 τ_p w w' hkc h₁ hr' G hle hty T_d hT hk').hasType hD hle
       hwf' (hre T_d hT hk') hr'
-  · exact absurd (Γ.frozenLive (hfrz vs[k] ℓ α₀ α τ_p_0 τ_p w hkc h₁).1) (hhw.not_live α₀ hhid)
+  · rcases hhid with hhid | ⟨a, rfl, hhid⟩
+    · exact absurd (Γ.frozenLive (hfrz vs[k] ℓ α₀ α τ_p_0 τ_p w hkc h₁).1) (hhw.not_live α₀ hhid)
+    · exact absurd (Γ.frozenLive ((hfrz vs[k] ℓ α₀ (some a) τ_p_0 τ_p w hkc h₁).2 a rfl))
+        (hhw.not_live a hhid)
 
 /-- The new field of a DEAD-RIGHT-F at depth is well formed, and the folded value's declaration
     has the field (the facts of `Env.FoldDeadRightAt.killCarry_guard_m188B`). -/
@@ -628,7 +672,11 @@ theorem Env.FoldDeadRightAtFH_m301B.rCarryF176_m314 {Γ : LftCtx} {i : Nat} {Ω 
     (hg : Ω.curFrame.bindings.length ≤ i → Env.DrOuterGuard176_m306B D Δ Γ i Ω Ω')
     (hhid : Ω'.hidden = Ω.hidden) (hanc : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors)
     (L : Finset Lifetime) : Env.RCarryF_m297A D Δ L Γ Ω Γ Ω' :=
-  Env.RCarryF_m297A.of_vCarryX_m314 hhid hanc (h.vCarryG176_m314 hinv hg).toX
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      _, _, _, _, _, _, _, rfl⟩ := h
+    exact Env.upConstraints_update _ _ _
+  Env.RCarryF_m297A.of_vCarryX_m314 hhid hanc (h.vCarryG176_m314 hinv hg).toX hu
 
 /-- **C-DRL (iii) with the reach-tracked carry**: `fold_pass_deadRightF_outer0_176_m306B` and the
     premise-free V2 carry of its step, for every family. -/
@@ -780,7 +828,7 @@ theorem Env.FoldPassMove.vCarryX_m314 {Γ₀ : LftCtx} {Ω Ω' : Env}
   cases h with
   | cur hout => exact Env.VCarryX_m314.of_outFrames hout
   | pin hr hw hnv => exact (Env.vCarryG_pin_m314 hr hw hnv).toX
-  | wrap _ hc => exact hc.vCarryG_m314.toX
+  | wrap _ hc => exact hc.vCarryX_m314
   | @norm i hn hg =>
       obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
         f', act, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hn
@@ -789,10 +837,10 @@ theorem Env.FoldPassMove.vCarryX_m314 {Γ₀ : LftCtx} {Ω Ω' : Env}
       · exact (Env.NormStepGuarded_m172A.vCarryG_m314 hinv (hg (Nat.le_of_not_lt hcur))).toX
   | deadRight hd hg => exact (hd.vCarryG_m314 hinv hg).toX
   | actWrap hA => exact hA.vCarryX_m314 hwf
-  | wrapRt hw => exact hw.wrapCrossHid_m314.vCarryG_m314.toX
+  | wrapRt hw => exact hw.wrapCrossHid_m314.vCarryX_m314
   | raise hr => exact hr.vCarryG_m314.toX
   | actWrapDR _ hK => exact hK.vCarryX_m314 hwf
-  | wrapLeaf hw => exact hw.wrapCrossHid_m314.vCarryG_m314.toX
+  | wrapLeaf hw => exact hw.wrapCrossHid_m314.vCarryX_m314
 
 /-- **The premise-free reach-tracked carry across one move of the fold pass** (round m314A, R4 of
     `reports/bc3-wI-m311.md`): the move keeps the hidden lifetimes and the anchor pairs
@@ -802,6 +850,7 @@ theorem Env.FoldPassMove.rCarryF_m311 {Γ₀ : LftCtx} {A : Lifetime → Prop} {
     (h : Env.FoldPassMove D Δ Γ₀ Ω Ω') (L : Finset Lifetime) :
     Env.RCarryF_m297A D Δ L Γ₀ Ω Γ₀ Ω' :=
   Env.RCarryF_m297A.of_vCarryX_m314 h0.2.2.2.2.1 h0.2.2.2.2.2.1 (h.vCarryX_m314 hinv)
+    h0.2.2.2.2.2.2.upConstraints_eq
 
 /-- **The premise-free reach-tracked carry across the states the fold pass reaches** (round
     m314A, R4): induction on `Env.FoldPassReach`, `sim_inv` at every reached state from the

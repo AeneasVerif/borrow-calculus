@@ -343,7 +343,7 @@ theorem Value.deadNode_R_or_DRA_m497B {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.L
     (`hdn`). Round m497B (P5a, CT-5 of `reports/bc3-wI-m495.md`): the field's LLBCα index need not be
     empty, only free of the hidden lifetimes `hid` (then the trigger's content is still compared at
     `∅`, `BC.LftSet.filterLe_sel_m495I`, and `Value.deadNode_R_or_DRA_m497B` runs at the index). -/
-def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (hid : List Lifetime) (root : Value)
+def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (Ω : Env) (root : Value)
     (W : PathElems) : Prop :=
   ∃ (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
     (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (k : Nat)
@@ -352,7 +352,9 @@ def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (hid : List Lifetime
     W = Q ++ .field k :: R ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
     (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧
-    (∀ η, some η ∈ Value.alphaAt G ∅ root Q → η ∉ hid) ∧ vs[k].StructAlong R ∧
+    (∀ η, some η ∈ Value.alphaAt G ∅ root Q →
+      η ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe G (some c.longer) (some η)) ∧
+    vs[k].StructAlong R ∧
     BC.Ty.StructAt F (PathElems.toBCS R) (.mutBorrow (BC.LftVar.ofOpt β) P C) ∧ BC.LftDead G β
 
 /-- Proof-only (round m409B): **the forgotten-above case of a walk trigger** at the path `W` of

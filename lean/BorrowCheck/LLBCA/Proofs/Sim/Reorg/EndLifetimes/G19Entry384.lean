@@ -23,7 +23,8 @@ variable {D : BC.DeclCtx}
     `kill(Γ, Α)^Ω` (round m384A; one binding of `Env.EndableOrNoHard.lift_hctx`, its first case). -/
 theorem Env.SimInvariant.endable_hctx_m384A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {x : String} {v : Value}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) {x : String} {v : Value}
     (hmem : (BC.Binder.named x, v) ∈ Ω.curFrame.bindings) (h : v.Endable D Δ (Γ.kill Alpha)) :
     v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -32,13 +33,14 @@ theorem Env.SimInvariant.endable_hctx_m384A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
     have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
     exact hhw.not_live
+  have hupΩ : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hhw : Env.HiddenWfEnd Γ Alpha Ω :=
     (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha
-      (hinv.anchorsContained_end hX Alpha)
+      (hinv.anchorsContained_end hX hupΩ Alpha hup_live)
   have hmemΩ : (BC.Binder.named x, v) ∈ Ω.bindings := by
     rw [Env.bindings_eq_curFrame_append]
     exact List.mem_append_left _ hmem
-  have hwfv := (hinv.wellFormed_killSet hgroup).bindingsWf _ hmemΩ
+  have hwfv := (hinv.wellFormed_killSet hgroup hup_live).bindingsWf _ hmemΩ
   have hfree : ∀ a ∈ Ω.hidden, a ∉ v.toBC.lifetimes := fun a ha hm => by
     have hin : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hm⟩
@@ -61,10 +63,11 @@ theorem Env.SimInvariant.endable_hctx_m384A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     so `ReorgEnd.NonEndableCurRoot_m376A` fails. -/
 theorem Endable.g19RunIfHard_m384A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (h : Endable D Δ (Γ.kill Alpha) Ω) : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω := by
   rintro ⟨pos, x, r₀, hget, hne⟩
   have hmem : (BC.Binder.named x, r₀) ∈ Ω.curFrame.bindings := List.mem_of_getElem? hget
   exfalso
-  exact hne (hinv.endable_hctx_m384A hgroup hmem (h hmem))
+  exact hne (hinv.endable_hctx_m384A hgroup hup_live hmem (h hmem))
 
 end BorrowCheck.LLBCA

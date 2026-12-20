@@ -42,13 +42,13 @@ private theorem read_write_same {v w : Value} {P : PathElems}
 private theorem update_same {Ω : Env} {i : Nat} {v : Value}
     (h : Ω.lookup i = some v) : Ω.update i v = Ω := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es generalizing i with
       | nil => rfl
       | cons e es ih =>
           cases e with
           | frame =>
-              exact congrArg (fun Ω : Env => Env.mk (.frame :: Ω.elems))
+              exact congrArg (fun Ω : Env => Env.mk (.frame :: Ω.elems) U)
                 (ih (by simpa [Env.lookup] using h))
           | binding b w =>
               cases i with
@@ -57,7 +57,7 @@ private theorem update_same {Ω : Env} {i : Nat} {v : Value}
                   subst w
                   rfl
               | succ i =>
-                  exact congrArg (fun Ω : Env => Env.mk (.binding b w :: Ω.elems))
+                  exact congrArg (fun Ω : Env => Env.mk (.binding b w :: Ω.elems) U)
                     (ih (by simpa [Env.lookup] using h))
 
 /-- Writing back the value just read leaves the root unchanged. -/

@@ -300,6 +300,7 @@ theorem EnvWrite.visible_currentRefine
     (hinitial : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
     (hcurrent : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ' τ)
     (hlive : τ'.ValidLifetimes Γ)
+    (hlft : τ'.lifetimes ⊆ τ.lifetimes)
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω')
     (hvf : Env.VarPayloadsFrozen Γ Ω) :
     Refine D Δ Γ Ω Ω' := by
@@ -356,7 +357,7 @@ theorem EnvWrite.visible_currentRefine
         (Write.spineFixed hw fun _ hr' => by
           cases hrd.det hr'
           exact Value.SpineFixed.shrBorrow_leaf)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         have hn := Env.binder_of_findVarPos hfind hget
         rw [hn] at hAnon
@@ -390,6 +391,14 @@ theorem EnvWrite.visible_currentRefine
         rw [Write.varPayloads_eq_of_no_var hrd hw hs.toWriteRead.var_not_mem
           (by simp only [Call.varPayloads])] at hm
         exact hvf.read hroot w hm
+      · intro z hzo
+        rcases Finset.mem_union.mp (hw.toBC_lifetimes_subset hzo) with hzr | hzn
+        · exact hzr
+        · have hzn' : α = some z ∨ z ∈ τ'.lifetimes := by
+            simpa [Value.toBC, BC.Ty.lifetimes] using hzn
+          rcases hzn' with hα | hzl
+          · exact hs.toBC_lifetimes_subset (by simp [Value.toBC, BC.Ty.lifetimes, hα])
+          · exact hs.toBC_lifetimes_subset (by simp [Value.toBC, BC.Ty.lifetimes, hlft hzl])
 
 /-- `Ty.PlaceProj.write_constructor_refinement` for any match target. -/
 theorem _root_.BorrowCheck.BC.Ty.PlaceProj.write_target_refinement
@@ -459,8 +468,38 @@ theorem EnvWrite.visible_current_target_refines
       (fun x hx hm => hhw.not_live x hx (BC.Ty.lifetimes_allLive hlive x hm))
       (fun x hx hm => hhw.not_live x hx (BC.Ty.lifetimes_allLive hτ x hm)) hwτ'.toL
       (BC.Ty.WellFormed.closed _ hwτ') (BC.Ty.WellFormed.closed _ hborrowWf.2.2.2) hcurrent
+  have hlft : τ'.lifetimes ⊆ τ.lifetimes := by
+    rcases htgt with ⟨αs, τs, rfl, rfl, -⟩ | ⟨τs, W, υs, rfl, hlk, rfl⟩
+    · refine hacc.write_lifetimes_subset hwr fun a ha => ?_
+      let Γ₀ : BC.LftCtx :=
+        { live := (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes,
+          frozen := ∅, constraints := ∅,
+          frozenLive := fun _ h => absurd h (Finset.notMem_empty _),
+          liveValid := fun _ h => absurd h (Finset.notMem_empty _) }
+      have hadt : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).ValidLifetimes Γ₀ :=
+        BC.Ty.allValidLifetimes_iff_lifetimes.mpr fun _ h => h
+      have hcons : (BC.Ty.cons T c τs (T_d.fieldTypes c αs τs)).ValidLifetimes Γ₀ := by
+        rw [BC.Ty.ValidLifetimes_cons]
+        intro σ hσ
+        exact BC.TypeDecl.fieldTypes_allLive
+          (fun _ hα => BC.LftValidV_ofOpt.mp ((BC.Ty.ValidLifetimes_adt.mp hadt).1 _
+            (List.mem_map_of_mem hα)))
+          (BC.Ty.ValidLifetimes_adt.mp hadt).2 c hσ
+      exact BC.Ty.allValidLifetimes_iff_lifetimes.mp hcons a ha
+    · refine hacc.write_lifetimes_subset hwr fun a ha => ?_
+      let Γ₀ : BC.LftCtx :=
+        { live := (BC.Ty.variants T τs W).lifetimes,
+          frozen := ∅, constraints := ∅,
+          frozenLive := fun _ h => absurd h (Finset.notMem_empty _),
+          liveValid := fun _ h => absurd h (Finset.notMem_empty _) }
+      have hvar : (BC.Ty.variants T τs W).ValidLifetimes Γ₀ :=
+        BC.Ty.allValidLifetimes_iff_lifetimes.mpr fun _ h => h
+      have hcons : (BC.Ty.cons T c τs υs).ValidLifetimes Γ₀ := by
+        rw [BC.Ty.ValidLifetimes_cons]
+        exact BC.Ty.ValidLifetimes_variants.mp hvar υs (BC.Variants.lookup_mem hlk)
+      exact BC.Ty.allValidLifetimes_iff_lifetimes.mp hcons a ha
   have href := hwrite.visible_currentRefine hwf hhw hinv.closedCycles hfind hborrow hspine
-    hprepared hcurrentH hlive (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
+    hprepared hcurrentH hlive hlft (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   exact ⟨href, href.preserves hinv⟩
 
 theorem EnvWrite.visible_current_constructor_refines

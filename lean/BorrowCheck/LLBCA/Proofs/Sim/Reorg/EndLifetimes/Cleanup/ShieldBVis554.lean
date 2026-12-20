@@ -66,8 +66,8 @@ theorem BC.SubtypeTF.nodeSL_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env)
       ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
         (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
         BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-        (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.HUC_m544 Ω α₀ t →
-          BC.LftSet.Good_m536C Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Ω α₀ t₁) ∧
+        (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.HUC_m544 Γ Ω α₀ t →
+          BC.LftSet.Good_m536C Γ Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Γ Ω α₀ t₁) ∧
         BC.SubtypeTF.NodeSLCore_m554B D Δ Γ Α₁ a τ t₁
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, t, Α, hn, h => by
@@ -75,8 +75,8 @@ theorem BC.SubtypeTF.nodeSL_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env)
           ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
             (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
             BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-            (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.HUC_m544 Ω α₀ t →
-              BC.LftSet.Good_m536C Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Ω α₀ t₁) ∧
+            (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.HUC_m544 Γ Ω α₀ t →
+              BC.LftSet.Good_m536C Γ Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Γ Ω α₀ t₁) ∧
             BC.SubtypeTF.NodeSLCore_m554B D Δ Γ Α₁ a τ t₁ :=
         fun hc => ⟨t, Α, fun _ hs => hs, .nil, .refl, fun hg hu => ⟨hg, hu⟩, hc⟩
       cases h with
@@ -132,7 +132,7 @@ theorem BC.SubtypeTF.nodeSL_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env)
           obtain ⟨t₁, Α₁, hreb, hgp, htp, hgood, hcore⟩ :=
             BC.SubtypeTF.nodeSL_m554B Ω α₀ ok n (by simp only [BC.Ty.size] at hn; omega) h'
           refine ⟨t₁, Α₁, fun s hs => .shrLoanRight rfl rfl (hreb s hs), .shrLoan hgp, .shrLoan htp,
-            fun hg hu => hgood (hg.insert_m544 fun x hx hh => hu x ?_ hh)
+            fun hg hu => hgood (hg.insert_m544 fun x hx => hu x ?_)
               (hu.sub fun x hx => ?_), hcore⟩
           · simp only [BC.Ty.lifetimes]
             exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 hx)
@@ -164,31 +164,41 @@ theorem BC.SubtypeTF.nodeSL_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env)
     (`Env.hctx_lftLe_hidden`) hence shielded, and a hidden lifetime below a shielded one is that one
     (`Env.eq_of_le_noIn_m536C`); Dead-Left needs `η` dead, but a hidden lifetime is live in `Γ^Ω`. -/
 theorem BC.SubtypeTF.nodeSL_false_m554B {Γ₀ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live) (hhw : Ω.hidden.toFinset ∩ Γ₀.lifetimes = ∅)
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live) (hup : Env.UpWf Γ₀ Ω)
     {α₀ η : Lifetime} (hηh : η ∈ Ω.hidden) (hηs : ¬ Env.Shielded_m536C Ω α₀ η)
-    {Α₁ : BC.LftSet} {τ t₁ : BC.Ty} (hg : BC.LftSet.Good_m536C Ω α₀ Α₁)
-    (hu : BC.Ty.HUC_m544 Ω α₀ t₁)
+    {Α₁ : BC.LftSet} {τ t₁ : BC.Ty} (hg : BC.LftSet.Good_m536C (Env.hctx Γ₀ Ω) Ω α₀ Α₁)
+    (hu : BC.Ty.HUC_m544 (Env.hctx Γ₀ Ω) Ω α₀ t₁)
     (h : t₁ = .shrLoan (some η) τ ∨
       (∃ (β : Option Lifetime) (τ' : BC.Ty), t₁ = .shrLoan β τ' ∧
         BC.LftLe (Env.hctx Γ₀ Ω) (some η) β) ∨
       (∃ β : Option Lifetime, β ∈ Α₁ ∧ BC.LftLe (Env.hctx Γ₀ Ω) (some η) β) ∨
       BC.LftDead (Env.hctx Γ₀ Ω) (some η)) : False := by
-  /- a hidden `y` above `η` that is shielded makes `η` shielded -/
-  have key : ∀ y : Lifetime, BC.LftLe (Env.hctx Γ₀ Ω) (some η) (some y) → y ∈ Ω.hidden →
-      Env.Shielded_m536C Ω α₀ y → False := fun y hle hyh hsh => by
-    have := Env.eq_of_le_noIn_m536C hhw hηh hle hsh.1
-    subst this
-    exact hηs hsh
+  /- a hidden `y` above `η` that is good makes `η` shielded -/
+  have key : ∀ y : Lifetime, BC.LftLe (Env.hctx Γ₀ Ω) (some η) (some y) →
+      Env.LftGood_m536C (Env.hctx Γ₀ Ω) Ω α₀ y → False := fun y hle hyG => by
+    rcases Env.hctx_lftLe_hidden hnl hup hle η rfl hηh with ⟨y', hy', hyh⟩ | ⟨cu, hcu, y', hy', hcy⟩
+    · cases hy'
+      have hsh := hyG.1 hyh
+      have := Env.eq_of_le_noIn_m536C hnl hup hηh hyh hle hsh.1
+      subst this
+      exact hηs hsh
+    · cases hy'
+      have hyn : y ∉ Ω.hidden := fun hyh => hnl y hyh (hcy.live (hup.1 cu hcu).2)
+      exact hyG.2 hyn cu hcu (Env.lftLe_hctx_of_live hcy cu.longer rfl (hup.1 cu hcu).2)
   rcases h with rfl | ⟨β, τ', rfl, hle⟩ | ⟨β, hβ, hle⟩ | hd
-  · refine hηs (hu η ?_ hηh)
+  · refine hηs ((hu η ?_).1 hηh)
     simp only [BC.Ty.lifetimes]
     exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 rfl)
-  · obtain ⟨y, rfl, hyh⟩ := Env.hctx_lftLe_hidden hnl hle η rfl hηh
-    refine key y hle hyh (hu y ?_ hyh)
-    simp only [BC.Ty.lifetimes]
-    exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 rfl)
-  · obtain ⟨y, rfl, hyh⟩ := Env.hctx_lftLe_hidden hnl hle η rfl hηh
-    exact key y hle hyh (hg y hβ hyh)
+  · rcases Env.hctx_lftLe_hidden hnl hup hle η rfl hηh with ⟨y, rfl, -⟩ | ⟨_, _, y, rfl, -⟩
+    · refine key y hle (hu y ?_)
+      simp only [BC.Ty.lifetimes]
+      exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 rfl)
+    · refine key y hle (hu y ?_)
+      simp only [BC.Ty.lifetimes]
+      exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 rfl)
+  · rcases Env.hctx_lftLe_hidden hnl hup hle η rfl hηh with ⟨y, rfl, -⟩ | ⟨_, _, y, rfl, -⟩
+    · exact key y hle (hg y hβ)
+    · exact key y hle (hg y hβ)
   · cases hd with
     | dead he hn =>
         cases he

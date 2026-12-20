@@ -208,7 +208,7 @@ theorem Env.keep_thaw_m131A {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ �
   intro c ht
   have hthaw : BC.Ctx.Le Γ.thaw Γ := ⟨fun _ hc => .assum hc, fun _ hx => .dead rfl hx⟩
   have h₁ : BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ Ω) :=
-    Env.hctx_le_mono hthaw hhw.not_live hhw.not_live
+    Env.hctx_le_mono hthaw hhw.not_live hhw.not_live (fun _ _ h => h)
   have h₂ : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ.thaw Ω) := Env.hctx_le_thaw Γ Ω
   exact HasType.mono (h₂.kill c) (h c (HasType.mono (h₁.kill c) ht))
 

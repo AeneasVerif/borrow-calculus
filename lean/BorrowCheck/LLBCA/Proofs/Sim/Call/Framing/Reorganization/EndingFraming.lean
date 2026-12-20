@@ -148,7 +148,7 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     (he : Env.EndLifetimes D Ξ Ω Ω')
     (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
-  have hp := (Env.EndLifetimes.iff_extend.mp he).2
+  have hp := (Env.EndLifetimes.iff_extend.mp he).2.1
   generalize Ω.bindings = bs at hp hf
   generalize Ω'.bindings = bs' at hp ⊢
   induction hp with
@@ -168,7 +168,7 @@ theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     (he : Env.EndLifetimes D Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
     (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω' := by
   have he := Env.EndLifetimes.iff_extend.mp he
-  have hp := Env.forall₂_outFrames_bindings Ω.elems Ω'.elems he.1 he.2
+  have hp := Env.forall₂_outFrames_bindings Ω.elems Ω'.elems he.1 he.2.1
   have hn : ∀ p ∈ Ω.outFrames.bindings, p.2.noLifetimeFor (Ξ.extend Ω.hidden []) :=
     fun p hp => Value.noLifetimeFor.hctx_iff.mp (hnone p (Env.mem_bindings_of_mem_outFrames hp))
   unfold Env.OuterFramesFrozen at hf ⊢

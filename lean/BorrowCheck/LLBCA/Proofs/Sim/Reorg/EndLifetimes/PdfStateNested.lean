@@ -59,7 +59,7 @@ theorem Env.PinnedDeadForms.of_endable_stateLocal_nested {D : BC.DeclCtx} {Δ : 
       by_cases hout : Ω.OutsideCurFrame π_b
       · exact hres π_b ℓ α₀ τ_p_0 τ_p w hsub (.inl ⟨hout, x, root, hb⟩)
       · rcases PinnedFormSteps.form_pinnedContent_nestedG hcore.wellFormedAndLive.toWellFormed hhw
-            (BC.Ctx.Le.refl _) (ko := false) (fun _ => hcore.wellFormedAndLive.allLive) hE hb hout
+            (BC.Ctx.Le.refl _) (fun _ _ h => h) (ko := false) (fun _ => hcore.wellFormedAndLive.allLive) hE hb hout
             (hvf.deadMB_varFree (List.mem_of_getElem? hb) hrd) hp hr with hf | hnr
         · exact hf
         · exact hres π_b ℓ α₀ τ_p_0 τ_p w hsub (.inr ⟨x, root, hb, hout, hnr⟩)

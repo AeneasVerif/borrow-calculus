@@ -566,17 +566,17 @@ theorem Value.EndLifetimes.exists_namedView {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ
 theorem Env.EndLifetimes.namedEndings {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     (hD : D.WellFormed) :
     ∀ {es es₁ : List EnvElem},
-      ((Env.mk es).frames = (Env.mk es₁).frames ∧ List.Forall₂
+      ((Env.mk es ∅).frames = (Env.mk es₁ ∅).frames ∧ List.Forall₂
         (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2)
-        (Env.mk es).bindings (Env.mk es₁).bindings) →
-      (∀ b ∈ (Env.mk es).bindings, b.2.WeakWellFormed D Δ) →
-      (∀ b ∈ (Env.mk es).bindings, b.2.noLifetimeFor Ξ) →
-      (∀ x v, (BC.Binder.named x, v) ∈ (Env.mk es).bindings →
+        (Env.mk es ∅).bindings (Env.mk es₁ ∅).bindings) →
+      (∀ b ∈ (Env.mk es ∅).bindings, b.2.WeakWellFormed D Δ) →
+      (∀ b ∈ (Env.mk es ∅).bindings, b.2.noLifetimeFor Ξ) →
+      (∀ x v, (BC.Binder.named x, v) ∈ (Env.mk es ∅).bindings →
         ∀ a ∈ v.toBC.lifetimes, BC.LftLive Ξ a) →
-      ∃ es', ((Env.mk es).frames = (Env.mk es').frames ∧ List.Forall₂
+      ∃ es', ((Env.mk es ∅).frames = (Env.mk es' ∅).frames ∧ List.Forall₂
         (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2)
-        (Env.mk es).bindings (Env.mk es').bindings) ∧
-        FrameTransport (Env.mk es) (Env.mk es')
+        (Env.mk es ∅).bindings (Env.mk es' ∅).bindings) ∧
+        FrameTransport (Env.mk es ∅) (Env.mk es' ∅)
   | [], [], _, _, _, _ => ⟨[], ⟨rfl, .nil⟩, FrameTransport.refl _⟩
   | [], _ :: _, h, _, _, _ => by simp [Env.frames] at h
   | _ :: _, [], h, _, _, _ => by simp [Env.frames] at h
@@ -589,7 +589,7 @@ theorem Env.EndLifetimes.namedEndings {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.
         ⟨congrArg (List.cons true) ht.frames, ht.bindings⟩⟩
   | .binding b v :: es, .binding b₁ v₁ :: es₁, h, hw, hnone, hlive => by
       have hb : List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2)
-          ((b, v) :: (Env.mk es).bindings) ((b₁, v₁) :: (Env.mk es₁).bindings) := h.2
+          ((b, v) :: (Env.mk es ∅).bindings) ((b₁, v₁) :: (Env.mk es₁ ∅).bindings) := h.2
       cases hb with
       | cons hhead htail =>
           obtain ⟨hb₁, hend₁⟩ := hhead
@@ -620,29 +620,31 @@ theorem Env.EndLifetimes.namedEndings {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.
 theorem select_metadata_named_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     {Ω Ω₁ : Env} (hD : D.WellFormed)
     (h : Ω.frames = Ω₁.frames ∧ List.Forall₂
-      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω₁.bindings)
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω₁.bindings ∧
+      Ω₁.upConstraints = Ω.upConstraints)
     (hw : ∀ b ∈ Ω.outFrames.bindings, b.2.WeakWellFormed D Δ)
     (hnone : ∀ b ∈ Ω.outFrames.bindings, b.2.noLifetimeFor Ξ)
     (hlive : ∀ x v, (BC.Binder.named x, v) ∈ Ω.outFrames.bindings →
       ∀ a ∈ v.toBC.lifetimes, BC.LftLive Ξ a) :
     ∃ Ω' : Env, (Ω.frames = Ω'.frames ∧ List.Forall₂
-      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω'.bindings) ∧
+      (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ p.2 p'.2) Ω.bindings Ω'.bindings ∧
+      Ω'.upConstraints = Ω.upConstraints) ∧
       Ω'.curFrame.bindings = Ω₁.curFrame.bindings ∧
       FrameTransport Ω.outFrames Ω'.outFrames := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es generalizing Ω₁ with
       | nil =>
           cases Ω₁ with
-          | mk es₁ =>
+          | mk es₁ U₁ =>
               cases es₁ with
-              | nil => exact ⟨⟨[]⟩, h, rfl, FrameTransport.refl _⟩
+              | nil => exact ⟨⟨[], U⟩, ⟨h.1, h.2.1, rfl⟩, rfl, FrameTransport.refl _⟩
               | cons e es =>
                   have hf := h.1
                   simp [Env.frames] at hf
       | cons e es ih =>
           cases Ω₁ with
-          | mk es₁ =>
+          | mk es₁ U₁ =>
               cases es₁ with
               | nil =>
                   have hf := h.1
@@ -653,8 +655,8 @@ theorem select_metadata_named_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
                       cases e₁ with
                       | frame =>
                           obtain ⟨es', hend, ht⟩ := Env.EndLifetimes.namedEndings hD
-                            (es := .frame :: es) (es₁ := .frame :: es₁) h hw hnone hlive
-                          exact ⟨⟨es'⟩, hend, by
+                            (es := .frame :: es) (es₁ := .frame :: es₁) ⟨h.1, h.2.1⟩ hw hnone hlive
+                          exact ⟨⟨es', U⟩, ⟨hend.1, hend.2, rfl⟩, by
                             cases es' with
                             | nil =>
                                 have hf := hend.1
@@ -674,16 +676,17 @@ theorem select_metadata_named_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
                           have hf := h.1
                           simp [Env.frames] at hf
                       | binding b₁ v₁ =>
-                          have hf : (Env.mk es).frames = (Env.mk es₁).frames := by
+                          have hf : (Env.mk es U).frames = (Env.mk es₁ U₁).frames := by
                             simpa [Env.frames] using h.1
-                          cases h.2 with
+                          cases h.2.1 with
                           | cons hhead htail =>
                               obtain ⟨Ω', hend, hcur, hout⟩ :=
-                                ih (Ω₁ := ⟨es₁⟩) ⟨hf, htail⟩ hw hnone hlive
-                              refine ⟨Env.consBinding (b₁, v₁) Ω', ⟨?_, ?_⟩, ?_, ?_⟩
+                                ih (Ω₁ := ⟨es₁, U₁⟩) ⟨hf, htail, h.2.2⟩ hw hnone hlive
+                              refine ⟨Env.consBinding (b₁, v₁) Ω', ⟨?_, ?_, ?_⟩, ?_, ?_⟩
                               · simpa [Env.frames, Env.consBinding] using
                                   congrArg (List.cons false) hend.1
-                              · exact List.Forall₂.cons hhead hend.2
+                              · exact List.Forall₂.cons hhead hend.2.1
+                              · exact hend.2.2
                               · simpa [Env.consBinding, Env.curFrame, Env.bindings] using
                                   congrArg (List.cons (b₁, v₁)) hcur
                               · exact hout

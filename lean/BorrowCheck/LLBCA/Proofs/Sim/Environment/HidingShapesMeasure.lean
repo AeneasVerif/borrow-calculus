@@ -491,8 +491,8 @@ theorem Env.realCover_of_dropSelect_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀
       by_contra hla
       exact hno ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩
   obtain ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩ := hex
-  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_foldDrop_m70D hs.1.toWellFormed hs.2.1 hb hl ha
-    hla
+  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_foldDrop_m70D hs.1.toWellFormed hs.2.1
+    hs.2.2.2.2.2.2.2 hb hl ha hla
   obtain ⟨j, hj, hrow⟩ := hsel Ω hI hrel hn i x root P a u hb hi hl ha hla hun hsp hdrop
   exact hrow.step hs hj
 

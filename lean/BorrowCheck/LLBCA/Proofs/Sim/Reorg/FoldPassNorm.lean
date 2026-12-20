@@ -338,58 +338,73 @@ section Existential
 
 variable {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
 
-/-- **From `γs ∪ hidden`, the order of `(hideBase Γ γs)^Ω` follows anchor pairs** (the base
-    constraints name neither a member of `γs` nor a hidden lifetime, and a member of `γs ∪ hidden`
-    is live). -/
+/-- **From `γs ∪ hidden` to an unprotected member of `γs ∪ hidden`, the order of
+    `(hideBase Γ γs)^Ω` follows anchor pairs** (stepping backward from `y ∈ γs ∪ hidden`
+    cannot cross a base constraint, an upward constraint, or a non-`γs` live anchor without
+    making `y` protected after the hide). -/
 theorem Env.foldHidden_le_anchorChain (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
-    {γ : Lifetime} (hγ : Env.FoldHidden γs Ω γ) {b : Option Lifetime}
-    (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some γ) b) :
-    ∃ y, b = some y ∧ Relation.ReflTransGen (fun u v => (u, v) ∈ Ω.anchors) γ y := by
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    {γ y : Lifetime} (hγ : Env.FoldHidden γs Ω γ) (hy : Env.FoldHidden γs Ω y)
+    (hnp : ¬ Ω.ProtAfterHide Γ γs y)
+    (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some γ) (some y)) :
+    Relation.ReflTransGen (fun u v => (u, v) ∈ Ω.anchors) γ y := by
   have hnh := Env.hideBase_notHidden hhw
-  have key : ∀ {a b : Option Lifetime}, BC.LftLe (Env.hctx (hideBase Γ γs) Ω) a b →
-      ∀ x, a = some x → Env.FoldHidden γs Ω x →
-        Relation.ReflTransGen (fun u v => (u, v) ∈ Ω.anchors) γ x →
-        ∃ y, b = some y ∧ Env.FoldHidden γs Ω y ∧
-          Relation.ReflTransGen (fun u v => (u, v) ∈ Ω.anchors) γ y := by
+  let St : Lifetime → Lifetime → Prop :=
+    fun ζ η => (ζ, η) ∈ Ω.anchors ∧ (η ∈ Ω.hidden ∨ η ∈ γs)
+  let P : Option Lifetime → Prop := fun a =>
+    BC.LftDead (Env.hctx (hideBase Γ γs) Ω) a ∨ Ω.ProtAfterHide Γ γs y ∨
+      ∃ ζ, a = some ζ ∧ Env.FoldHidden γs Ω ζ ∧ Relation.ReflTransGen St ζ y
+  have key : ∀ {a b : Option Lifetime}, BC.LftLe (Env.hctx (hideBase Γ γs) Ω) a b → P b →
+      P a := by
     intro a b h
     induction h with
-    | refl he =>
-        intro x hx hxh hr
-        exact ⟨x, he ▸ hx, hxh, hr⟩
+    | refl he => exact fun hb => he ▸ hb
     | @assum c₁ c₂ hc =>
-        intro x hx hxh hr
-        cases hx
-        rcases Finset.mem_union.mp hc with hc | hc
-        · exfalso
-          rcases hxh with hγ' | hhid
-          · exact (hh.mem_base_constraints.mp hc).2.1 hγ'
-          · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).1) hhid
-        · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
-          obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
-          have hanc : (c₁, c₂) ∈ Ω.anchors := by
-            have := (List.mem_filter.mp hp).1
-            cases hpe
-            exact this
-          exact ⟨c₂, rfl, .inr (Env.mem_hidden_of_mem_anchors hanc), hr.tail hanc⟩
-    | trans _ _ ih₁ ih₂ =>
-        intro x hx hxh hr
-        obtain ⟨m, hm, hmh, hmr⟩ := ih₁ x hx hxh hr
-        exact ih₂ m hm hmh hmr
-    | deadLe hd =>
-        intro x hx hxh _
-        subst hx
-        cases hd with
-        | emptyDead hα_eq => cases hα_eq
-        | dead hα_eq hn =>
-            cases hα_eq
-            exfalso
-            apply hn
-            rcases hxh with hγ' | hhid
-            · exact (Env.hctx_live_mem_iff _ Ω x).mpr
-                (.inl (hh.base_live.mpr (hh.live (List.mem_toFinset.mpr hγ'))))
-            · exact (Env.hctx_live_mem_iff _ Ω x).mpr (.inr hhid)
-  obtain ⟨y, hy, -, hr⟩ := key hle γ rfl hγ .refl
-  exact ⟨y, hy, hr⟩
+        intro hb
+        rcases hb with hd | hp | ⟨ζ, hζ, hζh, hr⟩
+        · exact .inl (hd.leDead (.assum hc))
+        · exact .inr (.inl hp)
+        · cases hζ
+          rcases Finset.mem_union.mp hc with hc | hc
+          · rcases Finset.mem_union.mp hc with hc | hc
+            · exfalso
+              rcases hζh with hγ' | hhid
+              · exact (hh.mem_base_constraints.mp hc).2 hγ'
+              · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).2) hhid
+            · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
+              obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
+              have hanc : (c₁, c₂) ∈ Ω.anchors := by
+                have := (List.mem_filter.mp hp).1
+                cases hpe
+                exact this
+              have hst : St c₁ c₂ := ⟨hanc, .inl (Env.mem_hidden_of_mem_anchors hanc)⟩
+              rcases hs with hs | hs
+              · by_cases hγ' : c₁ ∈ γs
+                · exact .inr (.inr ⟨c₁, rfl, .inl hγ', .head hst hr⟩)
+                · exact .inr (.inl ⟨c₁, hh.mem_kill_live.mpr ⟨hh.base_live.mp hs, hγ'⟩,
+                    Relation.TransGen.head' hst hr⟩)
+              · exact .inr (.inr ⟨c₁, rfl, .inr hs, .head hst hr⟩)
+          · exfalso
+            have hc_up := (Env.mem_hctxUp.mp hc).1
+            rcases hζh with hγ' | hhid
+            · exact hγ_up ⟨c₁, c₂⟩ hc_up hγ'
+            · exact hnh _ (Finset.mem_union_left _ (hup.1 ⟨c₁, c₂⟩ hc_up).2) hhid
+    | trans _ _ ih₁ ih₂ => exact fun hb => ih₁ (ih₂ hb)
+    | deadLe hd => exact fun _ => .inl hd
+  rcases key hle (.inr (.inr ⟨y, rfl, hy, .refl⟩)) with hd | hp | ⟨ζ, hζ, -, hr⟩
+  · exfalso
+    cases hd with
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn =>
+        cases hα_eq
+        apply hn
+        rcases hγ with hγ' | hhid
+        · exact (Env.hctx_live_mem_iff _ Ω γ).mpr
+            (.inl (hh.base_live.mpr (hh.live (List.mem_toFinset.mpr hγ'))))
+        · exact (Env.hctx_live_mem_iff _ Ω γ).mpr (.inr hhid)
+  · exact absurd hp hnp
+  · cases hζ
+    exact Relation.ReflTransGen.mono (fun _ _ h => h.1) _ _ hr
 
 /-- The backward anchor chain is deterministic: a lifetime `η` with no anchor and a root `γ` that
     is not hidden cannot both reach the same `y` (`reports/bc3-inv-fp1326-residues.md` §6.1). -/
@@ -430,7 +445,8 @@ theorem Env.anchorChain_transGen_fst {P : Lifetime → Lifetime → Prop} {a b :
     the order follows anchor pairs, and `η` has no anchor, so `γ = η`; then `η ≤ α₀`, while the
     backward anchor chain of `α₀ ∈ A` ends at a member of `γs` (`hAr`), not at `η`. -/
 theorem Env.foldPass_existential_not_normBad (hh : HideCtx Γ γs)
-    (hhw : Env.HiddenWf (hideBase Γ γs) Ω) {α₀ a : Lifetime}
+    (hhw : Env.HiddenWf (hideBase Γ γs) Ω) (hup : Env.UpWf (hideBase Γ γs) Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs) {α₀ a : Lifetime}
     (hAr : α₀ ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
@@ -449,26 +465,26 @@ theorem Env.foldPass_existential_not_normBad (hh : HideCtx Γ γs)
     · cases hc with
       | single h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
       | tail _ h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
-  rcases Env.foldPass_liveLe_cases hh hhw hα₀ (hγa.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
+  rcases Env.foldPass_liveLe_cases hh hhw hup hγ_up hα₀ (hγa.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
   · cases hd with
     | emptyDead hα_eq => cases hα_eq
     | dead hα_eq hn => cases hα_eq; exact hn hγl
   · exact hnp hp
   · cases hζ
-    obtain ⟨y, hy, hr⟩ := Env.foldHidden_le_anchorChain hh hhw hζh hγη
-    cases hy
     have hηn : ∀ z, (z, η) ∉ Ω.anchors := fun z hz =>
       absurd (Env.anchor_source_eq_of_fold hnd hf hη hz) (by simp)
+    have hηnp : ¬ Ω.ProtAfterHide Γ γs η := by
+      rintro ⟨z, -, htr⟩
+      cases htr with
+      | single h => exact hηn z h.1
+      | tail _ h => exact hηn _ h.1
+    have hr := Env.foldHidden_le_anchorChain hh hhw hup hγ_up hζh (.inr hηh) hηnp hγη
     have hγη' : γ = η := by
       cases hr with
       | refl => rfl
       | tail _ h => exact (hηn _ h).elim
     subst hγη'
-    obtain ⟨y, hy, hr', -⟩ : ∃ y, some α₀ = some y ∧
-        Relation.ReflTransGen (fun u v => (u, v) ∈ Ω.anchors) γ y ∧ True := by
-      obtain ⟨y, hy, hr'⟩ := Env.foldHidden_le_anchorChain hh hhw (.inr hηh) (hγa.trans haα)
-      exact ⟨y, hy, hr', trivial⟩
-    cases hy
+    have hr' := Env.foldHidden_le_anchorChain hh hhw hup hγ_up (.inr hηh) hα₀ hnp (hγa.trans haα)
     rcases hAr with hγ' | ⟨γ', hγ', hc⟩
     · exact hhl α₀ (by
         cases hr' with

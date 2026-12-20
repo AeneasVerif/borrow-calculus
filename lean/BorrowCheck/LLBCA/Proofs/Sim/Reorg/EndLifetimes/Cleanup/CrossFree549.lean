@@ -183,16 +183,16 @@ theorem BC.CDC_m521B.rebuild_m549B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α Α' :
     target `HUC` down to the crossing (`BC.CDC_m521B.good_m544`'s steps). -/
 theorem BC.CDC_m521B.crossMB_m549B {Δ : BC.TyVarCtx} {ok : Option Lifetime → Prop}
     {Γ₀ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live)
-    (hhw : Ω.hidden.toFinset ∩ Γ₀.lifetimes = ∅) {α₀ : Lifetime} {Γ : BC.LftCtx}
+    (hup : Env.UpWf Γ₀ Ω) {α₀ : Lifetime} {Γ : BC.LftCtx}
     (hΓ : Γ = Env.hctx Γ₀ Ω) {Α Α' : BC.LftSet} {σ τ N t : BC.Ty} {P : BC.PathElems}
     (h : BC.CDC_m521B D Δ Γ Α σ τ P N t Α') :
     ∀ {P₁ P₂ : BC.PathElems} {a : Option Lifetime} {τ_p σZ : BC.Ty},
       P = P₁ ++ .deref :: P₂ → BC.Ty.LoanAtFP σ P₁ (.mutBorrow (a : Option BC.LftVar) τ_p σZ) →
       ∃ (ΑZ : BC.LftSet) (β : Option Lifetime) (τ'_p τc : BC.Ty) (PG : BC.PathElems),
         BC.Ty.GPath_m256A D ok τ PG (.mutBorrow (β : Option BC.LftVar) τ'_p τc) ∧
-        (BC.Ty.HUC_m544 Ω α₀ τ → BC.LftSet.Good_m536C Ω α₀ Α →
-          BC.LftSet.Good_m536C Ω α₀ ΑZ ∧
-            BC.Ty.HUC_m544 Ω α₀ (.mutBorrow (β : Option BC.LftVar) τ'_p τc)) ∧
+        (BC.Ty.HUC_m544 Γ Ω α₀ τ → BC.LftSet.Good_m536C Γ Ω α₀ Α →
+          BC.LftSet.Good_m536C Γ Ω α₀ ΑZ ∧
+            BC.Ty.HUC_m544 Γ Ω α₀ (.mutBorrow (β : Option BC.LftVar) τ'_p τc)) ∧
         BC.LftGe Γ a β ∧ BC.SubtypeTF D Δ Γ ∅ τ'_p τ_p ∧
         BC.CDC_m521B D Δ Γ (BC.LftSet.filterLe Γ a ΑZ) σZ τc P₂ N t Α' := by
   induction h with
@@ -210,7 +210,7 @@ theorem BC.CDC_m521B.crossMB_m549B {Δ : BC.TyVarCtx} {ok : Option Lifetime → 
       intro P₁ P₂ a τ_p σZ hP hL
       obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
       refine ⟨ΑZ, β, τ'_p, τc, PG, .shrLoan hg, fun hu hgo => hgd (hu.sub fun x hx => ?_)
-        (hgo.insert_m544 fun x hx hh => hu x ?_ hh), hge, hp, hc⟩
+        (hgo.insert_m544 fun x hx => hu x ?_), hge, hp, hc⟩
       · simp only [BC.Ty.lifetimes]
         exact Finset.mem_union_right _ hx
       · simp only [BC.Ty.lifetimes]
@@ -259,7 +259,7 @@ theorem BC.CDC_m521B.crossMB_m549B {Δ : BC.TyVarCtx} {ok : Option Lifetime → 
           | mutBorrow hL =>
               obtain ⟨ΑZ, β', τ''_p, τc, PG, hg, hgd, hge', hp', hc'⟩ := ih hP hL
               refine ⟨ΑZ, β', τ''_p, τc, _, .mutBorrow hg, fun hu hgo => hgd (hu.sub fun x hx => ?_)
-                (by subst hΓ; exact BC.LftSet.filterLe_good_m536C hnl hhw _ hgo), hge', hp', hc'⟩
+                (by subst hΓ; exact BC.LftSet.filterLe_good_m536C hnl hup _ hgo), hge', hp', hc'⟩
               simp only [BC.Ty.lifetimes, Finset.mem_union]
               exact .inr hx
   | tuple hσ hτ _ _ _ ih =>
@@ -410,7 +410,7 @@ theorem BC.CDC_m521B.crossMB_m549B {Δ : BC.TyVarCtx} {ok : Option Lifetime → 
           | shrLoan hL =>
               obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
               refine ⟨ΑZ, β, τ'_p, τc, PG, .shrLoan hg, fun hu hgo => hgd (hu.sub fun x hx => ?_)
-                (hgo.insert_m544 fun x hx hh => hu x ?_ hh), hge, hp, hc⟩
+                (hgo.insert_m544 fun x hx => hu x ?_), hge, hp, hc⟩
               · simp only [BC.Ty.lifetimes]
                 exact Finset.mem_union_right _ hx
               · simp only [BC.Ty.lifetimes]
@@ -617,7 +617,7 @@ theorem Value.SLPathFP.splitV_m549B {c : Value} {R : PathElems} {R' : BC.PathEle
     unshielded, `BC.LftLe.live_unshielded_m544`, but `F`'s hidden lifetimes are shielded) gives
     `τ_c ≤ τ'_p` (DEAD-GOOD along the certificate's image), and `τ'_p ≤ τ_p`. -/
 theorem Env.crossAbove_m549B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {v : Value} {Α : BC.LftSet} {F : BC.Ty}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {v : Value} {Α : BC.LftSet} {F : BC.Ty}
     (hgF : BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω) F)
     {R₁ : PathElems} {R₁' : BC.PathElems} (hs₁ : v.SLPathFP R₁ R₁') {N : Value}
     (hrN : Read v R₁ N) {t : BC.Ty} {Α' : BC.LftSet}
@@ -629,7 +629,7 @@ theorem Env.crossAbove_m549B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hr' : Read v' P₁ (.mutBorrow ℓ α₀ a τ_p_0 τ_p w'))
     (hsel : BC.LftDead (Env.hctx Γ Ω) a ∨
       (α₀ ∈ Ω.hidden ∧ α₀ ∉ Env.prot Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) a (some α₀) ∧
-        BC.LftSet.Good_m536C Ω α₀ Α ∧ BC.Ty.HUC_m544 Ω α₀ F)) :
+        BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α ∧ BC.Ty.HUC_m544 (Env.hctx Γ Ω) Ω α₀ F)) :
     HasType D Δ (Env.hctx Γ Ω) ∅ w' τ_p := by
   set Γh := Env.hctx Γ Ω
   obtain ⟨A, B, hR', hsA, hrest⟩ := hs₁.splitV_m549B hR
@@ -639,7 +639,7 @@ theorem Env.crossAbove_m549B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       have hLA := hsA.read_toBC hr
       simp only [Value.toBC] at hLA
       obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ :=
-        BC.CDC_m521B.crossMB_m549B (ok := fun g => ¬ BC.LftDead Γh g) hhw.not_live hhw.2.1 rfl hcdc
+        BC.CDC_m521B.crossMB_m549B (ok := fun g => ¬ BC.LftDead Γh g) hhw.not_live hup rfl hcdc
           hR' hLA
       /- the new content of `Y` is its old one with `N` replaced by `N'` -/
       rw [hR] at hwN hrN
@@ -661,7 +661,7 @@ theorem Env.crossAbove_m549B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
             have hflt : BC.LftSet.filterLe Γh a ΑZ = ∅ := by
               rcases hsel with hda | ⟨hαh, hαp, hle, hgo, hhuc⟩
               · exact BC.LftSet.filterLe_dead_m540 hda ΑZ
-              · exact BC.LftSet.filterLe_shield_m536C hhw.not_live hhw.2.1 hαh hαp hle
+              · exact BC.LftSet.filterLe_shield_m536C hhw.not_live hhw.2.1 hup hαh hαp hle
                   (hgd hhuc hgo).1
             rw [hflt] at hw'c
             exact BC.Subtype.trans (BC.Subtype.trans hw'c.toSubtype hCP) hp.toSubtype
@@ -670,10 +670,10 @@ theorem Env.crossAbove_m549B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
             · exact hd (BC.LftLe.dead_of_le_dead_m540 hge hda)
             · obtain ⟨-, hut⟩ := hgd hhuc hgo
               exact BC.LftLe.live_unshielded_m544 hhw.not_live hhw.2.1 hαh hαp (.trans hge hle) hd
-                fun y hy hh => hut y (by
+                fun y hy hh => (hut y (by
                   simp only [BC.Ty.lifetimes]
                   exact Finset.mem_union_left _ (Finset.mem_union_left _
-                    (BC.LftVar.mem_freeLifetimes_coe_m544 hy))) hh
+                    (BC.LftVar.mem_freeLifetimes_coe_m544 hy)))).1 hh
 
 end BorrowCheck.LLBCA
 

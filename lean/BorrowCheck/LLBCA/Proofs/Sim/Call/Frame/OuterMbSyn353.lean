@@ -72,7 +72,7 @@ theorem Env.OuterSubj_m353I.inArl_m353I {Γ : BC.LftCtx} {Ω₀ Ω : Env} {i : N
       root.InArlArbContent W := by
   obtain ⟨hi, x, root, hb, hsp, ℓ, α₀, α, τ_p_0, τ_p, w, hr, hN | ⟨P, S, α₁, rfl, hslot⟩⟩ := h
   · obtain ⟨hfz, hfrz, hnc⟩ := hN
-    rcases hB i x root W ℓ α₀ α τ_p_0 τ_p w hi hb hr hfz hfrz with h₁ | h₁
+    rcases (hB i x root W ℓ α₀ α τ_p_0 τ_p w hi hb hr).1 hfz hfrz with h₁ | h₁
     · exact absurd hsp h₁
     · exact absurd h₁ hnc
   · rcases hS i P S α₁ x root ℓ α₀ α τ_p_0 τ_p w hslot hb hr with h₁ | h₁
@@ -112,7 +112,7 @@ theorem Env.WalkViolator.outerMbSyn_false_m353I {Γ : BC.LftCtx} {E S : String �
     (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
     (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSyn_m353I Γ Ω) : False := by
   have hhw : Env.HiddenWf Γ Ω := hv.inv.hiddenWf
-  rcases hB π.pos x root π.projs ℓ α₀ (some α) τ_p_0 τ_p w hout hv.get hv.read
+  rcases (hB π.pos x root π.projs ℓ α₀ (some α) τ_p_0 τ_p w hout hv.get hv.read).1
       (hhw.hidden_not_frozen_m147D α₀ hv.init_hidden)
       (fun hf => hv.init_unprot (Env.frz_subset_prot Γ Ω hf)) with h | h
   · exact h (Value.PinAlong.foldedSpine _ hv.pinAlong)
@@ -214,7 +214,7 @@ theorem Env.WalkViolator.outerMbSynA_false_m399I {Γ : BC.LftCtx} {E S : String 
     (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
     (hout : Ω.OutsideCurFrame π) (hB : Env.OuterMbSynA_m399I Γ Ω) : False := by
   have hhw : Env.HiddenWf Γ Ω := hv.inv.hiddenWf
-  rcases hB π.pos x root π.projs ℓ α₀ (some α) τ_p_0 τ_p w hout hv.get hv.read
+  rcases (hB π.pos x root π.projs ℓ α₀ (some α) τ_p_0 τ_p w hout hv.get hv.read).1
       (hhw.hidden_not_frozen_m147D α₀ hv.init_hidden)
       (fun hf => hv.init_unprot (Env.frz_subset_prot Γ Ω hf)) with h | h
   · exact h (Value.PinAlong.foldedSpine _ hv.pinAlong)

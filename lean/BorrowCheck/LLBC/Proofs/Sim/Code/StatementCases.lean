@@ -285,15 +285,19 @@ theorem match_case_unhidden {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
 theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
     {αs : Option LLBCA.AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
-    {γs : List Lifetime} {ρ : Lifetime → Lifetime} {Γ_l : BC.LftCtx} {Ω_r : Env}
+    {γs : List Lifetime} {ρ : Lifetime → Lifetime} {U : Finset BC.LftConstraint}
+    {Γ_l : BC.LftCtx} {Ω_r : Env}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
     (hb : branches[c]? = some b)
     (hfresh : BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)))
-    (hρ : ρ = renameMap ηs γs) (hΓ_l : Γ_l = Γ.extend γs [])
+    (hρ : ρ = renameMap ηs γs)
+    (hU : U = (Ω.rename ρ).upConstraints.filter (fun c => c.shorter ∈ γs.toFinset))
+    (hΓ_l : Γ_l = extendUp Γ γs U)
     (hnil : ηs = [] → Ω_r = Ω)
-    (hreveal : ηs ≠ [] → EnvWrite (Ω.rename ρ) π
-      (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_r)
+    (hreveal : ηs ≠ [] → ∃ Ω_w, EnvWrite (Ω.rename ρ) π
+      (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_w ∧
+      Ω_r = Ω_w.withUp ((Ω.rename ρ).upConstraints \ U))
     (hr : RawRefine D Δ Γ_l Ω_r Ω')
     (ih : BlockCodeSimulation D Δ Γ_l Ω' n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -301,7 +305,13 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   · subst hη
     have hγ : γs = [] := List.eq_nil_of_length_eq_zero hfresh.1
     subst hγ
-    have hΓ : Γ_l = Γ := hΓ_l.trans (BC.LftCtx.extend_nil_of_live (by simp))
+    have hU₀ : U = ∅ := by
+      rw [hU]
+      simp
+    subst hU₀
+    have hΓ : Γ_l = Γ := by
+      rw [hΓ_l, extendUp, Finset.toList_empty, List.map_nil]
+      exact BC.LftCtx.extend_nil_of_live (by simp)
     subst hΓ
     have hΩ := hnil rfl
     subst hΩ
@@ -328,8 +338,10 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
       | true => exact absurd (hcη rfl).1 hη
     subst hcf
     obtain ⟨αs', rfl⟩ := Option.ne_none_iff_exists'.mp (fun h => absurd (hcons.mpr h) (by simp))
+    obtain ⟨Ω_w, hwrite, hΩ_r⟩ := hreveal hη
+    subst hΩ_r
     obtain ⟨Ω_r_l, hreorg, hEnv_r, hs_r⟩ :=
-      ReorganizationSimulation.reveal_transfer hs hEnv hrd hfresh (hreveal hη)
+      ReorganizationSimulation.reveal_transfer hs hEnv hrd hfresh hU hwrite
     obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs_r hEnv_r
     obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
     exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg (hreorg.trans hr_l)), ho, hout⟩

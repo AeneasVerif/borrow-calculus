@@ -19,34 +19,34 @@ twin of `Call.g19SomeView_m395A`). Proof-only.
 
 @[expose] public section
 
+open scoped Classical
+
 namespace BorrowCheck.LLBCA.Call
 
-/-- **E1 at a named binding of the caller's frame, for a borrow with no view** (round m401B): given
-    the container facts at the binding for the escape set `Γ.live` (`hcont`, from
-    `Call.CallerLiveForms_m401` at `G = {γ}`, off the entry covers), every view-less mutable borrow
-    of the binding, off the entry covers and off the folded values hiding its chain, whose hidden
-    initial lifetime is unprotected in `Γ`, has its live form in `Γ ∪ hidden(Ωr)`. -/
-theorem g19NoneView_m401 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx} {γ : Lifetime}
+/-- **E1 at a named binding of the caller's frame, for a borrow with no view**, generalized to
+    post-call context `Γ_out` and `Γ_kill = Γ_out.kill {γ}` with `Γ_l.live ⊆ Γ_kill.live`. -/
+theorem g19NoneView_m401 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_l Γ_out Γ₀ : BC.LftCtx} {γ : Lifetime}
     {Ωr : Env} {x : String} {u' : Value} {pos : Nat}
-    (hwf : Env.WellFormed D Δ (Γ.freshBelow γ) Ωr false)
-    (hhw : Env.HiddenWf (Γ.freshBelow γ) Ωr)
-    (hle : BC.Ctx.Le (Env.hctx (Γ.freshBelow γ) Ωr) (Env.hctx Γ Ωr))
-    (hVHP : Env.VisibleHiddenProt Γ Ωr)
+    (hl_kill : Γ_l.live ⊆ (Γ_out.kill {γ}).live)
+    (hwf : Env.WellFormed D Δ Γ_out Ωr false)
+    (hhw : Env.HiddenWf Γ_out Ωr)
+    (hle : BC.Ctx.Le (Env.hctx Γ_out Ωr) (Env.hctx (Γ_out.kill {γ}) Ωr))
+    (hVHP : Env.VisibleHiddenProt (Γ_out.kill {γ}) Ωr)
     (hget : Ωr.curFrame.bindings[pos]? = some (.named x, u'))
     (hvar : ∀ {P : PathElems} {name : String} {w : Value}, Read u' P (.var name w) → w.Frozen Γ₀)
-    (hfz : Γ₀.frozen ⊆ Γ.live)
+    (hfz : Γ₀.frozen ⊆ Γ_out.live)
     (hcont : ∀ {Q₀ : PathElems} {e : PathElem} {R : PathElems} {y d : Value},
       u'.VisibleAlong Q₀ → Read u' Q₀ y → y.IsContentContainer → y.childAt e = some d →
-      ¬ ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, Q₀ ++ e :: R⟩ →
+      ¬ ReorgEnd.EntryCovered_m380A D Δ Γ_out {γ} Ωr ⟨pos, Q₀ ++ e :: R⟩ →
       ∀ ℓ α₀ τ_p_0 τ_p w, Read d R (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       ¬ y.InsideFoldedHidingIn α₀ (Env.chain Ωr α₀) (e :: R) → α₀ ∈ Ωr.hidden →
-      HasType D Δ (Env.hctx (Γ.freshBelow γ) Ωr) ∅ w τ_p ∨
-        α₀ ∈ ((Γ.freshBelow γ).live \ {γ}) ∪ Ωr.reach ((Γ.freshBelow γ).live \ {γ})) :
+      HasType D Δ (Env.hctx Γ_out Ωr) ∅ w τ_p ∨
+        α₀ ∈ ((Γ_l.freshBelow γ).live \ {γ}) ∪ Ωr.reach ((Γ_l.freshBelow γ).live \ {γ})) :
     ∀ {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       Read u' P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
-      ¬ ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, P⟩ →
-      α₀ ∈ Ωr.hidden → α₀ ∉ Env.prot Γ Ωr → ¬ Ωr.InsideFoldedHidingChain ⟨pos, P⟩ α₀ →
-      HasType D Δ (Env.hctx Γ Ωr) ∅ w τ_p := by
+      ¬ ReorgEnd.EntryCovered_m380A D Δ Γ_out {γ} Ωr ⟨pos, P⟩ →
+      α₀ ∈ Ωr.hidden → α₀ ∉ Env.prot (Γ_out.kill {γ}) Ωr → ¬ Ωr.InsideFoldedHidingChain ⟨pos, P⟩ α₀ →
+      HasType D Δ (Env.hctx (Γ_out.kill {γ}) Ωr) ∅ w τ_p := by
   intro P ℓ α₀ τ_p_0 τ_p w hr hnce hh hnp hifc
   have hlt : pos < Ωr.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   have hgetR : Ωr.bindings[pos]? = some (.named x, u') := by
@@ -66,7 +66,7 @@ theorem g19NoneView_m401 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
       ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, rfl⟩ | ⟨τ, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
   · exfalso
     have hfr := (hvar hy).read hdR
-    exact hhw.not_live α₀ hh (Finset.mem_insert_of_mem (hfz hfr.1))
+    exact hhw.not_live α₀ hh (hfz hfr.1)
   · have hnh : ¬ y.InsideFoldedHidingIn α₀ (Env.chain Ωr α₀) (e :: R) := fun hi =>
       hifc (Env.insideFoldedHidingChain_iff_value.mpr
         ⟨_, u', hgetR, (Value.InsideFoldedHidingIn.append_iff hy hQv).mpr hi⟩)
@@ -75,12 +75,12 @@ theorem g19NoneView_m401 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
           (hwf.readValue_hctx (EnvRead.base (π := ⟨pos, Q₀⟩) hl hy)))
         hyd hnce ℓ α₀ τ_p_0 τ_p w hdR hnh hh with hk | hesc
     · exact HasType.mono hle hk
-    · refine absurd hesc fun hesc => Env.outerFormsF_noEscape_m401 (Θ := Γ) (fun a ha => ?_)
-        (fun hl => hhw.not_live α₀ hh (Finset.mem_insert_of_mem hl)) hnp hesc
+    · refine absurd hesc fun hesc => Env.outerFormsF_noEscape_m401 (Θ := Γ_out.kill {γ})
+        (fun a ha => ?_) (fun hl => hhw.not_live α₀ hh (Finset.mem_filter.mp hl).1) hnp hesc
       obtain ⟨ha₁, ha₂⟩ := Finset.mem_sdiff.mp ha
       rcases Finset.mem_insert.mp ha₁ with rfl | ha₁
       · exact absurd (Finset.mem_singleton_self _) ha₂
-      · exact ha₁
+      · exact hl_kill ha₁
   · cases e with
     | loan => simp [Value.forgetSourceAt] at hfe
     | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hyd

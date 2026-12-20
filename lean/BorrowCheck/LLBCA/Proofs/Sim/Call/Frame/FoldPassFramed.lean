@@ -81,14 +81,19 @@ namespace BorrowCheck.LLBCA.Call
 def Env.FoldPassFramed (Ω Ω' : Env) : Prop :=
   (∀ Γv : BC.LftCtx, (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γv) →
     ∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γv) ∧
-  FrameTransport Ω.outFrames Ω'.outFrames
+  FrameTransport Ω.outFrames Ω'.outFrames ∧
+  Ω'.upConstraints = Ω.upConstraints
+
+theorem Env.FoldPassFramed.upConstraints_eq {Ω Ω' : Env} (h : Env.FoldPassFramed Ω Ω') :
+    Ω'.upConstraints = Ω.upConstraints :=
+  h.2.2
 
 theorem Env.FoldPassFramed.refl (Ω : Env) : Env.FoldPassFramed Ω Ω :=
-  ⟨fun _ h => h, FrameTransport.refl _⟩
+  ⟨fun _ h => h, FrameTransport.refl _, rfl⟩
 
 theorem Env.FoldPassFramed.trans {Ω Ω₁ Ω₂ : Env} (h₁ : Env.FoldPassFramed Ω Ω₁)
     (h₂ : Env.FoldPassFramed Ω₁ Ω₂) : Env.FoldPassFramed Ω Ω₂ :=
-  ⟨fun Γv h => h₂.1 Γv (h₁.1 Γv h), h₁.2.trans h₂.2⟩
+  ⟨fun Γv h => h₂.1 Γv (h₁.1 Γv h), h₁.2.1.trans h₂.2.1, h₂.2.2.trans h₁.2.2⟩
 
 /-- A write at a path without `var` whose new value reads only variables the old one reads keeps
     the variable payloads frozen. -/
@@ -114,7 +119,8 @@ theorem Env.FoldPassFramed.of_write {Ω : Env} {i : Nat} {x : String} {root out 
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hr : EnvRead Ω ⟨i, P⟩ old := .base hl hrr
   have hw : EnvWrite Ω ⟨i, P⟩ new (Ω.update i out) := .base hl hwr rfl
-  refine ⟨fun Γv hv => EnvWrite.varFrozen_of_reads hr hw hvar hnew hv, ?_⟩
+  refine ⟨fun Γv hv => EnvWrite.varFrozen_of_reads hr hw hvar hnew hv, ?_,
+    Env.upConstraints_update Ω i out⟩
   by_cases hcur : i < Ω.curFrame.bindings.length
   · rw [Env.outFrames_update_of_lt Ω i out hcur]
     exact FrameTransport.refl _

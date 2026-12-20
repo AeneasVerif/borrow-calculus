@@ -54,12 +54,16 @@ theorem Env.outOffset_succ_m342 (k : Nat) (Ω : Env) :
     the frames below the current one) whose initial lifetime is in `S`, off the folds hiding its
     chain, has its content typed at its promise in `Θ` killed at its selected lifetime
     (`Env.rSel_m297A`). -/
-def Env.RFormsGE_m315B (D : BC.DeclCtx) (Δ : TyVarCtx) (k : Nat) (S H : Finset Lifetime)
+def Env.RFormsGE_m315B (D : BC.DeclCtx) (Δ : TyVarCtx) (k : Nat) (S _H : Finset Lifetime)
     (Θ : LftCtx) (E : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
     Call.Env.outOffset (k + 1) E ≤ π_b.pos → α₀ ∈ S → ¬ E.InsideFoldedHidingChain π_b α₀ →
-    HasType D Δ (Θ.killOpt (some (Env.rSel_m297A H α₀ a))) ∅ w τ_p
+    HasType D Δ (Θ.killOpt (some α₀)) ∅ w τ_p) ∧
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
+    Call.Env.outOffset (k + 1) E ≤ π_b.pos → a ∈ S →
+    HasType D Δ (Θ.killOpt (some a)) ∅ w τ_p)
 
 end BorrowCheck.LLBCA
 

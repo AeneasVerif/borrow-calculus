@@ -70,7 +70,7 @@ theorem Env.exists_unrealizedPair_m79C {Ω : Env} (h : ¬ Env.PromiseRealized_m6
     * the field typing of a fold on the root path drops the subject (`Value.FoldDrop_m70D`).
     No hypothesis on the frame or on the borrow's lifetimes is needed. -/
 theorem Env.promiseUnrealized_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {X : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root))
@@ -107,7 +107,7 @@ theorem Env.promiseUnrealized_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
     · exact absurd h hnc
   · rcases hπ.seesOrDrop_m70D hwf.declsWf hn (hwf.bindingsWf _ hmem) hah (BC.Ctx.Le.refl _) with
       hs | hdrop
-    · exact absurd (Env.seesHiddenLanded_m67D (D := D) hhw i x root u _ π a hb hπ hn ha hs) hnc
+    · exact absurd (Env.seesHiddenLanded_m67D (D := D) hhw hup i x root u _ π a hb hπ hn ha hs) hnc
     · exact hdrop
 
 /-- **After the hidden half, an unrealized promise pair is the case "`⊥` from an anchor above
@@ -115,7 +115,7 @@ theorem Env.promiseUnrealized_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
     the root, not of the content, and a fold on the root path drops it. -/
 theorem Env.promiseUnrealized_of_hidden_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
-    (hH : Env.HiddenRealized_m65D D Ω)
+    (hup : Env.UpWf Γ Ω) (hH : Env.HiddenRealized_m65D D Ω)
     {i : Nat} {x : String} {root : Value} {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} {X : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hi : i < Ω.curFrame.bindings.length)
@@ -127,7 +127,7 @@ theorem Env.promiseUnrealized_of_hidden_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     ∃ u, u.LandNode_m62D a ∧
       Value.FoldDrop_m70D D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) root (S ++ .deref :: X) u a := by
   obtain ⟨hlr, -, -, -, hncov, hnw, hbb, hdrop⟩ :=
-    Env.promiseUnrealized_m79C hwf hhw hb hrS hexp hlX ha hnp
+    Env.promiseUnrealized_m79C hwf hhw hup hb hrS hexp hlX ha hnp
   exact ⟨hbb (hH i x root _ a hb hlr hi ha), hnw, hncov, hdrop⟩
 
 /-! ## A spine-stopping node on the root path realizes the pair -/
@@ -205,7 +205,7 @@ theorem Env.callRealizeEC_of_joint_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ 
       obtain ⟨hr, hs', hrel'⟩ := hkeep Ω Ω' hI.1 hst
       exact ⟨Ω', hr, ⟨hs', hI.2.trans hrel'⟩, hl⟩)
     Ω₀ ⟨hinv, Env.RealRel_m68D.refl Ω₀⟩
-  obtain ⟨hto, hhid, hanc, hout⟩ := hrel
+  obtain ⟨hto, hhid, hanc, hout, -⟩ := hrel
   exact ⟨Ω', hr, hinv', hh, hp, hto, hhid, hanc, hout,
     fun _ _ hP3 => hP3.of_outFrames_eq hout
       (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc]),

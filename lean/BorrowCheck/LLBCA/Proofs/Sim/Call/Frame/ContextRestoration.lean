@@ -242,8 +242,8 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     | dead hdeq hd => cases hdeq; exact hd ha
     | emptyDead hdeq => cases hdeq
   have hfresh' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live := fun x hx hl => hfresh x hx (hlive' x hl)
-  have hΓh := Env.hctx_le_mono (Ω := Ω) hΓ hfresh hfresh'
-  have hΓ'h := Env.hctx_le_mono (Ω := Ω) hΓ' hfresh' hfresh
+  have hΓh := Env.hctx_le_mono (Ω := Ω) hΓ hfresh hfresh' (fun c _ h => hlive _ h)
+  have hΓ'h := Env.hctx_le_mono (Ω := Ω) hΓ' hfresh' hfresh (fun c _ h => hlive' _ h)
   have hliveh : ∀ α, BC.LftLive (Env.hctx Γ Ω) α →
       BC.LftLive (Env.hctx Γ' Ω) α := by
     intro α hl
@@ -350,7 +350,7 @@ def Env.CallerRevealedCovered (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     at the return (`hdo`, `ExecutionStep`'s `hdo_b`; `reports/bc3-w1-r13.md` Checkpoint 4). -/
 theorem restore_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {held : List Value} {Ω : Env}
-    (hΓ : BC.Ctx.Le Γ Γ') (hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live)
+    (hΓ : BC.Ctx.Le Γ Γ') (hlive : ∀ x ∈ Γ.live, x ∈ Γ'.live) (hlive' : ∀ x ∈ Γ'.live, x ∈ Γ.live)
     (houter : Env.OuterFrozen Γ' (Env.consAnonList held Ω))
     (hkill : Env.CallerKillSteps D Δ Γ' Γ.frozen (Env.hctx Γ' (Env.consAnonList held Ω))
       (Env.consAnonList held Ω))
@@ -360,7 +360,7 @@ theorem restore_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (hkT : Env.SimKitB D Δ Γ' (Env.consAnonList held Ω)) :
     Env.SimKitH D Δ Γ' held Ω := by
   have hle := Env.hctx_le_mono hΓ h.hiddenWf.not_live
-    fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
+    (fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)) (fun c _ hl => hlive _ hl)
   have hback : ∀ {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       EnvRead (Env.consAnonList held Ω) π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       (Env.consAnonList held Ω).OutsideCurFrame π_b → α₀ ∈ Γ.frozen →
@@ -428,9 +428,9 @@ def Env.RestoreClassA_m209C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (
 def Env.RestoreClassAH_m287A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : LftCtx) (E : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-    ¬ E.InsideFoldedHidingChain π_b α₀ → E.OutsideCurFrame π_b → ¬ E.VisiblePath π_b →
-    α₀ ∈ E.hidden.toFinset → α₀ ∈ Env.prot Γ' E → α₀ ∉ Γ'.frozen ∪ Env.frz Γ' E →
-    a ∈ E.hidden.toFinset → a ≠ α₀ → α₀ ∈ Env.frz Γ E →
+    E.OutsideCurFrame π_b → ¬ E.VisiblePath π_b →
+    a ∈ E.hidden.toFinset → a ∈ Env.prot Γ' E → a ∉ Env.frz Γ' E →
+    a ≠ α₀ → a ∈ Env.frz Γ E →
     HasType D Δ ((Env.hctx Γ' E).killOpt (some a)) ∅ w τ_p
 
 /-- Class (b): the KS-b subjects of `Γ'` whose view is frozen in the callee's context `Γ` (P2-K-W
@@ -479,15 +479,11 @@ theorem Env.simKitKS_restore_split_m209C {Γ Γ' : LftCtx} {E : Env}
     by_cases hz : a ∈ Γ.frozen
     · exact hB π ℓ α₀ a τ0 τp w hr hnv hout hh hah haf hz
     · exact HasType.mono (hle.kill _) (hB₀ π ℓ α₀ a τ0 τp w hr hnv hout hh hah hz)
-  · intro π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne
-    by_cases hz : α₀ ∈ Env.frz Γ E
-    · exact hAH π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh hp hnf ha hne hz
-    · refine HasType.mono (hle.kill _)
-        (hAH₀ π ℓ α₀ a τ0 τp w hr hifhc hout hnv hh (hP ▸ hp) ?_ ha hne)
-      intro hm
-      rcases Finset.mem_union.mp hm with hfr | hfz
-      · exact hnl α₀ (List.mem_toFinset.mp hh) (Γ.frozenLive hfr)
-      · exact hz hfz
+  · intro π ℓ α₀ a τ0 τp w hr hout hnv ha hp hnf hne
+    by_cases hz : a ∈ Env.frz Γ E
+    · exact hAH π ℓ α₀ a τ0 τp w hr hout hnv ha hp hnf hne hz
+    · exact HasType.mono (hle.kill _)
+        (hAH₀ π ℓ α₀ a τ0 τp w hr hout hnv ha (hP ▸ hp) hz hne)
 
 /-- **Class (b) from the view-tracked carry** (round m290B): the carried kill-steps at the views
     frozen in the callee only (`Call.Env.KillStepsCarryVT`, every initial lifetime) are class (b). -/
@@ -508,32 +504,25 @@ namespace BorrowCheck.LLBCA.Call
 /-- **Class (a) at the return from the reach-tracked forms** (round m297A): at a hidden view the
     forms give the kill-step at the view, which is below `α₀` (`viewLe`); otherwise at `α₀`. -/
 theorem _root_.BorrowCheck.LLBCA.Env.restoreClassA_of_rForms_m297A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E : Env} {allowDead : Bool}
-    (hwf : Env.WellFormed D Δ Γ E allowDead)
-    (hle : BC.Ctx.Le (Env.hctx Γ E) (Env.hctx Γ' E))
+    (_hwf : Env.WellFormed D Δ Γ E allowDead)
+    (_hle : BC.Ctx.Le (Env.hctx Γ E) (Env.hctx Γ' E))
     (hR : Env.RFormsS_m297A D Δ (E.reach (Γ.frozen \ Γ'.frozen)) E.hidden.toFinset
       (Env.hctx Γ' E) E) :
     Env.RestoreClassA_m209C D Δ Γ Γ' E := by
   intro π ℓ α₀ a τ_p_0 τ_p w hr _ hout hnv _ _ hnf hz
   have hs : α₀ ∈ E.reach (Γ.frozen \ Γ'.frozen) :=
     Env.mem_reach_sdiff_m297A hz fun h => hnf (Finset.mem_union_right _ h)
-  have ht := hR π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
-  by_cases ha : a ∈ E.hidden.toFinset
-  · rw [Env.rSel_of_mem_m297A ha] at ht
-    exact (Env.estPair_of_killStep_m107B (hle.lftLe (hwf.viewLe_m107B hr)) ht).2
-      (Option.some_ne_none _)
-  · rwa [Env.rSel_of_not_mem_m297A ha] at ht
+  exact hR.1 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
 
-/-- **Class (a′) at the return from the reach-tracked forms** (round m297A): the view is hidden,
-    and the forms give the kill-step at it. -/
+/-- **Class (a′) at the return from the reach-tracked forms** (round m297A): the view is hidden and
+    reached from `Γ.frozen \ Γ'.frozen`, and the second conjunct gives the kill-step at it. -/
 theorem _root_.BorrowCheck.LLBCA.Env.restoreClassAH_of_rForms_m297A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E : Env}
     (hR : Env.RFormsS_m297A D Δ (E.reach (Γ.frozen \ Γ'.frozen)) E.hidden.toFinset
       (Env.hctx Γ' E) E) :
     Env.RestoreClassAH_m287A D Δ Γ Γ' E := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr _ hout hnv _ _ hnf ha _ hz
-  have hs : α₀ ∈ E.reach (Γ.frozen \ Γ'.frozen) :=
-    Env.mem_reach_sdiff_m297A hz fun h => hnf (Finset.mem_union_right _ h)
-  have ht := hR π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
-  rwa [Env.rSel_of_mem_m297A ha] at ht
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hout hnv _ _ hnf _ hz
+  have hs : a ∈ E.reach (Γ.frozen \ Γ'.frozen) := Env.mem_reach_sdiff_m297A hz hnf
+  exact hR.2 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be
@@ -590,10 +579,14 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
       Finset.mem_inter.mpr ⟨hxh, hxΓ⟩
     rw [hdisj] at hmem
     exact Finset.notMem_empty x hmem
-  have hleX := BC.Ctx.Le.extend_nil_mono hΓ h.hiddenWf.not_live
-    fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
   have hle := Env.hctx_le_mono hΓ h.hiddenWf.not_live
-    fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
+    (fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)) (fun c _ hl => hlive hl)
+  have hP_eq : Env.prot Γ' (Env.consAnonList held Ω) = Env.prot Γ (Env.consAnonList held Ω) :=
+    Env.prot_congr (Finset.Subset.antisymm (fun x hx => hlive' x hx) hlive) rfl rfl
+  have hup' : Env.UpWf Γ' (Env.consAnonList held Ω) :=
+    ⟨fun c hc => ⟨(h.upWf.1 c hc).1, hlive (h.upWf.1 c hc).2⟩,
+     fun c hc β hleβ x v hb hβ => h.upWf.2.1 c hc β (hΓ'.lftLe hleβ) x v hb hβ,
+     fun β hβ c hc hr => hΓ.lftLe (h.upWf.2.2 β (hlive' β hβ) c hc hr)⟩
   have hcore : Env.CoreSimInvariant D Δ Γ' held Ω :=
     ⟨wellFormedAndLive_restore hΓ hΓ' hty hvars h.hiddenWf.not_live
       h.core.wellFormedAndLive,
@@ -605,7 +598,7 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
         ((Env.hctx_live_mem_iff Γ' _ x).1 hx |>.imp_left (hlive' x)),
       h.phiFoldExists⟩
   have hkh : Env.SimKitH D Δ Γ' held Ω :=
-    restore_e2_family hΓ hlive' houter hkill hdo h hkT
+    restore_e2_family hΓ (fun x hx => hlive hx) hlive' houter hkill hdo h hkT
   -- the caller's stored landing clauses (w3's landing carry, round m22; stored form, m98I)
   obtain ⟨hlo, hplo⟩ := h.restoreLandedOuter_m98I hlive' hgap
   /- round m290B (RET-KS, V1, `reports/bc3-wB-m290.md`): the kill-step kit at the caller's context
@@ -638,14 +631,20 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hrb := h.rbHiddenEq)
     /- `fks_view_hid` (round m114D): no carry, `restore_m112D`'s argument — the live lifetimes
        grow (`hlive`), so does `prot`, and the form moves along `hle` -/
-    (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp ha hex =>
-      HasType.mono (hle.kill _) (h.fksViewHidUnprot π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh
-        (fun hp => hnp (Env.reach_mono hlive hp)) ha hex)) ⟨hcore,
+    (hfva := fun π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hne hnp =>
+      HasType.mono (hle.kill _) (h.fksViewHidUnprot π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hne
+        (hnp.imp
+          (fun ⟨hh, hp, hex⟩ => ⟨hh, fun h' => hp (Env.reach_mono hlive h'), hex⟩)
+          (fun ⟨hh, hp, hex⟩ => ⟨hh, fun h' => hp (Env.reach_mono hlive h'), hex⟩))))
+    (hpin2V := fun π_b ℓ α₀ a τ₀ τ w hr ho hp ha =>
+      hP_eq ▸ h.curHiddenPinned2V π_b ℓ α₀ a τ₀ τ w hr ho hp ha)
+    (hhpin2V := fun v hv P ℓ α₀ a τ₀ τ w hr hp ha =>
+      hP_eq ▸ h.heldHiddenPinned2V v hv P ℓ α₀ a τ₀ τ w hr hp ha) ⟨hcore,
     h.closedCycles, h.borrowDepAcyclic, ⟨hnd, hdisj', hnamed, hanchors⟩,
     h.hiddenPinned.mono_live hlive, ?_, ?_,
-    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe (Env.hctx_le hleX fun _ _ h _ => .inl h), hvars,
+    ?_, fun b v hv => (h.anchorsContained b v hv).ctxLe hle, hvars,
     h.hiddenPinned2.of_named (fun _ _ hi => .inl hi) (fun _ ha => ha) (fun _ ha => ha)
-      (fun _ hp => hp) hlive, h.anchorsAcyclic, Env.FrozenKillSteps2W.ofReal ?_⟩
+      (fun _ hp => hp) hlive, h.anchorsAcyclic, Env.FrozenKillSteps2W.ofReal ?_, hup'⟩
   · intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
     obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hsub, htyp⟩ :=
       h.pinnedLinks π_b ℓ α₀ _ τ_p_0 τ_p τ_c v_c hr
@@ -734,10 +733,10 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨h₁, h₂⟩ := hS.main π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hcase' hfold
         exact ⟨fun hc => HasType.mono hle (h₁ hc),
           fun hα => HasType.mono (hle.kill (some α₀)) (h₂ hα)⟩
-    · rintro π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hh, hfr⟩
+    · rintro π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hh, hah, hfr⟩
       by_cases hold : a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen
       · exact HasType.mono (hle.kill (some a))
-          (hS.outer π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hh, hold⟩)
+          (hS.outer π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, hh, hah, hold⟩)
       · simp only [not_or, not_not] at hold
         exact hkillV π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout
           ⟨fun hm => hh (List.mem_toFinset.mpr hm), hold.1, hold.2, hfr⟩

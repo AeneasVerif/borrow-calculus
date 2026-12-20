@@ -801,7 +801,8 @@ theorem Env.ArbC5NestData_m566A.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     (fun hwfc₀ hP₀ hrM₀ hLc₀ hwτ₀ hvτ₀ hgτ₀ hleafM₀ hcase₀ =>
       Env.nestLeaf_m566A hinv hb hrMr hbot hα hch
         (fun g hg hgh hle => Env.anchorFoldAbove_m431B (π_f := ⟨pos, Q⟩) hhw.2.1 rfl rfl
-          (.base hl hrK) hg hgh hle)
+          (.base hl hrK) hg hgh (List.mem_toFinset.mp (Finset.mem_sdiff.mp hα).1)
+          (Finset.mem_sdiff.mp hα).2 hle)
         hnt hwfc₀ hP₀ hrM₀ hLc₀ hwτ₀ hvτ₀ hgτ₀ hleafM₀ hcase₀)
     (fun _ => Value.WalkCrossTracked.of_notHidden_m428B hcur hnh)
 

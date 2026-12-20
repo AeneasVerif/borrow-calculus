@@ -85,7 +85,7 @@ theorem Env.callRealizeECI_of_order_m119D {μ₅ μ₆ : Env → Nat} {Δ : TyVa
             exact ⟨Ω₂, hr.trans hr₂, hinv₂, hrel₂, hg₂, hi₂⟩
           · exact ⟨Ω₁, hr, hinv₁, hrel.trans hrel₁, hj, hi₁⟩
   obtain ⟨Ω', hr, hinv', hrel, ⟨hh, hp⟩, hi'⟩ := key Ω₀ hinv h₀ (Env.RealRel_m68D.refl Ω₀)
-  obtain ⟨hto, hhid, hanc, hout⟩ := hrel
+  obtain ⟨hto, hhid, hanc, hout, -⟩ := hrel
   exact ⟨Ω', hr, hinv', hh, hp, hto, hhid, hanc, hout,
     fun _ _ hP3 => hP3.of_outFrames_eq hout
       (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc]),

@@ -144,7 +144,7 @@ theorem Env.OuterFormsCarry.anchor_m191A {L : Nat → Finset Lifetime} {Ξ Θ : 
     (hselH : ∀ α₀, α₀ ∈ Ω.hidden → Sel α₀ none) (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) (by obtain ⟨-, -, rfl⟩ := hw; rfl)
   have hbc : (Value.adt T n false h τs vs' ηs ζ φ).toBC = (Value.adt T n false h τs vs ηs ζ φ).toBC := by
     rw [Value.toBC_fold_content h vs]
   have hch : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
@@ -249,7 +249,7 @@ theorem Env.killCarry_anchor_m191A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat �
       (fun k' α₀ a htr hoff => .inr (.inl ⟨k', hoff,
         htr.imp (fun h => hTr k' α₀ h.1 h.2) fun h => ⟨a, rfl, hTr k' a h.1 h.2⟩⟩))),
     Call.Env.OuterFormsCarry.anchor_m191A hrE hwE hmc hvb hh ha hcr
-      (fun α₀ hα₀ => .inr (.inr (.inr (.inr ⟨rfl, hα₀⟩)))) hΘ,
+      (fun α₀ hα₀ => .inr (.inr (.inr (.inr (.inl ⟨rfl, hα₀⟩))))) hΘ,
     Call.Env.AnchCarryP_m155I.of_update_m167B hl
       (fun _ => Value.AnchRootStep_m167B.fold hrK hwK) (fun q hq => by rw [ha]; exact hq)⟩
 
@@ -353,6 +353,8 @@ theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst he
     exact Call.Env.KillCarry.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hi)
       (fun a h' => by rw [hh] at h'; exact h') (fun p hp => by rw [ha]; exact hp)
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rw [hh]; exact ha'))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rw [hh] at h'; exact h')⟩))
   rcases h with h | h | h | h | h | h | h
   · /- round m364A: a W step is a current-frame update -/
     exact hcurC h.cur_m364A
@@ -360,8 +362,7 @@ theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · /- round m364A: an ARL-LIFT step is a current-frame update -/
     exact hcurC h.cur_m364A
   · /- round m332A: an AW step keeps the outer frames -/
-    exact Call.Env.KillCarry.of_outFrames_eq h.outFrames_eq
-      (fun a h' => by rw [hh] at h'; exact h') (fun p hp => by rw [ha]; exact hp)
+    exact hcurC h.update
   · /- round m391A: a RAISE-DR step is a current-frame update -/
     exact hcurC h.cur_m364A
   · /- round m605B: an FF-NORM step is a current-frame update -/

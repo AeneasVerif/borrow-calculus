@@ -231,21 +231,70 @@ theorem Value.softNode_substLifetimes_tuD (σ : Lifetime → Lifetime) {n : Valu
   | deadShrBorrow _ _ _ o => cases o <;> simp [Value.SoftNode] at h
   | _ => simp [Value.substLifetimes, Value.SoftNode] at h
 
+private theorem outFrames_iter_elems_eq_tuD : ∀ (k : Nat) {Ω₁ Ω₂ : Env},
+    Ω₁.elems = Ω₂.elems → (Env.outFrames^[k] Ω₁).elems = (Env.outFrames^[k] Ω₂).elems
+  | 0, _, _, h => h
+  | k + 1, Ω₁, Ω₂, h => by
+      simp only [Function.iterate_succ_apply]
+      apply outFrames_iter_elems_eq_tuD k
+      cases Ω₁; cases Ω₂; simp only at h; subst h; rfl
+
+private theorem p3D_of_elems_eq_tuD {L Φ : Nat → Finset Lifetime} {Ω₁ Ω₂ : Env}
+    (he : Ω₁.elems = Ω₂.elems) (h : Env.P3D D L Φ Ω₁) : Env.P3D D L Φ Ω₂ := by
+  have hch : ∀ a, Ω₁.chain a = Ω₂.chain a := by
+    cases Ω₁; cases Ω₂; simp only at he; subst he; intro _; rfl
+  have hcur : ∀ k, (Env.outFrames^[k] Ω₁).curFrame.bindings.length =
+      (Env.outFrames^[k] Ω₂).curFrame.bindings.length := fun k => by
+    have hk := outFrames_iter_elems_eq_tuD k he
+    cases h1 : Env.outFrames^[k] Ω₁; cases h2 : Env.outFrames^[k] Ω₂
+    rw [h1, h2] at hk; simp only at hk; subst hk; rfl
+  have hbind : ∀ k, (Env.outFrames^[k] Ω₁).bindings = (Env.outFrames^[k] Ω₂).bindings := fun k => by
+    have hk := outFrames_iter_elems_eq_tuD k he
+    cases h1 : Env.outFrames^[k] Ω₁; cases h2 : Env.outFrames^[k] Ω₂
+    rw [h1, h2] at hk; simp only at hk; subst hk; rfl
+  refine ⟨fun k π x root ℓ α₀ α τ_p_0 τ_p w hout hget hr htr => ?_,
+    fun k π x root α₀ hout hget hl hΦ => ?_⟩
+  · have hout' : (Env.outFrames^[k] Ω₁).OutsideCurFrame π := by
+      unfold Env.OutsideCurFrame at hout ⊢; rw [hcur k]; exact hout
+    have hget' : (Env.outFrames^[k] Ω₁).bindings[π.pos]? = some (.named x, root) := by
+      rw [hbind k]; exact hget
+    exact h.1 k π x root ℓ α₀ α τ_p_0 τ_p w hout' hget' hr htr
+  · have hout' : (Env.outFrames^[k] Ω₁).OutsideCurFrame π := by
+      unfold Env.OutsideCurFrame at hout ⊢; rw [hcur k]; exact hout
+    have hget' : (Env.outFrames^[k] Ω₁).bindings[π.pos]? = some (.named x, root) := by
+      rw [hbind k]; exact hget
+    rcases h.2 k π x root α₀ hout' hget' hl hΦ with h₁ | h₂ | h₃ | h₄
+    · exact .inl h₁
+    · exact .inr (.inl h₂)
+    · exact .inr (.inr (.inl h₃))
+    · refine .inr (.inr (.inr ?_))
+      obtain ⟨P₁, e, P₂, T, n, hdr, τs, vs, ηs, ζ, φ, hP, hread, hmem⟩ := h₄
+      exact ⟨P₁, e, P₂, T, n, hdr, τs, vs, ηs, ζ, φ, hP, hread,
+        hmem.imp id (fun ⟨η, hη, hηc⟩ => ⟨η, hη, hch α₀ ▸ hηc⟩)⟩
+
 /-- **P3D across a lifetime substitution** (twin of `Env.TrackedUncrossable.substLifetimes`): a
     lifetime tracked after it comes from a tracked one (`htr`), a non-frozen one from a non-frozen
     one (`hΦ`). -/
 theorem Env.P3D.substLifetimes {L L' Φ Φ' : Nat → Finset Lifetime} {Ω : Env}
     (σ : Lifetime → Lifetime) (h : Env.P3D D L Φ Ω)
     (htr : ∀ k a, σ a ∈ L' k → σ a ∉ Φ' k → a ∈ L k ∧ a ∉ Φ k)
-    (hΦ : ∀ k a, σ a ∉ Φ' k → a ∉ Φ k) : Env.P3D D L' Φ' (Ω.substLifetimes σ) :=
-  h.mapValues_tuD (f := Value.substLifetimes σ) (g := σ)
+    (hΦ : ∀ k a, σ a ∉ Φ' k → a ∉ Φ k) : Env.P3D D L' Φ' (Ω.substLifetimes σ) := by
+  have he : (Ω.mapValuesTuD (Value.substLifetimes σ)).elems = (Ω.substLifetimes σ).elems := rfl
+  refine p3D_of_elems_eq_tuD he (h.mapValues_tuD (f := Value.substLifetimes σ) (g := σ)
     (fun v => Value.P3DBackTuD.of_nodeMap_tuD (Value.nodeMap_substLifetimes_tuD σ)
       (Value.nodeHeads_substLifetimes_tuD σ) v) htr hΦ (fun k a η hη => by
       have h' := Env.chain_substLifetimes_of (σ := σ) hη
       rw [← Call.Env.iterate_outFrames_substLifetimes] at h'
+      have hk := outFrames_iter_elems_eq_tuD k he
+      cases h1 : Env.outFrames^[k] (Ω.mapValuesTuD (Value.substLifetimes σ))
+      cases h2 : Env.outFrames^[k] (Ω.substLifetimes σ)
+      rw [h1, h2] at hk
+      simp only at hk
+      rw [h2] at h'
+      cases hk
       exact h')
     (Value.P3DSoftBackTuD.of_nodeMap_tuD (Value.nodeMap_substLifetimes_tuD σ)
-      (Value.nodeHeads_substLifetimes_tuD σ) fun _ _ h => Value.softNode_substLifetimes_tuD σ h)
+      (Value.nodeHeads_substLifetimes_tuD σ) fun _ _ h => Value.softNode_substLifetimes_tuD σ h))
 
 
 /-- **P3D across an injective renaming fixing the tracked lifetimes and the frozen sets** (twin of

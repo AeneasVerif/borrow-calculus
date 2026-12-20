@@ -2282,8 +2282,11 @@ theorem Env.FrozenKillStepsPreWrap.ffWrite_m605B {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hu
   rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨hx, hnv, hc, hex⟩
   rw [hK]
   rcases EnvWrite.ffH_mbBack_m605B hlr hr hw hx with ⟨e, R', rfl, w₀, hx₀, htr⟩ |
@@ -2431,25 +2434,38 @@ theorem Env.FksViewHidUnprot_m112D.ffWrite_m605B {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
-  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hu
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hne hnp
   rw [hK]
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
-  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
   rcases EnvWrite.ffH_mbBack_m605B hlr hr hw hx with ⟨e, R', rfl, w₀, hx₀, htr⟩ |
     ⟨hq, w₀, hx₀, hto⟩
   · obtain ⟨p, P⟩ := π
     have hnv₀ : ¬ Ω.VisiblePath ((⟨p, P⟩ : Path) ++ (e :: R')) :=
       Env.not_visiblePath_below_m428B hr Value.visibleChildAt_fold_m605B e R'
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, P⟩ : Path) ++ (e :: R')) α₀ := fun hi =>
-      hex (EnvWrite.ffH_hidingChain_fwd_m605B hlr hr hw hch hi)
-    exact (htr (some a) τ_p).2 (hfv _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ hh₀ hnp₀ hne hex₀)
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ((⟨p, P⟩ : Path) ++ (e :: R')) α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ((⟨p, P⟩ : Path) ++ (e :: R')) a) :=
+      hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp',
+          fun hi => hex (EnvWrite.ffH_hidingChain_fwd_m605B hlr hr hw hch hi)⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp',
+          fun hi => hex (EnvWrite.ffH_hidingChain_fwd_m605B hlr hr hw hch hi)⟩)
+    exact (htr (some a) τ_p).2 (hfv _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ hne hnp₀)
   · have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
-    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q a) :=
+      hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩)
+    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ hne hnp₀
     unfold HasType at ht ⊢
     rw [hto]
     exact ht

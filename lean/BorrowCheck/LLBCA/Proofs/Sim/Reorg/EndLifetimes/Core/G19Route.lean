@@ -26,49 +26,111 @@ theorem Env.AnchorStep.transGen_hidden_g19 {Ω : Env} {ζ η : Lifetime}
   | single h => exact h.2
   | tail _ h => exact h.2
 
-/-- **Above a hidden lifetime in `Γ^Ω`, only its anchor chain** (the hidden half of G19-H): from a
-    hidden `η`, an ordering `η ≤ w` in `Γ^Ω` reaches `w = η` or a lifetime reached from `η` along
-    anchor pairs. -/
+/-- Combined mutual induction for G19-H in `Γ^Ω` (allowing upward hidden constraints `Ω.hctxUp Γ`):
+    from a non-hidden `x`, `x ≤ w` makes `x` dead, ends at a non-hidden `y`, or passes a live
+    non-hidden anchor `ζ` reaching `w`; from a hidden `η`, `η ≤ w` stays at `η` or along anchor
+    pairs, ends at a non-hidden `y`, or passes a live non-hidden anchor `ζ` reaching `w`. -/
+private theorem Env.hctx_lftLe_g19_aux {Γ : BC.LftCtx} {Ω : Env}
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {u w : Option Lifetime}
+    (h : BC.LftLe (Env.hctx Γ Ω) u w) :
+    (∀ x, u = some x → x ∉ Ω.hidden →
+      BC.LftDead (Env.hctx Γ Ω) (some x) ∨
+      (∃ y, w = some y ∧ y ∉ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some x) (some y)) ∨
+      ∃ ζ ∈ Γ.live, ζ ∉ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some x) (some ζ) ∧
+        ∃ η, w = some η ∧ Relation.TransGen (Env.AnchorStep Ω) ζ η) ∧
+    (∀ η, u = some η → η ∈ Ω.hidden →
+      w = some η ∨
+      (∃ η', w = some η' ∧ Relation.TransGen (Env.AnchorStep Ω) η η') ∨
+      (∃ y, w = some y ∧ y ∉ Ω.hidden) ∨
+      ∃ ζ ∈ Γ.live, ζ ∉ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some η) (some ζ) ∧
+        ∃ η', w = some η' ∧ Relation.TransGen (Env.AnchorStep Ω) ζ η') := by
+  have hlive_nh : ∀ a ∈ Γ.live, a ∉ Ω.hidden := fun a ha hah => by
+    have hm : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hah, Finset.mem_union_left _ ha⟩
+    rw [hhw] at hm
+    exact Finset.notMem_empty _ hm
+  induction h with
+  | refl heq =>
+      refine ⟨fun x hx hxh => ?_, fun η hη _ => ?_⟩
+      · subst heq
+        exact .inr (.inl ⟨x, hx, hxh, .reflOld rfl⟩)
+      · subst heq
+        exact .inl hη
+  | @assum a c hc =>
+      refine ⟨fun x hx hxh => ?_, fun η hη hηh => ?_⟩
+      · cases hx
+        rcases Env.mem_hctx_constraints.mp hc with hc' | ⟨hpa, hs⟩ | ⟨-, hsh, -, -⟩
+        · exact .inr (.inl ⟨c, rfl, hlive_nh c (Γ.liveValid _ hc').2, .assum hc⟩)
+        · have hlive : a ∈ Γ.live := hs.resolve_right hxh
+          exact .inr (.inr ⟨a, hlive, hxh, .reflOld rfl, c, rfl,
+            .single ⟨hpa, Env.mem_hidden_of_mem_anchors hpa⟩⟩)
+        · exact absurd hsh hxh
+      · cases hη
+        rcases Env.mem_hctx_constraints.mp hc with hc' | ⟨hpa, -⟩ | ⟨-, -, hll, -⟩
+        · exact absurd hηh (hlive_nh a (Γ.liveValid _ hc').1)
+        · exact .inr (.inl ⟨c, rfl, .single ⟨hpa, Env.mem_hidden_of_mem_anchors hpa⟩⟩)
+        · exact .inr (.inr (.inl ⟨c, rfl, hlive_nh c hll⟩))
+  | trans h₁ h₂ ih₁ ih₂ =>
+      refine ⟨fun x hx hxh => ?_, fun η hη hηh => ?_⟩
+      · rcases ih₁.1 x hx hxh with hd | ⟨y, hm, hyh, hxy⟩ | ⟨ζ, hζ, hζh, hxζ, η, hm, hζη⟩
+        · exact .inl hd
+        · rcases ih₂.1 y hm hyh with hd | ⟨y', hw, hy'h, hyy'⟩ | ⟨ζ, hζ, hζh, hyζ, η, hw, hζη⟩
+          · exact .inl (hd.leDead hxy)
+          · exact .inr (.inl ⟨y', hw, hy'h, hxy.trans hyy'⟩)
+          · exact .inr (.inr ⟨ζ, hζ, hζh, hxy.trans hyζ, η, hw, hζη⟩)
+        · rcases ih₂.2 η hm (Env.AnchorStep.transGen_hidden_g19 hζη) with
+            hw | ⟨η', hw, hηη'⟩ | ⟨y, hw, hyh⟩ | ⟨ζ', hζ', hζ'h, hηζ', η', hw, hζ'η'⟩
+          · exact .inr (.inr ⟨ζ, hζ, hζh, hxζ, η, hw, hζη⟩)
+          · exact .inr (.inr ⟨ζ, hζ, hζh, hxζ, η', hw, hζη.trans hηη'⟩)
+          · exact .inr (.inl ⟨y, hw, hyh, by rw [← hx, ← hw]; exact h₁.trans h₂⟩)
+          · exact .inr (.inr ⟨ζ', hζ', hζ'h,
+              (show BC.LftLe (Env.hctx Γ Ω) (some x) (some η) by rw [← hx, ← hm]; exact h₁).trans hηζ',
+              η', hw, hζ'η'⟩)
+      · rcases ih₁.2 η hη hηh with
+          hm | ⟨η₁, hm, h₁'⟩ | ⟨y, hm, hyh⟩ | ⟨ζ, hζ, hζh, hηζ, η₁, hm, hζη₁⟩
+        · exact ih₂.2 η hm hηh
+        · rcases ih₂.2 η₁ hm (Env.AnchorStep.transGen_hidden_g19 h₁') with
+            hw | ⟨η₂, hw, h₂'⟩ | ⟨y, hw, hyh⟩ | ⟨ζ', hζ', hζ'h, hη₁ζ', η₂, hw, hζ'η₂⟩
+          · exact .inr (.inl ⟨η₁, hw, h₁'⟩)
+          · exact .inr (.inl ⟨η₂, hw, h₁'.trans h₂'⟩)
+          · exact .inr (.inr (.inl ⟨y, hw, hyh⟩))
+          · exact .inr (.inr (.inr ⟨ζ', hζ', hζ'h,
+              (show BC.LftLe (Env.hctx Γ Ω) (some η) (some η₁) by rw [← hη, ← hm]; exact h₁).trans hη₁ζ',
+              η₂, hw, hζ'η₂⟩))
+        · rcases ih₂.1 y hm hyh with hd | ⟨y', hw, hy'h, -⟩ | ⟨ζ', hζ', hζ'h, hyζ', η', hw, hζ'η'⟩
+          · exact absurd (hd.leDead (by rw [← hη, ← hm]; exact h₁))
+              (Env.hctx_not_dead_of_hidden hηh)
+          · exact .inr (.inr (.inl ⟨y', hw, hy'h⟩))
+          · exact .inr (.inr (.inr ⟨ζ', hζ', hζ'h,
+              (show BC.LftLe (Env.hctx Γ Ω) (some η) (some y) by rw [← hη, ← hm]; exact h₁).trans hyζ',
+              η', hw, hζ'η'⟩))
+        · rcases ih₂.2 η₁ hm (Env.AnchorStep.transGen_hidden_g19 hζη₁) with
+            hw | ⟨η₂, hw, h₂'⟩ | ⟨y, hw, hyh⟩ | ⟨ζ', hζ', hζ'h, hη₁ζ', η₂, hw, hζ'η₂⟩
+          · exact .inr (.inr (.inr ⟨ζ, hζ, hζh, hηζ, η₁, hw, hζη₁⟩))
+          · exact .inr (.inr (.inr ⟨ζ, hζ, hζh, hηζ, η₂, hw, hζη₁.trans h₂'⟩))
+          · exact .inr (.inr (.inl ⟨y, hw, hyh⟩))
+          · exact .inr (.inr (.inr ⟨ζ', hζ', hζ'h,
+              (show BC.LftLe (Env.hctx Γ Ω) (some η) (some η₁) by rw [← hη, ← hm]; exact h₁).trans hη₁ζ',
+              η₂, hw, hζ'η₂⟩))
+  | deadLe hd =>
+      refine ⟨fun x hx _ => ?_, fun η hη hηh => ?_⟩
+      · subst hx
+        exact .inl hd
+      · subst hη
+        exact absurd hd (Env.hctx_not_dead_of_hidden hηh)
+
+/-- **Above a hidden lifetime in `Γ^Ω`, only its anchor chain** when the target is hidden and
+    unprotected (or more generally, returns the 4-way split of `Env.hctx_lftLe_g19_aux`). -/
 theorem Env.hctx_lftLe_hidden_anchor_g19 {Γ : BC.LftCtx} {Ω : Env}
     (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {u w : Option Lifetime}
     (h : BC.LftLe (Env.hctx Γ Ω) u w) :
     ∀ η, u = some η → η ∈ Ω.hidden →
-      w = some η ∨ ∃ η', w = some η' ∧ Relation.TransGen (Env.AnchorStep Ω) η η' := by
-  induction h with
-  | refl heq =>
-      intro η hη _
-      subst heq
-      exact .inl hη
-  | @assum a c hc =>
-      intro η hη hηh
-      cases hη
-      rcases Finset.mem_union.mp hc with hc | hc
-      · exfalso
-        have : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hηh, by
-            simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-            exact .inl (Γ.liveValid _ hc).1⟩
-        rw [hhw] at this
-        simp at this
-      · obtain ⟨hc, -⟩ := Finset.mem_filter.mp hc
-        obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
-        obtain ⟨hpa, hph⟩ := List.mem_filter.mp hp
-        have hph : p.2 ∈ Ω.hidden := of_decide_eq_true hph
-        obtain ⟨p1, p2⟩ := p
-        simp only [BC.LftConstraint.mk.injEq] at hpe
-        obtain ⟨rfl, rfl⟩ := hpe
-        exact .inr ⟨p2, rfl, .single ⟨hpa, hph⟩⟩
-  | trans _ _ ih₁ ih₂ =>
-      intro η hη hηh
-      rcases ih₁ η hη hηh with hm | ⟨η₁, hm, h₁⟩
-      · exact ih₂ η hm hηh
-      · rcases ih₂ η₁ hm (Env.AnchorStep.transGen_hidden_g19 h₁) with hw | ⟨η₂, hw, h₂⟩
-        · exact .inr ⟨η₁, hw, h₁⟩
-        · exact .inr ⟨η₂, hw, h₁.trans h₂⟩
-  | deadLe hd =>
-      intro η hη hηh
-      subst hη
-      exact absurd hd (Env.hctx_not_dead_of_hidden hηh)
+      w = some η ∨
+      (∃ η', w = some η' ∧ Relation.TransGen (Env.AnchorStep Ω) η η') ∨
+      (∃ y, w = some y ∧ y ∉ Ω.hidden) ∨
+      ∃ ζ ∈ Γ.live, ζ ∉ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some η) (some ζ) ∧
+        ∃ η', w = some η' ∧ Relation.TransGen (Env.AnchorStep Ω) ζ η' :=
+  (Env.hctx_lftLe_g19_aux hhw h).2
 
 /-- The general form of G19-H: from a non-hidden `x`, an ordering `x ≤ w` in `Γ^Ω` makes `x` dead,
     or ends at a non-hidden `y ≥ x`, or passes a live non-hidden anchor `ζ ≥ x` of a chain reaching
@@ -80,53 +142,8 @@ theorem Env.hctx_lftLe_nonHidden_g19 {Γ : BC.LftCtx} {Ω : Env}
       BC.LftDead (Env.hctx Γ Ω) (some x) ∨
       (∃ y, w = some y ∧ y ∉ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some x) (some y)) ∨
       ∃ ζ ∈ Γ.live, ζ ∉ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some x) (some ζ) ∧
-        ∃ η, w = some η ∧ Relation.TransGen (Env.AnchorStep Ω) ζ η := by
-  induction h with
-  | refl heq =>
-      intro x hx hxh
-      subst heq
-      exact .inr (.inl ⟨x, hx, hxh, .reflOld rfl⟩)
-  | @assum a c hc =>
-      intro x hx hxh
-      cases hx
-      rcases Finset.mem_union.mp hc with hc' | hc'
-      · have hch : c ∉ Ω.hidden := fun hch => by
-          have : c ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-            Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hch, by
-              simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-              exact .inl (Γ.liveValid _ hc').2⟩
-          rw [hhw] at this
-          simp at this
-        exact .inr (.inl ⟨c, rfl, hch, .assum hc⟩)
-      · obtain ⟨hc'', hs⟩ := Finset.mem_filter.mp hc'
-        obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hc'')
-        obtain ⟨hpa, hph⟩ := List.mem_filter.mp hp
-        have hph : p.2 ∈ Ω.hidden := of_decide_eq_true hph
-        obtain ⟨p1, p2⟩ := p
-        simp only [BC.LftConstraint.mk.injEq] at hpe
-        obtain ⟨rfl, rfl⟩ := hpe
-        have hlive : p1 ∈ Γ.live := by
-          rcases hs with hs | hs
-          · exact hs
-          · exact absurd hs hxh
-        exact .inr (.inr ⟨p1, hlive, hxh, .reflOld rfl, p2, rfl, .single ⟨hpa, hph⟩⟩)
-  | trans _ _ ih₁ ih₂ =>
-      intro x hx hxh
-      rcases ih₁ x hx hxh with hd | ⟨y, hm, hyh, hxy⟩ | ⟨ζ, hζ, hζh, hxζ, η, hm, hζη⟩
-      · exact .inl hd
-      · rcases ih₂ y hm hyh with hd | ⟨y', hw, hy'h, hyy'⟩ | ⟨ζ, hζ, hζh, hyζ, η, hw, hζη⟩
-        · exact .inl (hd.leDead hxy)
-        · exact .inr (.inl ⟨y', hw, hy'h, hxy.trans hyy'⟩)
-        · exact .inr (.inr ⟨ζ, hζ, hζh, hxy.trans hyζ, η, hw, hζη⟩)
-      · rcases Env.hctx_lftLe_hidden_anchor_g19 hhw ‹_› η hm
-          (Env.AnchorStep.transGen_hidden_g19 hζη) with
-          hw | ⟨η', hw, hηη'⟩
-        · exact .inr (.inr ⟨ζ, hζ, hζh, hxζ, η, hw, hζη⟩)
-        · exact .inr (.inr ⟨ζ, hζ, hζh, hxζ, η', hw, hζη.trans hηη'⟩)
-  | deadLe hd =>
-      intro x hx _
-      subst hx
-      exact .inl hd
+        ∃ η, w = some η ∧ Relation.TransGen (Env.AnchorStep Ω) ζ η :=
+  (Env.hctx_lftLe_g19_aux hhw h).1
 
 /-- **G19-H (`Env.hctx_le_hidden_root`)** (`reports/bc3-inv-g19.md` §R31c.4 step 1): a non-hidden
     `x ≤ α₀` with `α₀` hidden is dead in `Γ^Ω`, or below (in `Γ^Ω`) a live non-hidden anchor `ζ`

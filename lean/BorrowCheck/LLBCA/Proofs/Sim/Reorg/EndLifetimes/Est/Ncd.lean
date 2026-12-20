@@ -100,10 +100,11 @@ theorem BC.Ty.BoundStep.lifetimes_subset {D : BC.DeclCtx}
     BC view, from a BC `⊥` or a RightForget wrapper of its bound, or a reserved-loan activation
     guard), the loan itself included. -/
 theorem Env.ncdPos_content {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
     {c : Value} {σ : BC.Ty} {Α : BC.LftSet}
     (hs : BC.SubtypeTF D Δ (Env.hctx Γ Ω) Α c.toBC σ) (hwfc : c.toBC.WellFormed D Δ)
-    (hσ : ∀ z ∈ σ.lifetimes, z ∉ Ω.hidden)
+    (hσ : ∀ z ∈ σ.lifetimes, z ∉ Ω.hidden ∧
+      ∀ d ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some d.longer) (some z))
     {R : PathElems} {ℓ : LoanId} {α₀ lam : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : Read c R (.mutLoan true ℓ α₀ lam τ_f τs)) (hvis : c.VisibleAlong R)
     (hlam : lam ∈ Ω.hidden) :
@@ -118,17 +119,22 @@ theorem Env.ncdPos_content {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} 
     rcases BC.SubtypeTF.mutLoan_bound σ' hs'' hlive with ⟨Α'', i, hf⟩ | ⟨β, τ', hb', hle⟩
     · exact ⟨R, _, hr, .inl ⟨Α'', i, by simp only [Value.toBC]; exact hf⟩⟩
     · exfalso
-      obtain ⟨z, rfl, hz⟩ := Env.hctx_lftLe_hidden hX hle lam rfl hlam
       have hsub : ∀ {a b : BC.Ty}, Relation.ReflTransGen (BC.Ty.BoundStep D) a b →
           a.lifetimes ⊆ b.lifetimes := by
         intro a b h
         induction h with
         | refl => exact Finset.Subset.refl _
         | tail _ hst ih => exact ih.trans (BC.Ty.BoundStep.lifetimes_subset hst)
-      have hzl : z ∈ (BC.Ty.mutLoan ((some z).bind fun x => pure (BC.LftVar.free x))
-          τ').lifetimes := by
-        simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
-      exact hσ z (hsub hb (hsub hb' hzl)) hz
+      rcases Env.hctx_lftLe_hidden hX hup hle lam rfl hlam with
+        ⟨z, rfl, hz⟩ | ⟨d, hd, z, rfl, hdz⟩
+      · have hzl : z ∈ (BC.Ty.mutLoan ((some z).bind fun x => pure (BC.LftVar.free x))
+            τ').lifetimes := by
+          simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+        exact (hσ z (hsub hb (hsub hb' hzl))).1 hz
+      · have hzl : z ∈ (BC.Ty.mutLoan ((some z).bind fun x => pure (BC.LftVar.free x))
+            τ').lifetimes := by
+          simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]
+        exact (hσ z (hsub hb (hsub hb' hzl))).2 d hd hdz
   · exact hcov
 
 end BorrowCheck.LLBCA

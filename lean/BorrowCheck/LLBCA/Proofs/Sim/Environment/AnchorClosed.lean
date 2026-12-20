@@ -47,12 +47,9 @@ theorem BC.LftCtx.extend_anchor_eq_of_mem {Γ : BC.LftCtx} {ηs : List Lifetime}
 /-- An anchor pair `z ≤ η` of `Ω` with `z` live in `Γ^Ω` is a constraint of `Γ^Ω`. -/
 theorem Env.hctx_has_anchor {Γ : BC.LftCtx} {Ω : Env} {z η : Lifetime}
     (hp : (z, η) ∈ Ω.anchors) (hz : z ∈ (Env.hctx Γ Ω).live) :
-    (⟨z, η⟩ : BC.LftConstraint) ∈ (Env.hctx Γ Ω).constraints := by
-  classical
-  have hη : η ∈ Ω.hidden := Env.mem_hidden_of_mem_anchors hp
-  refine Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨?_, ?_⟩)
-  · exact List.mem_toFinset.mpr (List.mem_map.mpr ⟨(z, η), List.mem_filter.mpr ⟨hp, by simpa using hη⟩, rfl⟩)
-  · simpa [Env.hctx, List.mem_toFinset] using hz
+    (⟨z, η⟩ : BC.LftConstraint) ∈ (Env.hctx Γ Ω).constraints :=
+  Env.mem_hctx_constraints.mpr (.inr (.inl ⟨hp, by
+    simpa [Env.hctx_live, Finset.mem_union, List.mem_toFinset] using hz⟩))
 
 /-- `v`'s folds are anchor-closed in `K`: every anchor pair `z ≤ η` of a fold of `v` whose
     anchor `z` is live in `K` is a constraint of `K`. -/

@@ -37,9 +37,9 @@ theorem Env.MbSynN_m372B.foldDeadRightFH_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} 
 
 /-- **`outer_nf_syn` from an offset on across a DEAD-RIGHT-F step** (relaxed form). -/
 theorem Env.NfSynN_m372B.foldDeadRightFH_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
-    {g : Lifetime → Prop} {E : Env} {i : Nat} {Ω Ω' : Env}
-    (hfd : Env.FoldDeadRightAtFH_m301B D Δ Γ i Ω Ω') (h : Env.NfSynN_m372B n g E Ω) :
-    Env.NfSynN_m372B n g E Ω' := by
+    {gL gR : Lifetime → Prop} {E : Env} {i : Nat} {Ω Ω' : Env}
+    (hfd : Env.FoldDeadRightAtFH_m301B D Δ Γ i Ω Ω') (h : Env.NfSynN_m372B n gL gR E Ω) :
+    Env.NfSynN_m372B n gL gR E Ω' := by
   obtain ⟨x, root, out, Q, T, nn, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ, α₀, α, τ_p_0, τ_p, w,
     β, τ'_p, τ'_c, hget, -, hrK, hwK, -, hrM, hwP, -, -, -, -, -, rfl⟩ := hfd
   have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk

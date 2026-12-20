@@ -222,7 +222,9 @@ theorem store_held_result_namespace
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
-    (hwr : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π_dest τ Ω_r') :
+    (hwr : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π_dest τ Ω_r')
+    (hup_v : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) →
+      β ∉ v.toBC.lifetimes) :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧
       Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v] Ω)) ∅ false old ∧
@@ -259,7 +261,7 @@ theorem store_held_result_namespace
   have hcompat₀ := hcompat.substSymbolicIdsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
   obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hvis, hi, he, hf, hv⟩ :=
-    store_held_result hinv hheld hheld2 hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
+    store_held_result hinv hheld hheld2 hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀ hup_v
   have hback := hwr₀.substSymbolicIds ν
   change BC.Env.Write (Ω.toBCWithSymbolicIds ν) π_dest (v.toBCWithSymbolicIds ν)
     ((Ω_r'.substSymbolicIds ρ).substSymbolicIds ν) at hback

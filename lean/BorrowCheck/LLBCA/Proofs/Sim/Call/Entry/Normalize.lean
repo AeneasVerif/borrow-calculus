@@ -280,20 +280,26 @@ termination_by BC.Statement.fallbackRank fallback
 decreasing_by statement_rank_decreasing
 end
 
-/-- Apply the unchanged body simulation contract only after a legal prefix
+/-- Apply the decoupled body simulation contract only after a legal prefix
     has established its actual source invariant and exact BC input. -/
 theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block}
+    {Γ Γ'_bc Γ' : BC.LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block}
     {Out : Set BC.Outcome}
     (hprefix : Reorg D Δ Γ Ω Γ' Ω')
+    (hcons : BC.LftCtx.ConservativeExt Γ'_bc Γ')
+    (hfrz : Γ'.frozen = Γ'_bc.frozen)
+    (hup : Env.UpIsolated Γ'_bc Γ' Ω')
+    (hvalid : BC.Env.ValidLifetimes Γ'_bc Ω'.toBC)
     (hinv : Env.SimInvariant D Δ Γ' [] Ω')
-    (hbc : BC.EvalBlock D Δ.toBC Γ' Ω'.toBC b Out)
-    (hbody : BlockSim D Δ Γ' n Ω' b) :
+    (hbc : BC.EvalBlock D Δ.toBC Γ'_bc Ω'.toBC b Out)
+    (hbody : BlockSim D Δ Γ'_bc Γ' n Ω' b) :
     ∃ out, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out := by
-  have hbc' : BC.EvalBlock D Δ.toBC Γ' (Ω'.toBCWithSymbolicIds id)
+  have hbc' : BC.EvalBlock D Δ.toBC Γ'_bc (Ω'.toBCWithSymbolicIds id)
       (blockWithSymbolicIds id b) Out := by
     simpa only [Env.toBCWithSymbolicIds_id, blockWithSymbolicIds_id] using hbc
-  obtain ⟨out, heval, hout⟩ := hbody id Function.injective_id hinv Out hbc'
+  have hvalid' : BC.Env.ValidLifetimes Γ'_bc (Ω'.toBCWithSymbolicIds id) := by
+    simpa only [Env.toBCWithSymbolicIds_id] using hvalid
+  obtain ⟨out, heval, hout⟩ := hbody id Function.injective_id hcons hfrz hup hvalid' hinv Out hbc'
   exact ⟨out, heval.reorg_prefix hprefix, hout⟩
 
 end BorrowCheck.LLBCA

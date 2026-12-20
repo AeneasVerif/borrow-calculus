@@ -27,8 +27,8 @@ theorem Env.RetargetFacts.simKitKS_kept_m193C {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ¬ Ω'.VisiblePath π' → Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, α, τ_p_0, τ_p, w'.toBC⟩)
     (hresK : Env.PassRowsKS_m193C D Δ Γ Ω' i C) :
     Env.SimKitKS D Δ Γ [] Ω' :=
-  Env.SimKitKS.of_keptOne_m197A hinv h.bindings.anchors_eq h.hidden h.bindings.hctx_eq h.curLen
-    hrest C hkept hresK
+  Env.SimKitKS.of_keptOne_m197A hinv h.bindings.anchors_eq h.hidden
+    (h.bindings.hctx_eq (hu := h.upEq)) h.curLen hrest C hkept hresK
 
 end BorrowCheck.LLBCA
 

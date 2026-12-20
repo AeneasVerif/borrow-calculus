@@ -1177,16 +1177,16 @@ private theorem Value.endLifetimes_lift {Δ : TyVarCtx} (hD : D.WellFormed)
     context `Ξ'`, including bindings outside the current frame that BC does not see. -/
 private theorem Env.endLifetimes_exists {Δ : TyVarCtx} (hD : D.WellFormed) (Ξ' : BC.LftCtx) :
     ∀ el : List EnvElem,
-      (∀ p ∈ (Env.mk el).bindings, p.2.WeakWellFormed D Δ) →
-      ∃ el', (Env.mk el).frames = (Env.mk el').frames ∧
+      (∀ p ∈ (Env.mk el ∅).bindings, p.2.WeakWellFormed D Δ) →
+      ∃ el', (Env.mk el ∅).frames = (Env.mk el' ∅).frames ∧
         List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ' p.2 p'.2)
-          (Env.mk el).bindings (Env.mk el').bindings := by
+          (Env.mk el ∅).bindings (Env.mk el' ∅).bindings := by
   intro el
   induction el with
   | nil => intro _; exact ⟨[], rfl, .nil⟩
   | cons e rest ih =>
       intro hwf
-      have hrestWf : ∀ p ∈ (Env.mk rest).bindings, p.2.WeakWellFormed D Δ := by
+      have hrestWf : ∀ p ∈ (Env.mk rest ∅).bindings, p.2.WeakWellFormed D Δ := by
         intro p hp
         apply hwf p
         cases e with
@@ -1209,16 +1209,16 @@ private theorem Env.endLifetimes_exists {Δ : TyVarCtx} (hD : D.WellFormed) (Ξ'
 private theorem Env.endLifetimes_lift_elems {Δ : TyVarCtx} (hD : D.WellFormed)
     {Ξ Ξ' : BC.LftCtx} :
     ∀ (elems : List EnvElem) (bindings_r : List (String × BC.Ty)),
-      (∀ p ∈ (Env.mk elems).bindings, p.2.WeakWellFormed D Δ) →
-      (∀ p ∈ (Env.mk elems).bindings, p.2.noLifetimeFor Ξ') →
-      (∀ x v τ', (BC.Binder.named x, v) ∈ (Env.mk elems).curFrame.bindings →
+      (∀ p ∈ (Env.mk elems ∅).bindings, p.2.WeakWellFormed D Δ) →
+      (∀ p ∈ (Env.mk elems ∅).bindings, p.2.noLifetimeFor Ξ') →
+      (∀ x v τ', (BC.Binder.named x, v) ∈ (Env.mk elems ∅).curFrame.bindings →
         BC.Ty.EndLifetimes D Ξ v.toBC τ' → BC.Ty.EndLifetimes D Ξ' v.toBC τ') →
       List.Forall₂ (fun p p' => p.1 = p'.1 ∧ BC.Ty.EndLifetimes D Ξ p.2 p'.2)
-        (bindingsToBC (Env.mk elems).curFrame.bindings) bindings_r →
-      ∃ elems', ((Env.mk elems).frames = (Env.mk elems').frames ∧
+        (bindingsToBC (Env.mk elems ∅).curFrame.bindings) bindings_r →
+      ∃ elems', ((Env.mk elems ∅).frames = (Env.mk elems' ∅).frames ∧
           List.Forall₂ (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D Ξ' p.2 p'.2)
-            (Env.mk elems).bindings (Env.mk elems').bindings) ∧
-        bindingsToBC (Env.mk elems').curFrame.bindings = bindings_r := by
+            (Env.mk elems ∅).bindings (Env.mk elems' ∅).bindings) ∧
+        bindingsToBC (Env.mk elems' ∅).curFrame.bindings = bindings_r := by
   intro elems
   induction elems with
   | nil =>
@@ -1238,33 +1238,32 @@ private theorem Env.endLifetimes_lift_elems {Δ : TyVarCtx} (hD : D.WellFormed)
             ⟨congrArg (fun l => true :: l) hrest.1, hrest.2⟩, rfl⟩
       | binding b v =>
           have hvWf : v.WeakWellFormed D Δ := hwf (b, v) (by simp [Env.bindings])
-          have hrestWf : ∀ p ∈ (Env.mk rest).bindings, p.2.WeakWellFormed D Δ := by
+          have hrestWf : ∀ p ∈ (Env.mk rest ∅).bindings, p.2.WeakWellFormed D Δ := by
             intro p hp
             exact hwf p (by simpa [Env.bindings] using Or.inr hp)
           have hv : v.noLifetimeFor Ξ' := hnone (b, v) (by simp [Env.bindings])
-          have hps : ∀ p ∈ (Env.mk rest).bindings, p.2.noLifetimeFor Ξ' := by
+          have hps : ∀ p ∈ (Env.mk rest ∅).bindings, p.2.noLifetimeFor Ξ' := by
             intro p hp
             exact hnone p (by simpa [Env.bindings] using Or.inr hp)
-          have htrRest : ∀ x w τ', (BC.Binder.named x, w) ∈ (Env.mk rest).curFrame.bindings →
+          have htrRest : ∀ x w τ', (BC.Binder.named x, w) ∈ (Env.mk rest ∅).curFrame.bindings →
               BC.Ty.EndLifetimes D Ξ w.toBC τ' → BC.Ty.EndLifetimes D Ξ' w.toBC τ' := by
             intro x w τ' hm he
-            exact htr x w τ' (by simpa only [Env.curFrame_cons_binding,
-              Env.bindings_cons_binding] using List.mem_cons_of_mem _ hm) he
+            exact htr x w τ' (by simpa [Env.curFrame, Env.bindings] using Or.inr hm) he
           cases b with
           | anon =>
               have hend' : List.Forall₂
                   (fun p p' => p.1 = p'.1 ∧ BC.Ty.EndLifetimes D Ξ p.2 p'.2)
-                  (bindingsToBC (Env.mk rest).curFrame.bindings) bindings_r := by
-                simpa [Env.toBC, bindingsToBC] using hend
+                  (bindingsToBC (Env.mk rest ∅).curFrame.bindings) bindings_r := by
+                simpa [Env.curFrame, Env.bindings, bindingsToBC] using hend
               obtain ⟨rest', hrest, hto⟩ := ih bindings_r hrestWf hps htrRest hend'
               obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists hD Ξ' v hvWf
               refine ⟨.binding .anon v' :: rest', ?_, ?_⟩
               · exact ⟨congrArg (fun l => false :: l) hrest.1,
                   .cons ⟨rfl, hv'⟩ hrest.2⟩
-              · simpa [bindingsToBC] using hto
+              · simpa [Env.curFrame, Env.bindings, bindingsToBC] using hto
           | named x =>
               change List.Forall₂ _
-                ((x, v.toBC) :: bindingsToBC (Env.mk rest).curFrame.bindings)
+                ((x, v.toBC) :: bindingsToBC (Env.mk rest ∅).curFrame.bindings)
                 bindings_r at hend
               cases hend with
               | cons hhead htail =>
@@ -1316,13 +1315,14 @@ theorem Env.endLifetimes_lift {Δ : TyVarCtx}
     rw [BC.LftCtx.extend_nil_live]
     exact ⟨Or.inl, fun h => h.resolve_right hna⟩
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       cases Ω'_r with
       | mk bindings_r =>
         obtain ⟨elems', hbindings, hto⟩ :=
           Env.endLifetimes_lift_elems (D := D) hD elems bindings_r hwf
             (fun p hp => Value.noLifetimeFor.hctx_iff.mp (hnone p hp)) htr hend
-        exact ⟨⟨elems'⟩, Env.EndLifetimes.iff_extend.mpr hbindings, congrArg BC.Env.mk hto⟩
+        exact ⟨⟨elems', U⟩, Env.EndLifetimes.iff_extend.mpr ⟨hbindings.1, hbindings.2, rfl⟩,
+          congrArg BC.Env.mk hto⟩
 
 theorem Value.EndLifetimes.toBC_clean
     {Ξ : BC.LftCtx} {v v' : Value}

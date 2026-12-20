@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OuterLoanCover
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
 /-!
 # The moving steps' forms on the ORC slots: K4 and K-C (rounds m6, m9)

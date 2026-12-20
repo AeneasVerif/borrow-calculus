@@ -376,8 +376,11 @@ theorem Env.OuterFormsCarry.outerVml {L : Nat → Finset Lifetime} {Ξ Θ : BC.L
     (hX : Value.VmlCrossFacts D Δ Θ c P (.virtualMutLoan ρ ρ n τ_N []))
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) ha
+    Env.hctx_congr (fun a => by rw [hh]) ha hu
   have hch : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
     Env.chain_congr_perm (fun x => by rw [hh]) (fun q => (ha q).symm)
   have hchain : ∀ {q q' : Path} {α₀ : Lifetime},
@@ -439,10 +442,13 @@ theorem Env.KillCarry.outerVml {L Φ : Nat → Finset Lifetime} {Γ : BC.LftCtx}
   have hh : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have ha : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors :=
     hw.anchors_iff_of_folds hr (by simp only [Value.folds])
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    rw [hΩ']
+    rfl
   have hK : Env.hctx Γ Ω = Env.hctx Γ Ω' :=
-    Env.hctx_congr (fun a => by rw [hh]) (fun q => (ha q).symm)
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => (ha q).symm) hu.symm
   have hW : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) ha
+    Env.hctx_congr (fun a => by rw [hh]) ha hu
   have hΘ := Env.hctx_le_thaw Γ Ω
   /- the anchor carry (round m173B): the VML is a leaf (no visible child, not an activated loan),
      its anchor lifetime `ρ` in the root's BC view, which the write keeps -/

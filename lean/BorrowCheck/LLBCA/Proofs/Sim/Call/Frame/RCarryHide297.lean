@@ -66,7 +66,6 @@ theorem Env.RCarryF_m297A.of_hide_m297A {L : Finset Lifetime} {Ξ Ξ' : LftCtx} 
     {G : Finset Lifetime} (hGl : G ⊆ Ξ.live) (hGf : ∀ z ∈ G, z ∉ Ξ.frozen)
     (hGh : ∀ z ∈ G, z ∉ Ω.hidden)
     (hanc : ∀ q ∈ Ω'.anchors, q ∈ Ω.anchors ∨ q.2 ∈ G)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden ∨ a ∈ G)
     (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ'.thaw Ω')) :
     Env.RCarryF_m297A D Δ L Ξ Ω Ξ' Ω' := by
   classical
@@ -90,75 +89,35 @@ theorem Env.RCarryF_m297A.of_hide_m297A {L : Finset Lifetime} {Ξ Ξ' : LftCtx} 
       ((Env.hctx Ξ Ω).killOpt x) Ω := by
     intro x π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
     obtain ⟨hP', hnP⟩ := hP
-    /- the kill-step at `rSel (hidden Ω')` of a new pair, at the source -/
-    have hsel : HasType D Δ ((Env.hctx Ξ Ω).killOpt
-        (some (Env.rSel_m297A Ω'.hidden.toFinset α₀ a))) ∅ w τ_p ∨
-        (α₀ ∈ Ω.reach F ∧ a ∈ Ω.hidden.toFinset) := by
-      have hS' : α₀ ∈ Ω'.reach F := by
-        cases x with
-        | none => exact hP'.1
-        | some y => exact hP'.2
-      by_cases hSa : α₀ ∈ Ω.reach F ∧ a ∈ Ω.hidden.toFinset
-      · exact .inr hSa
-      refine .inl ?_
-      /- a newly hidden view: P2-K-W at the source -/
-      have hviewW : a ∉ Ω.hidden.toFinset → a ∈ Ω'.hidden.toFinset → α₀ ∈ Ω.hidden.toFinset →
-          HasType D Δ ((Env.hctx Ξ Ω).killOpt (some a)) ∅ w τ_p := by
-        intro ha ha' hα
-        rcases hhid a (List.mem_toFinset.mp ha') with h | h
-        · exact absurd (List.mem_toFinset.mpr h) ha
-        · exact hW π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hα ha (hGf a h)
-      rcases Env.reach_hide_cases_m297A hanc hS' with hS | hG | hRG'
-      · /- a carried subject whose view is newly hidden -/
-        have ha : a ∉ Ω.hidden.toFinset := fun ha => hSa ⟨hS, ha⟩
-        have hα : α₀ ∈ Ω.hidden.toFinset :=
-          List.mem_toFinset.mpr (Env.mem_reach.mp hS).mem_hidden
-        by_cases ha' : a ∈ Ω'.hidden.toFinset
-        · rw [Env.rSel_of_mem_m297A ha']
-          exact hviewW ha ha' hα
-        · /- not newly hidden either: the pair is not a target pair of `none`; at `some` the
-             source covers it -/
-          cases x with
-          | none => exact absurd hP'.2 ha'
-          | some y =>
-              exact absurd ⟨hP'.1, hS⟩ hnP
-      · /- `α₀ ∈ G`: not hidden at the source, not frozen: (O) at the view -/
-        have hv : HasType D Δ ((Env.hctx Ξ Ω).killOpt (some a)) ∅ w τ_p :=
-          hO π ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨hGh α₀ hG, .inr (hGf α₀ hG)⟩
-        by_cases ha' : a ∈ Ω'.hidden.toFinset
-        · rwa [Env.rSel_of_mem_m297A ha']
-        · rw [Env.rSel_of_not_mem_m297A ha']
-          exact (Env.estPair_of_killStep_m107B (hvl hr) hv).2 (Option.some_ne_none _)
-      · /- reached from `G` at the source: the source's forms at `G` -/
-        have hs := hRG π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hRG'
-        have hα : α₀ ∈ Ω.hidden.toFinset :=
-          List.mem_toFinset.mpr (Env.mem_reach.mp hRG').mem_hidden
-        by_cases ha : a ∈ Ω.hidden.toFinset
-        · rw [Env.rSel_of_mem_m297A ha] at hs
-          by_cases ha' : a ∈ Ω'.hidden.toFinset
-          · rwa [Env.rSel_of_mem_m297A ha']
-          · rw [Env.rSel_of_not_mem_m297A ha']
-            exact (Env.estPair_of_killStep_m107B (hvl hr) hs).2 (Option.some_ne_none _)
-        · rw [Env.rSel_of_not_mem_m297A ha] at hs
-          by_cases ha' : a ∈ Ω'.hidden.toFinset
-          · rw [Env.rSel_of_mem_m297A ha']
-            exact hviewW ha ha' hα
-          · rwa [Env.rSel_of_not_mem_m297A ha']
     cases x with
     | none =>
-        rcases hsel with hsel | hc
-        · rwa [Env.rSel_of_mem_m297A hP'.2] at hsel
-        · exact absurd hc hnP
+        rcases Env.reach_hide_cases_m297A hanc hP' with haS | haG | haRG
+        · exact absurd haS hnP
+        · by_cases hα : α₀ ∈ Ω.hidden.toFinset
+          · exact hW π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hα
+              (fun hm => hGh a haG (List.mem_toFinset.mp hm)) (hGf a haG)
+          · exact hO π ℓ α₀ a τ_p_0 τ_p w hr hnv hout
+              ⟨fun hm => hα (List.mem_toFinset.mpr hm), hGh a haG, .inl (hGf a haG)⟩
+        · exact hRG.2 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout haRG
     | some y =>
-        obtain ⟨rfl, -⟩ := hP'
+        obtain ⟨rfl, hS'⟩ := hP'
         have hdead := Env.lftDead_kill_of_le_m297A (hvl hr)
         rw [BC.LftCtx.kill_eq_of_dead hdead]
-        rcases hsel with hsel | hc
-        · by_cases ha' : a ∈ Ω'.hidden.toFinset
-          · rw [Env.rSel_of_mem_m297A ha'] at hsel
-            exact (Env.estPair_of_killStep_m107B (hvl hr) hsel).2 (Option.some_ne_none _)
-          · rwa [Env.rSel_of_not_mem_m297A ha'] at hsel
-        · exact absurd ⟨rfl, hc.1⟩ hnP
+        rcases Env.reach_hide_cases_m297A hanc hS' with hS | hG | hRG'
+        · exact absurd ⟨rfl, hS⟩ hnP
+        · have hf1 := hinv.frozenKillSteps2.real.1.1
+          simp only [Env.consAnonList_nil] at hf1
+          have hαnh : α₀ ∉ Ω.hidden := hGh α₀ hG
+          have hnf : α₀ ∉ Ξ.frozen ∪ Ω.hidden.toFinset := fun hm =>
+            (Finset.mem_union.mp hm).elim (hGf α₀ hG) fun hm' => hαnh (List.mem_toFinset.mp hm')
+          have hifhc : ¬ Ω.InsideFoldedHidingChain π α₀ := by
+            rintro ⟨π_f, _, _, _, _, _, _, _, ηs, _, _, _, _, hrf, hη⟩
+            rcases hη with hη | ⟨η, -, hch⟩
+            · exact hαnh (EnvRead.hidden_subset hrf α₀ (by simp [Value.hidden, hη]))
+            · exact hαnh (Env.hidden_of_mem_chain_kst hch)
+          exact (hf1 π ℓ α₀ (some a) τ_p_0 τ_p w ⟨hr, hnv, .inr ⟨hout, hnf⟩, hifhc⟩).2
+            (Option.some_ne_none _)
+        · exact hRG.1 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hRG'
   /- the target pairs: the carried ones, or the new ones -/
   intro x
   have hc := ((hsrc x).iterate_congr_outFrames hout k).mono (fun _ _ h => h) (hle.kill x)

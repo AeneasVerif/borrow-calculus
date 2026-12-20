@@ -130,8 +130,8 @@ theorem Value.MbFoldBackLeK_m126D.actLift_m126D {Δ : TyVarCtx} {Γh : BC.LftCtx
   · obtain ⟨R₂, rfl, hr₂⟩ := Value.shrWrap_read_m121D (fun _ _ _ he => by cases he) L hr
     obtain ⟨R₁, rfl, hr₁⟩ := Value.resLoan_read_m121D (fun he => by cases he) hr₂
     obtain ⟨R₁', w, hR₁', htr, hback⟩ := h.1 R₁ ℓb αb a τ_p_0 τ_pb w' hr₁
-    refine ⟨.loan :: R₁', w, Read.cons_iff.mpr ⟨v_c, rfl, hR₁'⟩, htr, fun ch hi => ?_⟩
-    have hin := hback ch hi.resLoan_m121D
+    refine ⟨.loan :: R₁', w, Read.cons_iff.mpr ⟨v_c, rfl, hR₁'⟩, htr, fun μ ch hi => ?_⟩
+    have hin := hback μ ch hi.resLoan_m121D
     have hin₁ := Value.InsideFoldedHidingIn.prefix_m121D (S := [.loan])
       (u := .resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs)
       (Read.cons_iff.mpr ⟨v_c', rfl, .base rfl rfl⟩) hin

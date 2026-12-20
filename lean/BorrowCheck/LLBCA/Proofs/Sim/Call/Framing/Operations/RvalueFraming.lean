@@ -78,7 +78,7 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp [Env.hidden_consAnon, Value.hidden])
       (by simp [Env.anchors_consAnon, Value.anchorList, Value.folds])
       (Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden]))).consAnon_m114D rfl
-      fun _ _ _ _ _ _ _ hr _ _ _ => (Read.no_mutBorrow_of_leaf
+      fun _ _ _ _ _ _ _ hr _ _ => (Read.no_mutBorrow_of_leaf
         (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
         (fun _ _ _ _ _ _ h => by cases h) _ _ _ _ _ _ _ hr).elim
   have hhidS := h.hiddenWf.2.1
@@ -92,6 +92,8 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hrbT : Env.RbHiddenEq (Env.consAnonList [Value.lit none lv'] Ω) :=
     (Env.RbHiddenEq.popAnon (v := .lit q lv) h.rbHiddenEq).consAnon .lit fun a ha => by
       simp [Value.hidden] at ha
+  have hup := h.upWf
+  have hpin2V := h.curHiddenPinned2V
   obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, ha, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   have hself := Env.selfrefFields_replace_lit (lv' := lv') ⟨hpin, hlinks, hfks⟩
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -107,7 +109,15 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun _ _ _ _ _ _ _ h => by cases h))
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvf) (hkh := hkT) (hlo := hlo) (hplo := hplo)
     (hks := hks) (hfva := hfvaT) (hou := hou) (hnf := hnf)
-    (hrb := hrbT) (hmb := hmb) (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
+    (hrb := hrbT) (hmb := hmb)
+    (hpin2V := hpin2V.consAnonList_swap (A := [.lit q lv]) (B := [.lit none lv'])
+      (fun a => by rw [hhid]) hanc7)
+    (hhpin2V := fun u hu => by
+      rw [List.mem_singleton.mp hu]
+      exact Value.Pinned2VIn.of_noMB (Read.no_mutBorrow_of_leaf
+        (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ h => by cases h)))
+    (hhh := (Env.HeldHiddenWf.nil Ω).consLit rfl
       (by simp [Value.toBC, Literal.toBC, BC.Ty.lifetimes])) ?_
   have hW : Env.hctx Γ (Env.consAnonList [Value.lit none lv'] Ω) =
       Env.hctx Γ (Env.consAnonList [Value.lit q lv] Ω) :=
@@ -129,7 +139,15 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [List.mem_singleton] at hu
         subst hu
         simp [Value.anchorList, Value.folds] at hp)
-      (fun _ _ => trivial), hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩
+      (fun _ _ => trivial), hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2,
+    hup.congr (by simp)
+      (fun a ha => by rwa [← hhid] at ha)
+      (fun p hp => (hanc7 p).mp hp)
+      (fun x w hb _ hβ => by
+        simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons] at hb
+        rcases hb with hne | hb
+        · cases hne
+        · exact ⟨x, w, by simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons]; exact .inr hb, hβ⟩)⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar (head := Value.lit none lv') hwBase (Or.inl ⟨lv', rfl⟩)
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
@@ -414,7 +432,7 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
     hi.outerMbSyn.heldSwap_m367B hhB hanc7
   /- F‴ₕ (round m208A): the box wraps the held head (`Env.fksCorr_wrapHead_m208A`). -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
-    hi.fksViewHidUnprot.of_corr_m208A hi.hiddenPinned hhB hanc7
+    hi.fksViewHidUnprot.of_corr_m208A hi.hiddenPinned hi.hiddenWf hhB hanc7
       (Env.fksCorr_wrapHead_m208A (X := Ω') (u := .box v) (v := v) (e₀ := .deref)
         ⟨fun e c => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.childAt, eq_comm],
           rfl⟩ (fun _ _ _ _ _ _ h => by cases h)
@@ -431,6 +449,9 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
         subst he
         exact List.mem_singleton_self _
     | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
+  have hupV := hi.upWf
+  have hpin2VV := hi.curHiddenPinned2V
+  have hhpin2VV := hi.heldHiddenPinned2V
   obtain ⟨⟨hw, hanon, houter, houterA⟩, hc, -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hi
   have hself := Env.selfrefFields_consAnon_box ⟨hpinV, hlinksV, hfksV⟩
   have hkT : Env.SimKitB D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
@@ -468,8 +489,28 @@ theorem rvNew_sim_framed_of_namespace {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa [Value.anchorList, Value.folds] using hpu)
         (fun _ h => h.1),
       Env.VarPayloadsFrozen.mono (stack_pack_var_frozen (vals := [v]) (by simp [varPayloads]) hv) hf,
-      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2⟩ hkT hkhT (hlo := hlo) (hplo := hplo) (hks := hks) (hfva := hfvaT)
+      hp2, hacy, Env.FrozenKillSteps2W.ofReal hf2,
+      hupV.congr (by simp)
+        (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
+        (fun p hp => by
+          simpa [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds] using hp)
+        (fun x w hb _ hβ => by
+          simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons] at hb
+          rcases hb with hne | hb
+          · cases hne
+          · exact ⟨x, w, by simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons]; exact .inr hb, hβ⟩)⟩
+      hkT hkhT (hlo := hlo) (hplo := hplo) (hks := hks) (hfva := hfvaT)
       (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT)
+      (hpin2V := hpin2VV.consAnonList_swap (A := [v]) (B := [.box v]) hhB hanc7)
+      (hhpin2V := fun u hu => by
+        rw [List.mem_singleton.mp hu]
+        refine Value.Pinned2VIn.of_children (fun _ _ _ _ _ _ h => by cases h) fun e c hc => ?_
+        cases e with
+        | deref =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst hc
+            exact Value.Pinned2VIn.congr (hhpin2VV v (List.mem_singleton_self _)) hhB hanc7
+        | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
       (hhh := hhhV.of_hidden
         (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
         (fun u hu a ha => ⟨v, List.mem_singleton_self _, by
@@ -740,7 +781,9 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hup_r' : ∀ c ∈ Ω.upConstraints, ∀ γ, BC.LftLe Γ (some c.longer) (some γ) →
+      ∀ x τ', (x, τ') ∈ Ω_r'.bindings → γ ∉ τ'.lifetimes) :
     (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
       Ω'.toBCWithSymbolicIds η = Ω_r' ∧ v.toBCWithSymbolicIds η = τ ∧
       FrameTransport Ω.outFrames Ω'.outFrames ∧
@@ -769,7 +812,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
         rvResBorrow_sim_of_permutation η hinv hacc hα (BC.LftLe.live hab hα) hab hpc hpf halp
-          half hwr
+          half hwr hup_r'
       obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
@@ -797,7 +840,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht, hp, hp2⟩ :=
-        rvMutBorrow_sim2_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr
+        rvMutBorrow_sim2_of_permutation η hinv hacc hcompat hwfτ hβ hαβ hwr hup_r'
       obtain ⟨hout, hv⟩ := mut_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, .of_outFrames_eq hout,
         EvalRv.killCarry_of_outFrames hw hc he hout,
@@ -810,7 +853,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hrv
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl) hal_c hwr
+        rvShrBorrowFresh_sim_of_permutation η hinv hacc hβ hαβ (.refl) hal_c hwr hup_r'
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hvf hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, EvalRv.killCarry_shrBorrow hw hc he,
         EvalRv.trackedUncrossableX_shrBorrow_m58A hw hc he,
@@ -1042,7 +1085,7 @@ theorem rvalue_sim_framed_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
         EvalRv.rCarryF_of_outFrames_m342 hw hc he hout hi.hiddenWf.1,
         EvalRv.synStep_of_outFrames_m372B hw hc he hout, hv, hp⟩
   | fnPtr hrv =>
-      rcases rvalue_sim_of_permutation η hbc₀ hinv hsym with ⟨Ω', v, he, hi, hb, ht⟩ | habort
+      rcases rvalue_sim_of_permutation η hbc₀ hinv hsym hup_r' with ⟨Ω', v, he, hi, hb, ht⟩ | habort
       · refine Or.inl ?_
         have he₀ := he
         subst hrv
@@ -1078,7 +1121,9 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsym : RvalueFnArgsSymbolFree rv)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀) :
+      Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hup_r' : ∀ c ∈ Ω.upConstraints, ∀ γ, BC.LftLe Γ (some c.longer) (some γ) →
+      ∀ x τ', (x, τ') ∈ Ω_r'.bindings → γ ∉ τ'.lifetimes) :
     (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
       Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ FrameTransport Ω.outFrames Ω'.outFrames ∧
       (∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω')) ∧
@@ -1096,5 +1141,6 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   simpa only [Equiv.coe_refl, Env.toBCWithSymbolicIds_id, Value.toBCWithSymbolicIds_id] using
     rvalue_sim_framed_of_permutation (Equiv.refl SymbolicId) hf hcs hty
       (by simpa only [Equiv.coe_refl, Env.toBCWithSymbolicIds_id] using hbc) hsym hinv hvars
+      hup_r'
 
 end BorrowCheck.LLBCA.Call

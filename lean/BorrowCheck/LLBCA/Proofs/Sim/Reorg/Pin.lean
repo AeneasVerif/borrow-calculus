@@ -813,7 +813,8 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
         rw [hto₀]
         exact ht
     · rw [hE]
-      rw [hhid] at hh
+      rcases hfr with ⟨hah, hfr⟩
+      rw [hhid] at hh hah
       rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with
         ⟨_, he⟩ | hx₀ | ⟨e, S, y, hpos, hS, hy, hwy, _⟩
       · cases he
@@ -852,10 +853,10 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
                       (hfrz (Finset.mem_union_right _ (hrx.mutBorrow_initLft hvu))) with hg | hz
                   · exact hfr hg
                   · exact hh (Env.frz_subset_hidden Γ Ω hz)
-          · exact H.outer _ ℓ' a₀ a p₀ p w ⟨hx₀, hvis₀, (hout' _).mp ho, hh, hfr⟩
+          · exact H.outer _ ℓ' a₀ a p₀ p w ⟨hx₀, hvis₀, (hout' _).mp ho, hh, hah, hfr⟩
         · simp only [not_exists] at hbelow
           exact H.outer _ ℓ' a₀ a p₀ p w ⟨hx₀, fun h => hnv ((hvis _ hbelow).mpr h),
-            (hout' _).mp ho, hh, hfr⟩
+            (hout' _).mp ho, hh, hah, hfr⟩
       · obtain ⟨w₀, rfl, hw₀, rfl⟩ := Write.cons_inv_mutBorrow hwy
         have hρ := hancestor hS
         have hread₀ : Read w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := by
@@ -874,15 +875,28 @@ theorem Env.SimInvariantPending.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
               exact hcs
         have hto₀ : w.toBC = w₀.toBC := hw₀.toBC_congr hread₀ (by simp [Value.toBC])
         have ht := H.outer _ ℓ' a₀ a p₀ p w₀ ⟨hy, fun h => hnv ((hvis _ hρ).mpr h),
-          (hout' _).mp ho, hh, hfr⟩
+          (hout' _).mp ho, hh, hah, hfr⟩
         unfold HasType
         rw [hto₀]
         exact ht
+  have hup' : Env.UpWf Γ (Ω.update π.pos root') := by
+    have hAw := hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
+    refine hinv.upWf.envWrite hw
+      (fun c hc => by rw [hhid]; exact List.mem_toFinset.mp (hinv.upWf.1 c hc).1)
+      (fun p hp => (hAw p).mp hp)
+      fun x' v' hv' c hc β hle hβ => ?_
+    rw [Env.bindings_update Ω π.pos root' hget] at hv'
+    rcases List.mem_or_eq_of_mem_set hv' with hv' | heq
+    · exact hinv.upWf.2.1 c hc β hle x' v' hv' hβ
+    · simp only [Prod.mk.injEq, BC.Binder.named.injEq] at heq
+      obtain ⟨rfl, rfl⟩ := heq
+      rw [hto] at hβ
+      exact hinv.upWf.2.1 c hc β hle x' root₀ (List.mem_of_getElem? hget) hβ
   refine ⟨hreorg, ⟨⟨by simpa [Env.consAnonList] using hwf', ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, hfks1,
     horc, hac', by simpa only [hcons] using hvf',
     Env.AnchorsAcyclicW.ofReal (hinv.anchorsAcyclic.real.of_subset fun q hq =>
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
-    Env.FrozenKillSteps2W.ofReal hfks2⟩,
+    Env.FrozenKillSteps2W.ofReal hfks2, hup'⟩,
     Env.toBC_update_of_toBC hl hto⟩
   · -- anonymous bindings are untouched
     intro b v hv hb
@@ -1025,7 +1039,7 @@ theorem Env.PmbAnchorsHidden.pinDeadMutBorrow {Γ : BC.LftCtx} {Ω Ω' : Env} {�
     it is a source subject. No visibility hypothesis on the rewritten node. -/
 theorem Env.FksViewHidUnprot_m112D.updateNode_m203A {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String} {root root' old nt : Value} {Q : PathElems}
-    (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hpin : Ω.HiddenPinned Γ)
+    (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) (hpin : Ω.HiddenPinned Γ) (hhw : Env.HiddenWf Γ Ω)
     (hget : Ω.bindings[i]? = some (.named x, root))
     (hW : Write root Q nt root') (hr : Read root Q old)
     (hch : ∀ e, nt.childAt e = old.childAt e) (hbc : nt.toBC = old.toBC)
@@ -1042,11 +1056,8 @@ theorem Env.FksViewHidUnprot_m112D.updateNode_m203A {D : BC.DeclCtx} {Δ : TyVar
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   have hgeti : (Ω.update i root').bindings[i]? = some (.named x, root') := by
     rw [hbind, List.getElem?_set_self hlt]
-  intro π_b ℓ α₀ a τ_p_0 τ_p w' hrd hvis hh hnp ha hf
-  rw [hPr] at hnp
+  intro π_b ℓ α₀ a τ_p_0 τ_p w' hrd hvis hne hcase
   rw [hK]
-  have hhl : α₀ ∈ Ω.hidden := (hH α₀).mp (List.mem_toFinset.mp hh)
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := List.mem_toFinset.mpr hhl
   obtain ⟨k, S⟩ := π_b
   obtain ⟨b', u', hb', hrd'⟩ := EnvRead.iff_bindings.mp hrd
   by_cases hki : k = i
@@ -1083,28 +1094,61 @@ theorem Env.FksViewHidUnprot_m112D.updateNode_m203A {D : BC.DeclCtx} {Δ : TyVar
     obtain ⟨w, hrd0, htr⟩ := key
     have hr0 : EnvRead Ω ⟨k, S⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
       EnvRead.iff_bindings.mpr ⟨_, root, hget, hrd0⟩
-    by_cases hv0 : Ω.VisiblePath ⟨k, S⟩
-    · exact absurd (hpin.prot_of_visible hr0 hv0 hhl) hnp
-    refine htr _ (h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w hr0 hv0 hh₀ hnp ha fun hi => hf ?_)
-    obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
-    have hb₀' : Ω.bindings[k]? = some (b₀, v₀) := hb₀
-    rw [hget] at hb₀'
-    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb₀')
-    refine Env.insideFoldedHidingChain_iff_value.mpr ⟨_, root', hgeti, ?_⟩
-    rw [hC]
-    exact Write.insideFoldedHidingIn_fwd_node hW hr hch hold _ hin
-  · have hne : (Ω.update i root').bindings[k]? = Ω.bindings[k]? := by
+    have hfold_fwd : ∀ z, Ω.InsideFoldedHidingChain ⟨k, S⟩ z →
+        (Ω.update k root').InsideFoldedHidingChain ⟨k, S⟩ z := fun z hi => by
+      obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
+      have hb₀' : Ω.bindings[k]? = some (b₀, v₀) := hb₀
+      rw [hget] at hb₀'
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb₀')
+      refine Env.insideFoldedHidingChain_iff_value.mpr ⟨_, root', hgeti, ?_⟩
+      rw [hC]
+      exact Write.insideFoldedHidingIn_fwd_node hW hr hch hold _ hin
+    rcases hcase with ⟨hh, hnp, hf⟩ | ⟨hh, hnp, hf⟩
+    · rw [hPr] at hnp
+      have hhl : α₀ ∈ Ω.hidden := (hH α₀).mp (List.mem_toFinset.mp hh)
+      have hh₀ : α₀ ∈ Ω.hidden.toFinset := List.mem_toFinset.mpr hhl
+      by_cases hv0 : Ω.VisiblePath ⟨k, S⟩
+      · exact absurd (hpin.prot_of_visible hr0 hv0 hhl) hnp
+      exact htr _ (h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w hr0 hv0 hne
+        (.inl ⟨hh₀, hnp, fun hi => hf (hfold_fwd α₀ hi)⟩))
+    · rw [hPr] at hnp
+      have hhl : a ∈ Ω.hidden := (hH a).mp (List.mem_toFinset.mp hh)
+      have hh₀ : a ∈ Ω.hidden.toFinset := List.mem_toFinset.mpr hhl
+      by_cases hv0 : Ω.VisiblePath ⟨k, S⟩
+      · exfalso
+        obtain ⟨y, v, hv, hvv⟩ := hv0
+        have hv' : Ω.bindings[k]? = some (.named y, v) := hv
+        rw [hget] at hv'
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hv')
+        have ha_bc : a ∈ root.toBC.lifetimes :=
+          Read.toBC_lifetimes_subset hrd0 hvv (by simp [Value.toBC, BC.Ty.lifetimes])
+        have hmem : a ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+          Finset.mem_inter.mpr ⟨hh₀, ha_bc⟩
+        rw [hhw.2.2.1 x root (List.mem_of_getElem? hget)] at hmem
+        simp at hmem
+      exact htr _ (h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w hr0 hv0 hne
+        (.inr ⟨hh₀, hnp, fun hi => hf (hfold_fwd a hi)⟩))
+  · have hne' : (Ω.update i root').bindings[k]? = Ω.bindings[k]? := by
       rw [hbind, List.getElem?_set_ne (Ne.symm hki)]
     have hb'' : Ω.bindings[k]? = some (b', u') := by
-      rw [← hne]
+      rw [← hne']
       exact hb'
+    have hfold_fwd : ∀ z, Ω.InsideFoldedHidingChain ⟨k, S⟩ z →
+        (Ω.update i root').InsideFoldedHidingChain ⟨k, S⟩ z := fun z hi => by
+      obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
+      refine Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩
+      · exact (show (Ω.update i root').bindings[(⟨k, S⟩ : Path).pos]? = _ from hne').trans hb₀
+      · rw [hC]
+        exact hin
     refine h ⟨k, S⟩ ℓ α₀ a τ_p_0 τ_p w' (EnvRead.iff_bindings.mpr ⟨b', u', hb'', hrd'⟩)
-      (fun ⟨y, v, hv, hvv⟩ => hvis ⟨y, v, hne.trans hv, hvv⟩) hh₀ hnp ha fun hi => ?_
-    obtain ⟨b₀, v₀, hb₀, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
-    refine hf (Env.insideFoldedHidingChain_iff_value.mpr ⟨b₀, v₀, ?_, ?_⟩)
-    · exact (show (Ω.update i root').bindings[(⟨k, S⟩ : Path).pos]? = _ from hne).trans hb₀
-    · rw [hC]
-      exact hin
+      (fun ⟨y, v, hv, hvv⟩ => hvis ⟨y, v, hne'.trans hv, hvv⟩) hne ?_
+    rcases hcase with ⟨hh, hnp, hf⟩ | ⟨hh, hnp, hf⟩
+    · rw [hPr] at hnp
+      exact .inl ⟨List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh)), hnp,
+        fun hi => hf (hfold_fwd α₀ hi)⟩
+    · rw [hPr] at hnp
+      exact .inr ⟨List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp hh)), hnp,
+        fun hi => hf (hfold_fwd a hi)⟩
 
 /-- **Reorg-PinDeadMutableBorrow is simulated**: at a pin path of a named binding, pinning a dead
     mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}`, in the current frame or at an
@@ -1228,7 +1272,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         rw [Env.consAnonList_nil]
         exact (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
           simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).updateNode_m203A hpin
-          hget hwv hm
+          (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hget hwv hm
           (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           (by simp [Value.toBC]) (fun _ _ _ _ _ _ he => by cases he)
           (fun _ _ _ _ _ _ _ _ he => by cases he) (fun a => by rw [hH₀]) hA
@@ -1261,6 +1305,7 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
             | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.FoldedSpineAlong] at hs)
           (Value.noSubjA_of_m402A rfl)
+          (Env.frz_sub_of_iff_m367B subset_rfl hA)
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hH₀]) hA)
   /- round m367B: `outer_mb_syn` — the pinned node is a leaf no folded spine leaves and no mutable
      borrow (`Env.OuterMbSyn_m353I.leaf_m367B`), at any frame -/
@@ -1290,7 +1335,16 @@ theorem Env.SimInvariant.pinDeadMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       exact hinv.rbNil_m418B.ofNodeNo hw hr₀
         (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
         (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
-        (fun a ha => by rwa [EnvWrite.hidden_eq hw hr₀ (by simp only [Value.hidden])] at ha)), hto⟩
+        (fun a ha => by rwa [EnvWrite.hidden_eq hw hr₀ (by simp only [Value.hidden])] at ha))
+    (hpin2V := by
+      rw [Env.consAnonList_nil]
+      have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
+      have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm
+      have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
+      exact (show Env.CurHiddenPinned2V Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).writeBlocker hw
+        (fun _ => by simp [Value.PinBlocks]) (by intros; simp)
+        (fun a => by rw [hhid]) (hw.anchors_iff_of_folds hr (by simp [Value.folds]))), hto⟩
   rotate_left
   · have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
     have hr : EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := .base hl hm

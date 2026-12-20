@@ -29,41 +29,55 @@ def BC.EndableUnhctx_m459I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γk : BC.LftCtx) (�
   ∀ τ : BC.Ty, (∀ y ∈ Ω.hidden, y ∉ τ.lifetimes) → τ.WellFormed D Δ.toBC →
     τ.Endable D Δ.toBC (Env.hctx Γk Ω) → τ.Endable D Δ.toBC Γk
 
-/-- The anchor-root collapse is a morphism `Γ^Ω → Γ` (no extension). -/
+/-- The anchor-root collapse is a morphism `Γ^Ω → Γ` (no extension), using the upward-constraint
+    reachability condition (`Env.UpWf.2.2`). -/
 theorem Env.hctx_morph_m462I {Γ : BC.LftCtx} {Ω : Env} (hnd : Ω.hidden.Nodup)
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) :
-    LftMorph (Option.map (Env.anchorRoot Γ Ω ⟨""⟩)) (Env.hctx Γ Ω) Γ ∧
-      ∀ x, x ∉ Ω.hidden → Env.anchorRoot Γ Ω ⟨""⟩ x = x := by
-  have hfix : ∀ x, x ∉ Ω.hidden → Env.anchorRoot Γ Ω ⟨""⟩ x = x := fun x hx =>
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hup : ∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γ (some β) (some c.longer)) :
+    LftMorph (Option.map (Env.anchorRoot Γ Ω (Env.freshOut Γ))) (Env.hctx Γ Ω) Γ ∧
+      ∀ x, x ∉ Ω.hidden → Env.anchorRoot Γ Ω (Env.freshOut Γ) x = x := by
+  have hfix : ∀ x, x ∉ Ω.hidden → Env.anchorRoot Γ Ω (Env.freshOut Γ) x = x := fun x hx =>
     root_of_fixed (Env.anchorParent_fix hx)
   have hedge : ∀ c ∈ Env.hctxAnchors Γ Ω,
-      Env.anchorRoot Γ Ω ⟨""⟩ c.shorter = Env.anchorRoot Γ Ω ⟨""⟩ c.longer := fun c hc => by
+      Env.anchorRoot Γ Ω (Env.freshOut Γ) c.shorter =
+        Env.anchorRoot Γ Ω (Env.freshOut Γ) c.longer := fun c hc => by
     change root _ _ _ = root _ _ _
     rw [← Env.anchorParent_edge hnd hc, root_edge]
-  exact ⟨Env.hctx_collapse_lftMorph _ hX (fun _ hk => hk) (fun _ hxΓ _ => hxΓ) hfix hedge, hfix⟩
+  refine ⟨Env.hctx_collapse_lftMorph _ hX (fun _ hk => hk) (fun _ hxΓ _ => hxΓ) hfix hedge ?_,
+    hfix⟩
+  intro c hc
+  obtain ⟨hcu, hcs, _, hclnh⟩ := Env.mem_hctxUp.mp hc
+  rw [hfix c.longer hclnh]
+  by_cases hrl : Env.anchorRoot Γ Ω (Env.freshOut Γ) c.shorter ∈ Γ.live
+  · exact hup _ hrl c hcu (Env.anchorRoot_mem_reach hX hcs hrl)
+  · exact .deadLe (.dead rfl hrl)
 
 /-- A hidden-free well-formed type is fixed by the collapse up to layout equivalence: it is a
     subtype of its image and conversely, in any context. -/
 theorem BC.Ty.collapse_roundtrip_m462I {Δ : BC.TyVarCtx} {Γ Θ : BC.LftCtx} {Ω : Env}
-    (hD : D.WellFormed) (hfix : ∀ x, x ∉ Ω.hidden → Env.anchorRoot Γ Ω ⟨""⟩ x = x)
+    (hD : D.WellFormed)
+    (hfix : ∀ x, x ∉ Ω.hidden → Env.anchorRoot Γ Ω (Env.freshOut Γ) x = x)
     {τ : BC.Ty} (hfree : ∀ y ∈ Ω.hidden, y ∉ τ.lifetimes) (hw : τ.WellFormed D Δ) :
-    BC.Subtype D Δ Θ ∅ (τ.substLifetimes (Env.anchorRoot Γ Ω ⟨""⟩)) τ ∧
-      BC.Subtype D Δ Θ ∅ τ (τ.substLifetimes (Env.anchorRoot Γ Ω ⟨""⟩)) := by
-  have hfix₀ : ∀ a ∈ τ.lifetimes, Env.anchorRoot Γ Ω ⟨""⟩ a = id a := fun a ha =>
+    BC.Subtype D Δ Θ ∅ (τ.substLifetimes (Env.anchorRoot Γ Ω (Env.freshOut Γ))) τ ∧
+      BC.Subtype D Δ Θ ∅ τ (τ.substLifetimes (Env.anchorRoot Γ Ω (Env.freshOut Γ))) := by
+  have hfix₀ : ∀ a ∈ τ.lifetimes, Env.anchorRoot Γ Ω (Env.freshOut Γ) a = id a := fun a ha =>
     hfix a fun hH => hfree a hH ha
   have hL := BC.Ty.layoutEquivalent_substLifetimes_agree hD (τ.size + 1) τ
-    (Nat.lt_succ_self _) hw.toLayout (Env.anchorRoot Γ Ω ⟨""⟩) id hfix₀
+    (Nat.lt_succ_self _) hw.toLayout (Env.anchorRoot Γ Ω (Env.freshOut Γ)) id hfix₀
   rw [BC.Ty.substLifetimes_id] at hL
-  have hρw := hw.substLifetimes (Env.anchorRoot Γ Ω ⟨""⟩)
+  have hρw := hw.substLifetimes (Env.anchorRoot Γ Ω (Env.freshOut Γ))
   exact hL.subtypeRecCS hD .regular Δ Θ ∅ hρw.closed hw.closed hρw.toL hw.toL
 
 /-- **Subtyping reflects from `Γ^Ω` to `Γ`** between hidden-free well-formed types. -/
 theorem BC.Subtype.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed)
-    (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {τ₀ τ₁ : BC.Ty}
+    (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hup : ∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γ (some β) (some c.longer)) {τ₀ τ₁ : BC.Ty}
     (h₀ : ∀ y ∈ Ω.hidden, y ∉ τ₀.lifetimes) (h₁ : ∀ y ∈ Ω.hidden, y ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormed D Δ) (hw₁ : τ₁.WellFormed D Δ)
     (h : BC.Subtype D Δ (Env.hctx Γ Ω) ∅ τ₀ τ₁) : BC.Subtype D Δ Γ ∅ τ₀ τ₁ := by
-  obtain ⟨hm, hfix⟩ := Env.hctx_morph_m462I hnd hX
+  obtain ⟨hm, hfix⟩ := Env.hctx_morph_m462I hnd hX hup
   have hc := h.collapse hm
   rw [Finset.image_empty] at hc
   exact BC.SubtypeM.trans (BC.Ty.collapse_roundtrip_m462I (Θ := Γ) hD hfix h₀ hw₀).2
@@ -72,10 +86,12 @@ theorem BC.Subtype.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (
 /-- **Forgettability (at `∅`) reflects from `Γ^Ω` to `Γ`** for a hidden-free well-formed type. -/
 theorem BC.Forgettable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hD : D.WellFormed) (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hup : ∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γ (some β) (some c.longer))
     {inside : Bool} {τ : BC.Ty} (hfree : ∀ y ∈ Ω.hidden, y ∉ τ.lifetimes)
     (hw : τ.WellFormed D Δ) (h : BC.Forgettable D Δ (Env.hctx Γ Ω) ∅ inside τ) :
     BC.Forgettable D Δ Γ ∅ inside τ := by
-  obtain ⟨hm, hfix⟩ := Env.hctx_morph_m462I hnd hX
+  obtain ⟨hm, hfix⟩ := Env.hctx_morph_m462I hnd hX hup
   have hc := h.collapse hm
   rw [Finset.image_empty] at hc
   exact .subtype (BC.Ty.collapse_roundtrip_m462I (Θ := Γ) hD hfix hfree hw).2 hc
@@ -101,7 +117,9 @@ set_option maxHeartbeats 1600000 in
 /-- **(m462I) BC endability reflects from `Γ^Ω` to `Γ`** for a hidden-free well-formed type, when the
     hidden list is duplicate-free and no hidden lifetime is live in `Γ`. -/
 theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hD : D.WellFormed) (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {τ : BC.Ty}
+    (hD : D.WellFormed) (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hup : ∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γ (some β) (some c.longer)) {τ : BC.Ty}
     (h : τ.Endable D Δ (Env.hctx Γ Ω)) :
     (∀ y ∈ Ω.hidden, y ∉ τ.lifetimes) → τ.WellFormed D Δ → τ.Endable D Δ Γ := by
   induction h with
@@ -120,7 +138,7 @@ theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       have hw' := BC.Ty.WellFormed.mutBorrow_iff.mp hw
       have hα : ∀ y ∈ Ω.hidden, α ≠ some y := fun y hy he => hf y hy (by
         subst he; simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-      refine .mutBorrow rfl (fun hd' => BC.Subtype.unhctx_m462I hD hnd hX
+      refine .mutBorrow rfl (fun hd' => BC.Subtype.unhctx_m462I hD hnd hX hup
         (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm]))
         (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm])) hw'.2.2.1 hw'.2.1
         (hd ((BC.LftDead.unhctx_iff_m462I hα).mpr hd')))
@@ -143,7 +161,7 @@ theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       have hβ : ∀ y ∈ Ω.hidden, β ≠ some y := fun y hy he => hf y hy (by
         subst he; simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
       exact .resBorrow rfl (ih (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm])) hw'.2.1)
-        (fun hd' => BC.Subtype.unhctx_m462I hD hnd hX
+        (fun hd' => BC.Subtype.unhctx_m462I hD hnd hX hup
           (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm]))
           (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm])) hw'.2.1 hw'.2.2.1
           (hd ((BC.LftDead.unhctx_iff_m462I hβ).mpr hd')))
@@ -158,7 +176,7 @@ theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       refine .resLoan rfl (ihc (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm]))
           hw'.2.2.2.1)
         (ihf (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm])) hw'.2.2.2.2.1)
-        (fun hd' => BC.Subtype.unhctx_m462I hD hnd hX ?_ ?_ hmb
+        (fun hd' => BC.Subtype.unhctx_m462I hD hnd hX hup ?_ ?_ hmb
           (BC.Ty.WellFormed.bot_iff.mpr hmb) (hd ((BC.LftDead.unhctx_iff_m462I hα).mpr hd')))
       · intro y hy hm
         refine hf y hy ?_
@@ -177,7 +195,7 @@ theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       intro hf hw
       subst hv
       obtain ⟨i, hi, hdi⟩ := hp
-      refine .adtPending rfl hd ⟨i, hi, ?_⟩ (BC.Forgettable.unhctx_m462I hD hnd hX hf hw hfg)
+      refine .adtPending rfl hd ⟨i, hi, ?_⟩ (BC.Forgettable.unhctx_m462I hD hnd hX hup hf hw hfg)
       exact (BC.LftDead.unhctx_iff_m462I fun y hy he => hf y hy (by
         simp only [BC.Ty.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap,
           List.mem_map]
@@ -223,16 +241,22 @@ theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     hidden lifetime is live in `Γk` — e.g. from `Env.HiddenWfEnd Γ Α Ω` (or `Env.HiddenWf`) at
     `Γk = kill(Γ, Α)` (`kill` only removes live lifetimes). -/
 theorem BC.endableUnhctx_m462I {Δ : TyVarCtx} {Γk : BC.LftCtx} {Ω : Env} (hD : D.WellFormed)
-    (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γk.live) :
+    (hnd : Ω.hidden.Nodup) (hX : ∀ x ∈ Ω.hidden, x ∉ Γk.live)
+    (hup : ∀ β ∈ Γk.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γk (some β) (some c.longer)) :
     BC.EndableUnhctx_m459I D Δ Γk Ω :=
-  fun _ hfree hw h => BC.Ty.Endable.unhctx_m462I hD hnd hX h hfree hw
+  fun _ hfree hw h => BC.Ty.Endable.unhctx_m462I hD hnd hX hup h hfree hw
 
 open Classical in
-/-- The use's form: from `hidden_wf_end(Γ, Α, Ω)`. -/
+/-- The use's form: from `hidden_wf_end(Γ, Α, Ω)` and the upward-constraint reachability
+    invariant (`Env.UpWf.2.2`). -/
 theorem BC.endableUnhctx_of_hiddenWfEnd_m462I {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Alpha : Finset Lifetime} {Ω : Env} (hD : D.WellFormed) (hh : Env.HiddenWfEnd Γ Alpha Ω) :
+    {Alpha : Finset Lifetime} {Ω : Env} (hD : D.WellFormed) (hh : Env.HiddenWfEnd Γ Alpha Ω)
+    (hup : ∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γ (some β) (some c.longer)) :
     BC.EndableUnhctx_m459I D Δ (Γ.kill Alpha) Ω := by
-  refine BC.endableUnhctx_m462I hD hh.1 fun x hx hl => ?_
+  refine BC.endableUnhctx_m462I hD hh.1 (fun x hx hl => ?_) (fun β hβ c hc hr =>
+    (hup β (Finset.mem_filter.mp hβ).1 c hc hr).killSet_mono Alpha)
   have hlΓ : x ∈ Γ.live := (Finset.mem_filter.mp hl).1
   have hm : x ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
     Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, by
@@ -250,7 +274,10 @@ theorem BC.endableUnhctx_of_hiddenWfEnd_m462I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `kill(Γ, Α)^Ω` and not in `kill(Γ, Α)`. -/
 theorem Value.Endable.unhctx_m462I {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Α : BC.LftSet} {ad : Bool} {v : Value} (hD : D.WellFormed)
-    (hh : Env.HiddenWfEnd Γ Alpha Ω) (hfree : ∀ y ∈ Ω.hidden, y ∉ v.toBC.lifetimes)
+    (hh : Env.HiddenWfEnd Γ Alpha Ω)
+    (hup : ∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.reach {β} →
+      BC.LftLe Γ (some β) (some c.longer))
+    (hfree : ∀ y ∈ Ω.hidden, y ∉ v.toBC.lifetimes)
     (hwbc : v.toBC.WellFormed D Δ.toBC) (hwf : v.WellFormed D Δ Γwf Α ad)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (h : v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)) : v.Endable D Δ (Γ.kill Alpha) := by
@@ -259,7 +286,7 @@ theorem Value.Endable.unhctx_m462I {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx} {Alpha 
   have hbc := Value.Endable.toBC hwf h'
   rw [BC.LftCtx.killSet_empty] at hbc
   exact Value.Endable.of_toBC rfl hFrozenSubset hwf hgroup
-    (BC.endableUnhctx_of_hiddenWfEnd_m462I hD hh _ hfree hwbc hbc)
+    (BC.endableUnhctx_of_hiddenWfEnd_m462I hD hh hup _ hfree hwbc hbc)
 
 
 /-- **(m462I) At every End entry (the state of `Env.SimInvariant.endable_hctx_m384A`), a named
@@ -268,19 +295,21 @@ theorem Value.Endable.unhctx_m462I {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx} {Alpha 
     `kill`" (m459I cp. 4) is EMPTY: at a position, `¬ RelPos` ⇒ the root there is endable in `kill`. -/
 theorem Env.SimInvariant.endable_unhctx_m462I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {x : String} {v : Value}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) {x : String} {v : Value}
     (hmem : (BC.Binder.named x, v) ∈ Ω.curFrame.bindings)
     (h : v.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω)) : v.Endable D Δ (Γ.kill Alpha) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   have hhw0 : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hup0 : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hhw : Env.HiddenWfEnd Γ Alpha Ω :=
-    hhw0.toEnd Alpha (hinv.anchorsContained_end hhw0.not_live Alpha)
+    hhw0.toEnd Alpha (hinv.anchorsContained_end hhw0.not_live hup0 Alpha hup_live)
   have hmemΩ : (BC.Binder.named x, v) ∈ Ω.bindings := by
     rw [Env.bindings_eq_curFrame_append]
     exact List.mem_append_left _ hmem
-  have hwfv := (hinv.wellFormed_killSet hgroup).bindingsWf _ hmemΩ
+  have hwfv := (hinv.wellFormed_killSet hgroup hup_live).bindingsWf _ hmemΩ
   have hfree : ∀ a ∈ Ω.hidden, a ∉ v.toBC.lifetimes := fun a ha hm => by
     have hin : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hm⟩
@@ -290,7 +319,7 @@ theorem Env.SimInvariant.endable_unhctx_m462I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [BC.LftCtx.killSet_empty]; exact h
   have hbc := Value.Endable.toBC hwfv h'
   rw [BC.LftCtx.killSet_empty] at hbc
-  have hbc' := BC.endableUnhctx_of_hiddenWfEnd_m462I (Δ := Δ) hD hhw _ hfree
+  have hbc' := BC.endableUnhctx_of_hiddenWfEnd_m462I (Δ := Δ) hD hhw hup0.2.2 _ hfree
     (hwfv.weak hD).toBCWF hbc
   have hvf : Env.VarPayloadsFrozen Γ Ω := by simpa [Env.consAnonList] using hinv.varFrozen
   refine Value.Endable.of_toBC_vars rfl (fun w hw _ => ?_) hwfv hgroup hbc'

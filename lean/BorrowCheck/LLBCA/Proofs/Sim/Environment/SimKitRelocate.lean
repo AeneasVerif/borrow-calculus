@@ -41,10 +41,12 @@ theorem Env.SimKitH.of_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ((Env.consAnonList held' Ω').OutsideCurFrame π' →
           (Env.consAnonList held Ω).OutsideCurFrame π) ∧
         ((Env.consAnonList held' Ω').EntersPinnedContent π' →
-          (Env.consAnonList held Ω).EntersPinnedContent π)) :
+          (Env.consAnonList held Ω).EntersPinnedContent π))
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.SimKitH D Δ Γ held' Ω' :=
   ⟨hkB.pmbAnchorsHidden, hkB.phiFoldExists,
-    .of_deadFormsOuter (Env.DeadFormsOuter.of_perm_w2 hdo hH hA hcorr)⟩
+    .of_deadFormsOuter (Env.DeadFormsOuter.of_perm_w2 hdo hH hA hcorr
+      (by simpa only [Env.upConstraints_consAnonList] using hU))⟩
 
 /-- **The subjects of a stack collapse** (Op-Tuple, Op-Cons): `Env.consAnon w X`, whose node `w`
     is no mutable borrow and whose children are visible and among `vals`, has the subjects of

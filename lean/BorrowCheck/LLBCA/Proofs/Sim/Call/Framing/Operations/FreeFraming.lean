@@ -132,14 +132,15 @@ theorem Env.FrozenKillStepsHeld2.consAnon_unbox_zero {D : BC.DeclCtx} {Δ : TyVa
               (Env.revealablePath_consAnon_succ.mp hl))⟩)
           · obtain ⟨_, hlt, -⟩ := hl
             exact absurd hlt (Nat.not_lt_zero _)
-  · intro π' ℓ α₀ α τ_p_0 τ_p w hr hnv hout hh
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr hnv hout hh hα
     obtain ⟨k, P⟩ := π'
     cases k with
     | zero => exact absurd hout Env.not_outsideCurFrame_consAnon_zero
     | succ k =>
         exact ⟨⟨k + 1, P⟩, w, consAnon_envRead_succ.mpr (consAnon_envRead_succ.mp hr), rfl,
           by rwa [Env.visiblePath_consAnon_succ] at hnv ⊢,
-          by rwa [Env.outsideCurFrame_consAnon_succ] at hout ⊢, fun hm => hh ((hHf _).mpr hm)⟩
+          by rwa [Env.outsideCurFrame_consAnon_succ] at hout ⊢,
+          fun hm => hh ((hHf _).mpr hm), fun hm => hα ((hHf _).mpr hm)⟩
 
 /-- Moving the content of a box out to the stack and leaving a bottom preserves the
     self-referential invariants. -/
@@ -250,6 +251,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     have h := Env.mem_hidden_movePlace (place_envRead hpl) hwl (by simp only [Value.hidden])
       (show v.hidden = (Value.box v).hidden from rfl) a
     simpa [Env.consAnonList, Env.hidden, Env.bindings_pushAnon, Env.hidden_consAnon] using h
+  have hU_eq : (Env.consAnon v Ω₁).upConstraints = Ω.upConstraints := by
+    cases hwl with | base _ _ hΩ₁ => subst hΩ₁; simp [Env.consAnon]
   have hH : Env.hctx Γ (Ω₁.pushAnon v) = Env.hctx Γ Ω := by
     simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList_nil] using
       Env.hctx_movePlaceWith Γ (place_envRead hpl) hwl (by simp only [Value.hidden])
@@ -310,17 +313,17 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         Value.VisibleAlong.append hvr hrr (by simp [Value.VisibleAlong])⟩)
     (.inr fun _ _ _ _ _ _ => Value.not_read_mutBorrow_bot)
   have hE2 := Env.DeadFormsOuter.of_perm_w2 (Γ := Γ) (D := D) (Δ := Δ)
-    (by simpa only [Env.consAnonList_nil] using hinv₀.deadFormsOuter) hhidT hancT hcorr
+    (by simpa only [Env.consAnonList_nil] using hinv₀.deadFormsOuter) hhidT hancT hcorr hU_eq
   /- F‴ₕ (round m208A): the box's content is pushed, the place overwritten by `⊥`
      (`Env.fksCorr_envWriteHead_m208A`). -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [] (Ω₁.pushAnon v)) := by
     rw [Env.consAnonList_nil]
     refine (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
         simpa only [Env.consAnonList_nil] using hinv₀.fksViewHidUnprot).of_corr_m208A
-      (by simpa only [Env.consAnonList_nil] using hinv₀.hiddenPinned) hhidT hancT
+      (by simpa only [Env.consAnonList_nil] using hinv₀.hiddenPinned) hhw hhidT hancT
       (Env.fksCorr_envWriteHead_m208A (E := Ω) (o := 0) (h' := v) (fun j => rfl) hwl hvisP
         (fun α₀ => Env.chain_congr_perm hhidT hancT α₀) (.inl ?_)
-        (.inr fun _ _ _ _ _ _ _ h => absurd h Value.not_read_mutBorrow_bot))
+        (.inr fun _ _ _ _ _ _ _ h => absurd h Value.not_read_mutBorrow_bot)) hU_eq
     obtain ⟨xr, rootr, hbr, hvr⟩ := hvisP
     have hrr : Read rootr (BC.PathElems.toLLBCA Pi) (.box v) := by
       obtain ⟨b', v', hb', hrd⟩ := EnvRead.iff_bindings.mp (place_envRead hpl)
@@ -344,7 +347,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hks : Env.SimKitKS D Δ Γ [] (Ω₁.pushAnon v) :=
     Env.SimKitKS.of_outer_tuD (held := []) hinv₀.kitKS_tuD
       (Env.outer_of_outFrames_tuD ((Env.outFrames_consAnonList [v] Ω₁).trans hout)) hhidPush
-      hanc7
+      hanc7 hU_eq
   /- round m248B: `outer_unexposed` (the free writes in the current frame) -/
   have houT : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] (Ω₁.pushAnon v)) :=
     hinv₀.outerUnexposed.of_outFrames_anchors_m244B
@@ -371,7 +374,12 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
         rw [Env.consAnonList_nil]
         have h₀ : Env.RbHiddenEq Ω := hinv₀.rbNil_m418B
         exact h₀.writePush hwl .botNone ((h₀.envRead (place_envRead hpl)).read
-          (Read.derefBox rfl rfl (.base rfl rfl))) fun a ha => (hhidPush a).mp ha) ⟨⟨hwfT,
+          (Read.derefBox rfl rfl (.base rfl rfl))) fun a ha => (hhidPush a).mp ha)
+      (hpin2V := by
+        simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using
+          (show Env.CurHiddenPinned2V Γ Ω by
+            simpa only [Env.consAnonList_nil] using hinv₀.curHiddenPinned2V).writePush hwl
+            (fun _ _ _ _ _ _ _ h => Value.not_read_mutBorrow_bot h) hhidT hancT) ⟨⟨hwfT,
       (id (by simpa only [Env.consAnonList_nil] using hH)) ▸
         (Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl) hforget_v),
       by simpa only [Env.pushAnon, Env.consAnon, Env.consAnonList] using
@@ -403,7 +411,38 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
                 hp2T,
       (show Env.AnchorsAcyclicW Ω by simpa only [Env.consAnonList_nil] using
         hinv₀.anchorsAcyclic).of_anchors fun p hp => (hanc7 p).mp hp,
-      Env.FrozenKillSteps2W.ofReal hf2⟩,
+      Env.FrozenKillSteps2W.ofReal hf2,
+      by
+        have hup₀ : Env.UpWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv₀.upWf
+        have hU : (Env.consAnonList [] (Ω₁.pushAnon v)).upConstraints = Ω.upConstraints := by
+          cases hwl with | base _ _ hΩ₁ => subst hΩ₁; simp [Env.pushAnon]
+        refine ⟨fun c hc => ?_, fun c hc β hle x u hm => ?_, fun β hβ c hc hr => ?_⟩
+        · have hc₀ : c ∈ Ω.upConstraints := hU ▸ hc
+          exact ⟨List.mem_toFinset.mpr ((hhidPush c.shorter).mpr (List.mem_toFinset.mp (hup₀.1 c hc₀).1)),
+            (hup₀.1 c hc₀).2⟩
+        · have hc₀ : c ∈ Ω.upConstraints := hU ▸ hc
+          simp only [Env.consAnonList_nil, Env.bindings_pushAnon, List.mem_cons, Prod.mk.injEq,
+            reduceCtorEq, false_and, false_or] at hm
+          cases hwl with
+          | @base root new hlook hwr_v hΩ₁ =>
+              subst hΩ₁
+              obtain ⟨⟨b₀, w₀⟩, hget₀, heq⟩ := Option.map_eq_some_iff.mp hlook
+              change w₀ = root at heq
+              subst heq
+              simp only [Env.consAnonList_nil] at hget₀ hm
+              rw [Env.bindings_update Ω i_l new hget₀] at hm
+              rcases List.mem_or_eq_of_mem_set hm with hm₀ | heq'
+              · exact hup₀.2.1 c hc₀ β hle x u hm₀
+              · injection heq' with hb₀ hu
+                subst hb₀
+                subst hu
+                intro hβ
+                have hsub_l := Write.toBC_lifetimes_subset hwr_v hβ
+                simp only [Value.toBC, BC.Ty.lifetimes, Finset.union_empty] at hsub_l
+                exact hup₀.2.1 c hc₀ β hle x w₀ (List.mem_of_getElem? hget₀) hsub_l
+        · have hc₀ : c ∈ Ω.upConstraints := hU ▸ hc
+          exact hup₀.2.2 β hβ c hc₀
+            (Env.reach_mono_of_anchors subset_rfl (fun p hp => (hanc7 p).mp hp) hr)⟩,
     ?_, hout, hv⟩
   simpa using hΩ₁
 

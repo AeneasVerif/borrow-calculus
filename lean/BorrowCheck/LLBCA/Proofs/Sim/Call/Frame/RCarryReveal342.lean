@@ -45,10 +45,12 @@ theorem Env.RevealDrfStepU_m310B.rCarryF_m342 {Γ : LftCtx} {Φ : Nat → Finset
     {Ω Ω' : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (h : Env.RevealDrfStepU_m310B D Δ Γ Φ Ω Ω') (L : Finset Lifetime) :
     Env.RCarryF_m297A D Δ L Γ Ω Γ Ω' := by
-  obtain ⟨⟨-, -, -, hhid, hanc, -⟩, -⟩ := Env.RevealDrfStepU_m310B.carry hinv h
+  obtain ⟨⟨-, -, -, hhid, hanc, -, hfr, -⟩, -⟩ := Env.RevealDrfStepU_m310B.carry hinv h
   rcases h with ⟨i, -, hdr, hg⟩ | ⟨i, -, hdr, hg, -⟩ | ⟨i, -, hdr, hg, -⟩
   · exact Env.RCarryF_m297A.of_vCarryX_m314 hhid hanc (hdr.vCarryG_m314 hinv fun _ => hg).toX
+      hfr.upConstraints_eq
   · exact Env.RCarryF_m297A.of_vCarryX_m314 hhid hanc (hdr.vCarryG172_m342 hinv hg).toX
+      hfr.upConstraints_eq
   · exact hdr.rCarryF176_m314 hinv (fun _ => hg) hhid hanc L
 
 /-- **The reveal's DR-F run carries the reach-tracked forms**, for every family. -/

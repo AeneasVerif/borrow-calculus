@@ -569,7 +569,7 @@ private theorem List.set_eq_self_of_getElem?
 
 private theorem Env.updateElems_self :
     ∀ (elems : List EnvElem) (i : Nat) (v : Value),
-      (Env.mk elems).lookup i = some v →
+      (Env.mk elems ∅).lookup i = some v →
       Env.updateElems elems i v = elems
   | [], _, _, _ => rfl
   | .frame :: t, i, v, h => by
@@ -592,8 +592,8 @@ private theorem Env.update_self
     (hlook : Ω.lookup i = some v) :
     Ω.update i v = Ω := by
   cases Ω with
-  | mk elems =>
-      exact congrArg Env.mk (Env.updateElems_self elems i v hlook)
+  | mk elems U =>
+      exact congrArg (fun es => Env.mk es U) (Env.updateElems_self elems i v hlook)
 
 private theorem DirectShrValueEnd.liftHead
     {Γ : BC.LftCtx}
@@ -631,7 +631,7 @@ private theorem ShrValueEnd.liftHead
 
 def Env.consBinding
     (p : Binder × Value) (Ω : Env) : Env :=
-  ⟨.binding p.1 p.2 :: Ω.elems⟩
+  ⟨.binding p.1 p.2 :: Ω.elems, Ω.upConstraints⟩
 
 private theorem EnvRead.consBinding
     {p : Binder × Value} {Ω : Env}
@@ -723,12 +723,12 @@ theorem Env.endHardShrBorrows_shr
       ShrEnvEnd Γ Ω (Ω.endHardShrBorrows Ξ) := by
   intro Ω
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
     induction elems with
     | nil =>
         exact .refl
     | cons e tail ih =>
-        let tailEnv : Env := ⟨tail⟩
+        let tailEnv : Env := ⟨tail, U⟩
         cases e with
         | frame =>
             have : ShrEnvEnd Γ tailEnv.pushFrame

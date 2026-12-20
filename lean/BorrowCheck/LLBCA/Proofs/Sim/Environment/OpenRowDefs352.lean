@@ -152,8 +152,41 @@ def Value.SubjA_m402A (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
 def Env.OuterNFSyn_m349I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    root.SubjA_m402A P a → a ∉ Γ.frozen →
+    ((root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+      (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω)) →
     ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a
+
+/-- The landing-subject half of `Env.OuterNFSyn_m349I`. -/
+theorem Env.OuterNFSyn_m349I.land {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterNFSyn_m349I Γ Ω)
+    {i : Nat} {x : String} {root : Value} {P : PathElems} {a : Lifetime}
+    (hi : Ω.curFrame.bindings.length ≤ i) (hb : Ω.bindings[i]? = some (.named x, root))
+    (hl : root.LandSubjectAt P a) (hf : a ∉ Γ.frozen) :
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a :=
+  h i x root P a hi hb (.inl ⟨hl, hf⟩)
+
+/-- The reserved-borrow half of `Env.OuterNFSyn_m349I`. -/
+theorem Env.OuterNFSyn_m349I.rbNe {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterNFSyn_m349I Γ Ω)
+    {i : Nat} {x : String} {root : Value} {P : PathElems} {a : Lifetime}
+    (hi : Ω.curFrame.bindings.length ≤ i) (hb : Ω.bindings[i]? = some (.named x, root))
+    (hr : root.RbNeAt_m402A P a) (hf : a ∉ Γ.frozen) (hfrz : a ∉ Env.frz Γ Ω) :
+    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a :=
+  h i x root P a hi hb (.inr ⟨hr, hf, hfrz⟩)
+
+/-- Constructing `Env.OuterNFSyn_m349I` from its landing-subject and reserved-borrow halves. -/
+theorem Env.OuterNFSyn_m349I.of_parts {Γ : BC.LftCtx} {Ω : Env}
+    (hL : ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
+      Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
+      root.LandSubjectAt P a → a ∉ Γ.frozen →
+      ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a)
+    (hR : ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
+      Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
+      root.RbNeAt_m402A P a → a ∉ Γ.frozen → a ∉ Env.frz Γ Ω →
+      ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a) :
+    Env.OuterNFSyn_m349I Γ Ω := by
+  intro i x root P a hi hb hs
+  rcases hs with ⟨hl, hf⟩ | ⟨hr, hf, hfrz⟩
+  · exact hL i x root P a hi hb hl hf
+  · exact hR i x root P a hi hb hr hf hfrz
 
 /-- Proof-only (round m364A, round B1 of design D3, `reports/bc3-wI-m353.md` cp. 2, attacked by
     `reports/bc3-wC-m355.md`: ADOPT as defined; round m402A: V1's form, m353I's
@@ -173,8 +206,11 @@ def Env.OuterMbSyn_m353I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
     (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ Ω →
-    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P α₀
+    Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ Ω →
+      ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P α₀) ∧
+    (∀ a, α = some a → a ∉ Γ.frozen → a ∉ Env.frz Γ Ω →
+      ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a)
 
 end BorrowCheck.LLBCA
 

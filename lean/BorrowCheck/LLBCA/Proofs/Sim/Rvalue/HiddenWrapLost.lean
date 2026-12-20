@@ -31,7 +31,8 @@ theorem Env.SimKitB.hiddenWrapPush {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hupmb : ∀ ℓ α₀ β τ_p_0 τ_p τ_c c, u ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c c)
     (huphi : ∀ T n cons hdr τs vs ηs ζ, u ≠ .adt T n cons hdr τs vs ηs ζ true) :
     Env.SimKitB D Δ Γ (Env.consAnon u Ω₁) := by
-  have hK : Env.hctx Γ (Env.consAnon u Ω₁) = Env.hctx Γ Ω₀ := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ (Env.consAnon u Ω₁) = Env.hctx Γ Ω₀ :=
+    Env.hctx_congr hH hA (by cases hw with | base _ _ hΩ => simp [hΩ])
   obtain ⟨b₀, r, -, hb, -, -⟩ := hw.binding_cases
   have hrr : Read r π.projs v_a := by
     obtain ⟨b', v', hb'', hrd⟩ := EnvRead.iff_bindings.mp hr

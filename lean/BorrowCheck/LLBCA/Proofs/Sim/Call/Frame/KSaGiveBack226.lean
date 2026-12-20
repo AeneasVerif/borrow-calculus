@@ -367,13 +367,25 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     · rw [hfrozen]
       exact hfz
   /- the source of a step: outer frames frozen in the entry context, the entry's frame length -/
-  have hvisS : ∀ {s : Env}, ReorgEnd.Checked D Δ Ξ Ω_b s → ∀ {ρ : Path} {ℓ : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
-      EnvRead s ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → ReorgEnd.KSClassAL_m226B Γ Ω ρ α₀ α →
-      ¬ s.VisiblePath ρ := by
-    intro s hpre ρ ℓ α₀ α τ_p_0 τ_p w hr hc
+  have hvisS : ∀ {s : Env}, ReorgEnd.Checked D Δ Ξ Ω_b s → ReorgEnd.Checked D Δ Ξ s Ω_f →
+      ∀ {ρ : Path} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+      {w : Value}, EnvRead s ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      ReorgEnd.KSClassAL_m226B Γ Ω ρ α₀ α → ¬ s.VisiblePath ρ := by
+    intro s hpre hpost ρ ℓ α₀ α τ_p_0 τ_p w hr hc
+    have hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live := by
+      have hbatchU : ∀ {u v : Env}, ShrEnvEnd Ξ u v → v.upConstraints = u.upConstraints := by
+        intro u v h
+        induction h with
+        | refl => rfl
+        | tail _ hlast ih =>
+            cases hlast with
+            | kill _ _ hw =>
+                obtain ⟨-, -, rfl⟩ := hw
+                exact ih
+      intro c hc'
+      exact hinvf.upWf.2 c (((hbatchU hbatch).symm.trans (ReorgEnd.upConstraints_eq (hpre.trans hpost).toReorgEnd).symm) ▸ hc')
     refine ReorgEnd.KSClassAL_m226B.not_visible_m229B
-      (ReorgEnd.Checked.outerFramesFrozen_m223A hinv hgroup hbatch hpre) ?_ hr hc
+      (ReorgEnd.Checked.outerFramesFrozen_m223A hinv hgroup hup_live hbatch hpre) ?_ hr hc
     rw [hpre.curFrameLen_m45, hbatch.curFrameLen_m45]
   have hcyc : ∀ {v'_c : Value} {ℓ : LoanId} {Α_c : BC.LftSet} {β : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} (S_t : PathElems) (ℓ' : LoanId) (β₀ : Lifetime)
@@ -456,7 +468,7 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     refine hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
-      hsubl (fun _ _ _ _ _ _ _ hx hc => hvisS hpre hx hc) (fun _ _ _ h => h)
+      hsubl (fun _ _ _ _ _ _ _ hx hc => hvisS hpre (hst.trans hpost) hx hc) (fun _ _ _ h => h)
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (hle _)
   · -- PinnedMutableBorrow-Kill
@@ -486,7 +498,7 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     refine hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
-      (hml (Α_c := Α_c) (hα'.imp (·.2) (·.2))) (fun _ _ _ _ _ _ _ hx hc => hvisS hpre hx hc)
+      (hml (Α_c := Α_c) (hα'.imp (·.2) (·.2))) (fun _ _ _ _ _ _ _ hx hc => hvisS hpre (hst.trans hpost) hx hc)
       (fun _ _ _ h => h)
     simp only [Value.toBC]
     exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
@@ -536,7 +548,7 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     obtain ⟨-, -, hch, -⟩ := hfacts hpre hst hpost
     exact hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrl (e_s := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => .reflOld hbc) hQ hm hro hwc hno hleaf hnf (fun _ => .reflOld hnbc)
-      (fun _ _ _ _ _ _ _ hx hc => hvisS hpre hx hc) (fun _ _ _ h => h)
+      (fun _ _ _ _ _ _ _ hx hc => hvisS hpre (hst.trans hpost) hx hc) (fun _ _ _ h => h)
   · -- CyclicReservedBorrow (m229B: the twin `Env.GBSliceM44.cyclicResBorrow_m218I`)
     intro s Ω₁ t π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p Α_b hwf hΞ hR hO
       hrl hrb hdisj hseq hw₁ hw₂
@@ -577,7 +589,19 @@ theorem ReorgEnd.outerProtKillForms_exit_rest_m226B
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) :
     Env.OuterProtKillForms D Δ (Γ.kill Alpha) Ω_f :=
-  ReorgEnd.outerProtKillForms_exit_m226B hinv hinvf.group hbatch hsteps
+  have hbatchU : ∀ {u v : Env},
+      ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) u v → v.upConstraints = u.upConstraints := by
+    intro u v h
+    induction h with
+    | refl => rfl
+    | tail _ hlast ih =>
+        cases hlast with
+        | kill _ _ hw =>
+            obtain ⟨-, -, rfl⟩ := hw
+            exact ih
+  have hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live := fun c hc =>
+    hinvf.upWf.2 c (((hbatchU hbatch).symm.trans (ReorgEnd.upConstraints_eq hsteps.toReorgEnd).symm) ▸ hc)
+  ReorgEnd.outerProtKillForms_exit_m226B hinv hinvf.group hup_live hbatch hsteps
     (ReorgEnd.ksaMoving_of_rest_m226B hinv hbatch hinvf)
 
 /-! ### The kill-step half from the End's entry to the start of the post-phase walk -/
@@ -624,13 +648,10 @@ theorem Env.ReorgInvariant.simKitKS_endExit_m226B {Ω_f Ω' : Env}
   /- round m287A: P2-K-H across phase 2, as KS-a (`reports/bc3-wC-m283.md` cp. 4: the twin of
      `Env.KS3_m209C.endLifetimes`) -/
   have hH' : Env.OuterProtKillFormsH_m281I D Δ (Γ.endLifetimes Alpha) Ω' := by
-    intro π ℓ α₀ a τ0 τp w' hr h1 h2 h3 h4 h5 h6 h7 h8
+    intro π ℓ α₀ a τ0 τp w' hr h2 h3 h4 h5 h6 h8
     obtain ⟨σ0, σp, w, hsrc, key⟩ := hinvf.killForm_endLifetimes_m209C hend hr
-    refine key a (hH π ℓ α₀ a σ0 σp w hsrc (hfold π α₀ h1) ((hend.outsideCurFrame_iff π).mp h2)
-      (hnv π h3) (by rwa [hhid] at h4) (hPle _ h5) (fun hc => h6 ?_) (by rwa [hhid] at h7) h8)
-    rcases Finset.mem_union.mp hc with hc | hc
-    · exact Finset.mem_union_left _ hc
-    · exact Finset.mem_union_right _ (hFge hc)
+    exact key a (hH π ℓ α₀ a σ0 σp w hsrc ((hend.outsideCurFrame_iff π).mp h2)
+      (hnv π h3) (by rwa [hhid] at h4) (hPle _ h5) (fun hc => h6 (hFge hc)) h8)
   /- phase 3 -/
   have hancD : ∀ q, q ∈ Ω'.dropDeadHidden.anchors ↔ q ∈ Ω'.anchors := by
     intro q
@@ -655,12 +676,11 @@ theorem Env.ReorgInvariant.simKitKS_endExit_m226B {Ω_f Ω' : Env}
     simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden] at h3 h4 ⊢
     simp only [Env.hctx_dropDeadHidden]
     exact hty hcc (hB' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hnv' h1) (hout h2) h3 h4 h5)
-  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h1 h2 h3 h4 h5 h6 h7 h8
-    obtain ⟨Q', c', hr', hcc, hnv', hout, hfold'⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
-    simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden, hP, hZ] at h4 h5 h6 h7 ⊢
+  · rintro ⟨p, Q⟩ ℓ α₀ a τ0 τp c hr h2 h3 h4 h5 h6 h8
+    obtain ⟨Q', c', hr', hcc, hnv', hout, -⟩ := Env.read_mutBorrow_dropDeadHidden_m209C hr
+    simp only [Env.consAnonList_nil, Env.hidden_dropDeadHidden, hP, hZ] at h4 h5 h6 ⊢
     simp only [Env.hctx_dropDeadHidden]
-    exact hty hcc (hH' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hfold' α₀ h1) (hout h2) (hnv' h3) h4 h5 h6
-      h7 h8)
+    exact hty hcc (hH' ⟨p, Q'⟩ ℓ α₀ a τ0 τp c' hr' (hout h2) (hnv' h3) h4 h5 h6 h8)
 
 /-- **The kill-step half of the End kit at the start of the post-phase walk, from the End's
     entry** (rounds P1–P3 of `reports/bc3-wC-m209.md` composed): `Env.SimKitKS` at

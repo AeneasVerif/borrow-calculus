@@ -655,7 +655,7 @@ theorem Env.OuterNFSynIn_m360A.endLifetimes_m360A {Γ G : BC.LftCtx} {E Ω Ω' :
     have h1 := Call.Env.outOffset_of_frames 1 hE.1
     simp only [Call.Env.outOffset] at h1
     omega
-  refine h.of_forall₂_m360A hlen hE.2 fun v v' hv hsyn P a hs hf => ?_
+  refine h.of_forall₂_m360A hlen hE.2.1 fun v v' hv hsyn P a hs hf => ?_
   rcases hsyn P a (hs.endBack_m58A hv) hf with hns | harl | hfc
   · exact .inl fun hsp => hns (hv.foldedSpineAlong_back_tu P hsp)
   · exact .inr (.inl (harl.endShape hv))

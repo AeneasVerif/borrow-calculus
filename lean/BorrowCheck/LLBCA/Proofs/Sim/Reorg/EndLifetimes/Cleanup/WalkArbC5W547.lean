@@ -70,7 +70,8 @@ theorem Env.arbC5FoldCoreW_m547A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hnh : ∀ (P₁ P₂' : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
       (τ_p_0' τ_p'' : BC.Ty) (w' : Value), .field k :: (S ++ .loan :: P₂) = P₁ ++ .deref :: P₂' →
       Read (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) P₁
-        (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p'' w') → α₀' ∉ Ω.hidden) :
+        (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p'' w') →
+      α₀' ∉ Ω.hidden ∧ ∀ a', α' = some a' → a' ∉ Ω.hidden) :
     ∃ Ω', Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -134,7 +135,7 @@ theorem Env.arbC5FoldCoreW_m547A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         by_contra hn
         exact hγ g rfl ⟨hgh, hn⟩
       exact hch (Env.anchorFoldAbove_m431B (π_f := ⟨pos, Q⟩) hhw.2.1 rfl rfl
-        (.base hl hrK) hgη hgh hle)
+        (.base hl hrK) hgη hgh hαh (Finset.mem_sdiff.mp hα).2 hle)
     · exact Env.anchorDead_m431B hhw.2.1 hv hge fun g hg hgh => hγh ⟨g, hg, hgh⟩
   have hW := BC.SubtypeTF.wImage_m434B (H := fun g => g ∈ Ω.hidden ∧ g ∉ ηs) hD hwM hanc
     (BC.Ty.peelSize_m431B u_M + 1) (Nat.lt_succ_self _) .refl (hLc.wellFormed hD hwT')

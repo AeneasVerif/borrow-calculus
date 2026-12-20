@@ -509,6 +509,7 @@ theorem Env.hctx_consAnon_variants (Γ : LftCtx) (T : String) (n : Nat) (τargs 
     (fun p => by
       simp [Env.anchors, Env.folds_consAnon, Env.folds_consAnonList, Value.folds,
         Values.mem_folds, foldAnchors])
+    (by simp)
 
 /-- As `wf_adtValue_of_stack`, folding the operand stack into the fields of the
     actual constructor of a set of variants. -/

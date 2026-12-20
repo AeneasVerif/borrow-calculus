@@ -685,90 +685,60 @@ theorem Env.SimInvariant.revealedView_notOnSpine_m159D {Δ : TyVarCtx} {Γ : BC.
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
-  obtain ⟨Α', hwfM⟩ := (hwf.bindingsWf _ hmem).read hr
-  have hle : BC.LftLe (Env.hctx Γ Ω) (some η) (some α₀) := hwfM.1
   have hηh : η ∈ Ω.hidden := by
     rw [Env.hidden_eq_folds]
     exact List.mem_flatMap.mpr ⟨_, hf, hη⟩
   have hnoη : ∀ z, (z, η) ∉ Ω.anchors := Env.not_anchor_target_of_fold_none hhw.1 hf hη
-  have huniq : ∀ a b c : Lifetime, (a, c) ∈ Ω.anchors → (b, c) ∈ Ω.anchors → a = b :=
-    fun _ _ _ ha hb' => Env.anchors_pred_unique_m159D hhw.1 ha hb'
-  rcases Env.hctx_lftLe_hidden_chain hhw.2.1 hle hηh with he | hch
-  · subst he
-    exact Env.SimInvariant.revealed_notOnSpine_m156C hinv hf hη hb (hroot η hη) hr hsp
-  have hηα : Relation.TransGen (fun a b => (a, b) ∈ Ω.anchors) η α₀ :=
-    Relation.TransGen.mono (fun _ _ h => h.1) _ _ (Env.mem_chain.mp hch)
-  obtain ⟨c, hηc, hcα⟩ := Relation.TransGen.tail'_iff.mp hηα
-  have hαh : α₀ ∈ Ω.hidden := Env.mem_hidden_of_mem_anchors hcα
-  /- the backward anchor paths into `α₀` end at `η`: `α₀` is not protected -/
-  have hprot : α₀ ∉ Env.prot Γ Ω := by
-    intro hp
-    obtain ⟨ζ₀, hζ₀, hζr⟩ := Env.mem_reach.mp hp
-    have hζα : Relation.TransGen (fun a b => (a, b) ∈ Ω.anchors) ζ₀ α₀ :=
-      Relation.TransGen.mono (fun _ _ h => h.1) _ _ hζr
-    obtain ⟨c', hζc', hc'α⟩ := Relation.TransGen.tail'_iff.mp hζα
-    obtain rfl := huniq c' c α₀ hc'α hcα
-    have hζh : ζ₀ ∈ Ω.hidden := by
-      rcases Relation.reflTransGen_linear_m159D huniq hηc hζc' with h | h
-      · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
-        · rw [he]
-          exact hηh
-        · exact Env.mem_hidden_of_mem_anchors hd
-      · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
-        · rw [← he]
-          exact hηh
-        · exact absurd hd (hnoη d)
-    have hm : ζ₀ ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hζh, BC.LftCtx.live_sub_lifetimes _ _ hζ₀⟩
-    rw [hhw.2.1] at hm
-    simp at hm
-  have hEr : EnvRead Ω π (.mutBorrow ℓ α₀ (some η) τ_p_0 τ_p w) :=
-    EnvRead.iff_bindings.mpr ⟨_, _, hb, hr⟩
-  have hblk := hinv.hiddenUnprot_blocked (held := []) (π := π) (x := x) (root := root)
-    (by simpa only [Env.consAnonList_nil] using hb)
-    (by simpa only [Env.consAnonList_nil] using hEr)
-    (by
-      simp only [Env.consAnonList_nil]
-      exact Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hαh, hprot⟩)
-  simp only [Env.consAnonList_nil] at hblk
-  rcases hblk with hif | ⟨P₁, e, P₂, u, c₁, hP, hru, -, -, hu⟩
-  · obtain ⟨π_f, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hproj, hrf, hη'⟩ := hif
-    obtain ⟨b', root', hb', hrd⟩ := EnvRead.iff_bindings.mp hrf
-    rw [hpos, hb] at hb'
-    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-    rw [hproj] at hsp
-    have hspf : root.FoldedSpineAlong π_f.projs :=
-      ((Value.FoldedSpineAlong.append_iff_tuD hrd).mp hsp).1
-    /- a fold on the spine has no anchor -/
-    have hζ : ζ = none :=
-      (hrd.anchorsHidden hspf.bot_not_mem_tuD (hhw.2.2.2 _ _ hmem)).1
-    subst hζ
-    have hfold : (ηs, none) ∈ Ω.folds := by
-      cases hrf with
-      | base hl hrd' =>
-          obtain ⟨b'', hmem'⟩ := Env.mem_bindings_of_lookup hl
-          exact List.mem_flatMap.mpr ⟨_, hmem', hrd'.folds_subset _ (by simp [Value.folds])⟩
-    have hno : ∀ ζ' ∈ ηs, ∀ z, (z, ζ') ∉ Ω.anchors :=
-      fun ζ' hζ' z => Env.not_anchor_target_of_fold_none hhw.1 hfold hζ' z
-    rcases hη' with hα | ⟨ζ', hζ', hζch⟩
-    · exact hno α₀ hα c hcα
-    · have hζα : Relation.TransGen (fun a b => (a, b) ∈ Ω.anchors) ζ' α₀ :=
-        Relation.TransGen.mono (fun _ _ h => h.1) _ _ (Env.mem_chain.mp hζch)
-      obtain ⟨c'', hζc'', hc''α⟩ := Relation.TransGen.tail'_iff.mp hζα
-      obtain rfl := huniq c'' c α₀ hc''α hcα
-      have hζη : ζ' = η := by
-        rcases Relation.reflTransGen_linear_m159D huniq hηc hζc'' with h | h
-        · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
-          · exact he
-          · exact absurd hd (hno ζ' hζ' d)
-        · rcases Relation.ReflTransGen.cases_tail h with he | ⟨d, -, hd⟩
-          · exact he.symm
-          · exact absurd hd (hnoη d)
-      subst hζη
-      exact hroot ζ' hη (hrd.hidden_subset ζ' (by simp [Value.hidden, hζ']))
-  · rw [hP] at hsp
-    exact Value.FoldedSpineAlong.not_blocker_m156C
-      ((Value.FoldedSpineAlong.append_iff_tuD hru).mp hsp).2 hu
+  have hnochain : ∀ z, z ∉ Ω.chain η := fun z hz => by
+    obtain ⟨c, -, hc⟩ := Relation.TransGen.tail'_iff.mp (Env.mem_chain.mp hz)
+    exact hnoη c hc.1
+  have hnoprot : η ∉ Env.prot Γ Ω := fun hp => by
+    obtain ⟨ζ₀, -, hζr⟩ := Env.mem_reach.mp hp
+    obtain ⟨c, -, hc⟩ := Relation.TransGen.tail'_iff.mp hζr
+    exact hnoη c hc.1
+  by_cases hout : Ω.OutsideCurFrame π
+  · have hmb : Env.OuterMbSyn_m353I Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.outerMbSyn
+    rcases (hmb π.pos x root π.projs ℓ α₀ (some η) τ_p_0 τ_p w hout hb hr).2 η rfl
+        (fun hfr => hhw.not_live η hηh (Γ.frozenLive hfr))
+        (fun hfrz => hnoprot (Env.frz_subset_prot Γ Ω hfrz)) with
+      hns | ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, _, hrQ, hη'⟩
+    · exact hns hsp
+    · rcases hη' with hηin | ⟨z, -, hz⟩
+      · exact hroot η hη (hrQ.hidden_subset η (by simp [Value.hidden, hηin]))
+      · exact hnochain z hz
+  · have hp2V : Env.CurHiddenPinned2V Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    have hEr : EnvRead Ω π (.mutBorrow ℓ α₀ (some η) τ_p_0 τ_p w) :=
+      EnvRead.iff_bindings.mpr ⟨_, _, hb, hr⟩
+    have hpin : Ω.PinnablePath η π := by
+      refine ⟨x, root, hb, fun P₁ e P₂ u hP hru hblk => ?_⟩
+      rw [hP] at hsp
+      have hsp₂ := ((Value.FoldedSpineAlong.append_iff_tuD hru).mp hsp).2
+      have hown : ∃ z ∈ u.ownHidden, z = η ∨ z ∈ Ω.chain η := by
+        cases u with
+        | bot | deadMutBorrow | deadShrBorrow | pinnedMutBorrow | cyclicMutBorrow
+        | cyclicResLoan | virtualMutLoan =>
+            simp [Value.FoldedSpineAlong] at hsp₂
+        | resLoan res =>
+            cases res with
+            | false => simp [Value.FoldedSpineAlong] at hsp₂
+            | true => exact hblk
+        | lit | var | tuple | mutLoan | fakeMutLoan | mutBorrow | cyclicMutLoan | shrLoan
+        | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan
+        | box | adt | fnPtr | ifThenElse | variants =>
+            exact hblk
+      obtain ⟨z, hz, rfl | hzch⟩ := hown
+      · obtain ⟨T, n, cons, αs, τs, vs, ηs, ζ, φ, rfl, hηs⟩ := Value.ownHidden_mem hz
+        cases cons with
+        | true =>
+            have := Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem) P₁ T n αs τs vs ηs ζ φ hru
+            subst this
+            simp at hηs
+        | false =>
+            exact hroot z hη (hru.hidden_subset z (by simp [Value.hidden, hηs]))
+      · exact hnochain z hzch
+    exact hnoprot (hp2V π ℓ α₀ η τ_p_0 τ_p w hEr hout hpin hηh)
 
 /-- **The reveal lemma** (both halves): a mutable borrow of a named binding hiding no lifetime of
     an unanchored fold `(γs, none)`, whose initial lifetime or view is in `γs`, is not exposed. -/

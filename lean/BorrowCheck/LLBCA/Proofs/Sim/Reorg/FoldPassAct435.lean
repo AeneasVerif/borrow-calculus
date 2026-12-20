@@ -101,13 +101,19 @@ theorem fold_pass_actDemote_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (hmb.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeBlocker (EnvWrite.base (π := ⟨i, Q ++ .loan :: P⟩) hl hwAll rfl)
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+        (fun a => by rw [hhid]) (fun p => by rw [hancEq]))
   /- the visible dead pins: nothing below the activated node is visible -/
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
@@ -186,13 +192,20 @@ theorem fold_pass_actHide_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (hmb.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).sameChild_m216A hget hrAll hwAll
+        (fun e => Value.childAt_shrHide_m356B e)
+        (fun _ h => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h)
+        (fun _ _ _ _ _ _ he => by cases he) hhid (fun p => by rw [hancEq]))
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -382,13 +395,20 @@ theorem fold_pass_syncA_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (hmb.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).sameChild_m216A hget hrAll hwAll
+        (fun e => Value.childAt_arlFuture_m424A a τ_p τ_c β τ_f τ'_f d e)
+        (fun _ h => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h)
+        (fun _ _ _ _ _ _ he => by cases he) hhid (fun p => by rw [hancEq]))
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -652,13 +672,19 @@ theorem fold_pass_wrapVAct_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (hmb.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeBlocker (EnvWrite.base (π := ⟨i, Q ++ .loan :: P⟩) hl hwAll rfl)
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+        (fun a => by rw [hhid]) (fun p => by rw [hancEq]))
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv

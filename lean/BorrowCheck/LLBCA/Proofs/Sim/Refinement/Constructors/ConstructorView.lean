@@ -241,6 +241,89 @@ theorem Ty.PlaceProj.write_constructor_refinement
       (List.mem_map_of_mem hα)))
     (Ty.ValidLifetimes_adt.mp h).2 c hτ
 
+theorem Ty.Write.validLifetimes {Γ : LftCtx} {source new target : Ty} {Pi : PathElems}
+    (hw : Ty.Write source Pi new target)
+    (hs : source.ValidLifetimes Γ) (hn : new.ValidLifetimes Γ) :
+    target.ValidLifetimes Γ := by
+  induction hw with
+  | empty _ hout => subst hout; exact hn
+  | derefBox h1 _ h3 _ ih =>
+      subst h1 h3
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep (ih hs.unfoldStep hn)
+  | mutBorrow h1 _ h3 _ ih =>
+      subst h1 h3
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep
+        ⟨hs.unfoldStep.1, hs.unfoldStep.2.1, ih hs.unfoldStep.2.2 hn⟩
+  | shrBorrow h1 _ h3 _ ih =>
+      subst h1 h3
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hs.unfoldStep.1, ih hs.unfoldStep.2 hn⟩
+  | mutLoan h1 _ h3 _ ih =>
+      subst h1 h3
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hs.unfoldStep.1, ih hs.unfoldStep.2 hn⟩
+  | shrLoan h1 _ h3 _ ih =>
+      subst h1 h3
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hs.unfoldStep.1, ih hs.unfoldStep.2 hn⟩
+  | resLoan h1 _ h3 _ ih =>
+      subst h1 h3
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep
+        ⟨hs.unfoldStep.1, hs.unfoldStep.2.1, hs.unfoldStep.2.2.1,
+         ih hs.unfoldStep.2.2.2.1 hn, hs.unfoldStep.2.2.2.2⟩
+  | fieldTuple h1 hget _ h3 _ ih =>
+      subst h1 h3
+      obtain ⟨hi, hval⟩ := List.getElem?_eq_some_iff.mp hget
+      have h := live_get hs.unfoldStep _ hi
+      rw [hval] at h
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep (live_set hs.unfoldStep (ih h hn) _)
+  | fieldCons h1 hget _ h3 _ ih =>
+      subst h1 h3
+      obtain ⟨hi, hval⟩ := List.getElem?_eq_some_iff.mp hget
+      have h := live_get hs.unfoldStep _ hi
+      rw [hval] at h
+      exact BC.Ty.ValidLifetimes.ofUnfoldStep (live_set hs.unfoldStep (ih h hn) _)
+
+theorem Ty.PlaceProj.validLifetimes_any {Γ Γ' : LftCtx} {source old : Ty} {P : Projs}
+    {Pi : PathElems} {k : Capa}
+    (ha : Ty.PlaceProj Γ source P k old Pi) (hs : source.ValidLifetimes Γ') :
+    old.ValidLifetimes Γ' := by
+  induction ha with
+  | base _ hold _ => subst hold; exact hs
+  | derefBox hv _ _ _ ih => subst hv; exact ih hs.unfoldStep
+  | derefMutBorrow hv _ _ _ _ ih => subst hv; exact ih hs.unfoldStep.2.2
+  | derefShrBorrow hv _ _ _ _ ih => subst hv; exact ih hs.unfoldStep.2
+  | enterMutLoan hv _ _ _ _ ih => subst hv; exact ih hs.unfoldStep.2
+  | enterShrLoan hv _ _ _ _ ih => subst hv; exact ih hs.unfoldStep.2
+  | enterResLoan hv _ _ _ _ _ ih => subst hv; exact ih hs.unfoldStep.2.2.2.1
+  | fieldTuple hv hget _ _ _ ih =>
+      subst hv
+      obtain ⟨hi, hval⟩ := List.getElem?_eq_some_iff.mp hget
+      have h := live_get hs.unfoldStep _ hi
+      rw [hval] at h
+      exact ih h
+  | fieldCons hv hget _ _ _ ih =>
+      subst hv
+      obtain ⟨hi, hval⟩ := List.getElem?_eq_some_iff.mp hget
+      have h := live_get hs.unfoldStep _ hi
+      rw [hval] at h
+      exact ih h
+
+theorem Ty.PlaceProj.write_lifetimes_subset {Γ : LftCtx} {source old new target : Ty}
+    {P : Projs} {Pi : PathElems} {k : Capa}
+    (ha : Ty.PlaceProj Γ source P k old Pi) (hw : Ty.Write source Pi new target)
+    (hlft : new.lifetimes ⊆ old.lifetimes) :
+    target.lifetimes ⊆ source.lifetimes := by
+  let Γ₀ : LftCtx :=
+    { live := source.lifetimes, frozen := ∅, constraints := ∅,
+      frozenLive := fun _ h => absurd h (Finset.notMem_empty _),
+      liveValid := fun _ h => absurd h (Finset.notMem_empty _) }
+  have hs₀ : source.ValidLifetimes Γ₀ :=
+    Ty.allValidLifetimes_iff_lifetimes.mpr fun _ h => h
+  have hold₀ : old.ValidLifetimes Γ₀ := ha.validLifetimes_any hs₀
+  have hnew₀ : new.ValidLifetimes Γ₀ :=
+    Ty.allValidLifetimes_iff_lifetimes.mpr fun a ha' =>
+      Ty.allValidLifetimes_iff_lifetimes.mp hold₀ a (hlft ha')
+  have ht₀ : target.ValidLifetimes Γ₀ := hw.validLifetimes hs₀ hnew₀
+  exact fun a ha' => Ty.allValidLifetimes_iff_lifetimes.mp ht₀ a ha'
+
 end BorrowCheck.BC
 
 end

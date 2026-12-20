@@ -98,8 +98,8 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .switchSymbolic hs hdom htrue hfalse haccess hplace hexp (ih m hle hne)
   case «match» =>
       intros
-      rename_i hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine hbody hvv ih m hle hne
-      exact .match hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine (ih m hle hne) hvv
+      rename_i hs hplace hbranch hη hfresh hρ hU hΓ hnil hwrite hrefine hbody hvv ih m hle hne
+      exact .match hs hplace hbranch hη hfresh hρ hU hΓ hnil hwrite hrefine (ih m hle hne) hvv
   case matchVariants =>
       intros
       rename_i hs hplace hbranch hrefine hbody hvv ih m hle hne
@@ -135,8 +135,8 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
       intros
       rename_i hs hn hdecl hlen_αs hlen_τs hwargs hm hm_inputs hσ hlfts htys hΩs_zero
-        hops hinputs hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o hover_frame
-        hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
+        hops hinputs hfresh hΓ₁ hsubE hframe _ hΓ'live hΓ'frz hΓ'le hΓout hplace_o hsub_out
+        hwrite_o hover_frame hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
         hwrite_dest hΩ'' ho hvvE hvvO ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
@@ -144,8 +144,8 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact .callBodyReturn hs rfl hdecl hlen_αs hlen_τs hwargs hm hm_inputs hσ hlfts
             htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
-            hΓ'le hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame hΩ'₄
-            hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'' ho hvvE hvvO
+            hΓ'live hΓ'frz hΓ'le hΓout hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame
+            hΩ'₄ hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'' ho hvvE hvvO
   case callBodyStop =>
       intros
       rename_i hs hn hdecl hlen_αs hlen_τs hwargs hm hm_inputs hσ hlfts htys hΩs_zero
@@ -162,27 +162,27 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ho hne
   case callPtrBodyReturn =>
       intros
-      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hσ hlfts hρ htys hops
-        hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o
-        hover_frame hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
+      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hσ hlfts htys hops
+        hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hΓ'live hΓ'frz hΓ'le hΓout hplace_o hsub_out
+        hwrite_o hover_frame hmove hforget_frame hΩ'₄ hplace_dest hcompat hforget_dest hover_dest
         hwrite_dest hΩ'₆ hreorg' ho hvvE hvvO ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
           exact .callPtrBodyReturn hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_τs
-            hσ hlfts hρ htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
+            hσ hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
-            hΓ'le hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame hΩ'₄
-            hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'₆ hreorg' ho hvvE hvvO
+            hΓ'live hΓ'frz hΓ'le hΓout hplace_o hsub_out hwrite_o hover_frame hmove hforget_frame
+            hΩ'₄ hplace_dest hcompat hforget_dest hover_dest hwrite_dest hΩ'₆ hreorg' ho hvvE hvvO
   case callPtrBodyStop =>
       intros
-      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hσ hlfts hρ htys hops
+      rename_i hs hn hreorg hop hγ hdecl hm hm_inputs hlen_τs hσ hlfts htys hops
         hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe _ hstop hvvE ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
           exact .callPtrBodyStop hs rfl hreorg hop hγ hdecl hm hm_inputs hlen_τs
-            hσ hlfts hρ htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
+            hσ hlfts htys hops hinputs hwfσ hlc hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) hne) hstop hvvE
   case empty =>
       intros

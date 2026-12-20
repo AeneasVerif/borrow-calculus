@@ -193,7 +193,7 @@ theorem CheckBinding.varFrozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {i : Nat} {v v' : Value} (h : CheckBinding D Δ Γ Ω i v')
     (hvf : Env.VarPayloadsFrozen Γ Ω) (hlook : Ω.lookup i = some v) :
     Env.VarPayloadsFrozen Γ (Ω.update i v') := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hvar⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hvar, -⟩ := h
   exact hvf.write (π := ⟨i, []⟩) (.base hlook (.base rfl rfl) rfl) (by simp) fun w hw => by
     obtain ⟨name, P, hr⟩ := Call.mem_payloads_read v' hw
     exact hvar hr
@@ -213,7 +213,7 @@ theorem Env.FksOuter.update_of_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         (HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ c τ_p →
           HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ c' τ_p))
     (h : Env.FksOuter D Δ Γ Ω) : Env.FksOuter D Δ Γ (Ω.update i v') := by
-  rintro π ℓ α₀ a τ_p_0 τ_p w' ⟨hr, hnv, hout, hα₀, ha⟩
+  rintro π ℓ α₀ a τ_p_0 τ_p w' ⟨hr, hnv, hout, hα₀, hah, ha⟩
   have hH : (Ω.update i v').hidden = Ω.hidden := Env.hidden_update_eq hget hhid
   have hlook : Ω.lookup i = some v := by
     simp only [Env.lookup, hget, Option.map_some]
@@ -229,7 +229,7 @@ theorem Env.FksOuter.update_of_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have houtE : Ω.OutsideCurFrame π := by
     unfold Env.OutsideCurFrame at hout ⊢
     rwa [Env.curFrame_bindings_length_update] at hout
-  rw [hH] at hα₀
+  rw [hH] at hα₀ hah
   rw [hW]
   cases hr with
   | base hl hrd =>
@@ -241,13 +241,13 @@ theorem Env.FksOuter.update_of_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           exact hnv ⟨x, v', by rw [hpos]; exact hget', hv⟩
         obtain ⟨c, hc, ht⟩ := hmb hrd hnvb
         refine ht (h π ℓ α₀ a τ_p_0 τ_p c
-          ⟨.base (by rw [hpos]; exact hlook) hc, ?_, houtE, hα₀, ha⟩)
+          ⟨.base (by rw [hpos]; exact hlook) hc, ?_, houtE, hα₀, hah, ha⟩)
         rintro ⟨x, u, hu, hvu⟩
         rw [hpos, hget] at hu
         cases hu
         exact hnvb x rfl (hvis hvu)
       · rw [Env.lookup_update_ne (Ne.symm hpos)] at hl
-        refine h π ℓ α₀ a τ_p_0 τ_p w' ⟨.base hl hrd, ?_, houtE, hα₀, ha⟩
+        refine h π ℓ α₀ a τ_p_0 τ_p w' ⟨.base hl hrd, ?_, houtE, hα₀, hah, ha⟩
         rintro ⟨x, u, hu, hvu⟩
         exact hnv ⟨x, u, by rw [hgetne hpos]; exact hu, hvu⟩
 
@@ -314,7 +314,22 @@ private theorem CheckBinding.preFlip {D : BC.DeclCtx} {Δ : TyVarCtx}
       have h : Env.AnchorsAcyclicW Ω := by
         simpa only [Env.consAnonList_nil] using hinv.anchorsAcyclic
       simpa only [Env.consAnonList_nil] using h.of_anchors_iff hanc,
-    by simpa only [Env.consAnonList_nil, List.length_nil] using Env.FrozenKillSteps2W.ofReal hheld⟩
+    by simpa only [Env.consAnonList_nil, List.length_nil] using Env.FrozenKillSteps2W.ofReal hheld,
+    by
+      rw [Env.consAnonList_nil]
+      obtain ⟨b, old, hget, -, -, -, -, -, -, -, -, -, -, hlft⟩ := hcheck
+      refine (show Env.UpWf Γ Ω by simpa only [Env.consAnonList_nil] using hinv.upWf).congr
+        (by simp) (fun _ h => hhid.symm ▸ h) (fun _ h => (hanc _).mp h) ?_
+      intro x w hb β hβ
+      rw [Env.bindings_update Ω i v' hget] at hb
+      obtain ⟨j, hgetj⟩ := List.mem_iff_getElem?.mp hb
+      by_cases hji : j = i
+      · subst hji
+        rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hgetj
+        cases hgetj
+        exact ⟨x, old, List.mem_of_getElem? hget, hlft hβ⟩
+      · rw [List.getElem?_set_ne (Ne.symm hji)] at hgetj
+        exact ⟨x, w, List.mem_of_getElem? hgetj, hβ⟩⟩
   rotate_left 5
   · simpa only [Env.consAnonList_nil] using hsel.1
   · simpa only [Env.consAnonList_nil] using hsel.2.1
@@ -369,7 +384,8 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hou : Env.MembersUnexposed_m210C D Γ (Ω.update i v'))
     (hnf : Env.OuterNFSyn_m349I Γ (Ω.update i v'))
     (hmb : Env.OuterMbSyn_m353I Γ (Ω.update i v'))
-    (hrb : Env.RbHiddenEq (Ω.update i v')) :
+    (hrb : Env.RbHiddenEq (Ω.update i v'))
+    (hpin2V : Env.CurHiddenPinned2V Γ (Ω.update i v')) :
     Env.SimInvariant D Δ Γ [] (Ω.update i v') :=
   h.1.toSimBO_m90I hvf' h.2 ⟨h.2.pmbAnchorsHidden, h.2.phiFoldExists,
       hP (by simpa only [Env.consAnonList_nil] using hinv.outerProtForms)⟩
@@ -379,6 +395,7 @@ private theorem CheckBinding.simInvariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hnf := by rw [Env.consAnonList_nil]; exact hnf)
     (hmb := by rw [Env.consAnonList_nil]; exact hmb)
     (hrb := by rw [Env.consAnonList_nil]; exact hrb)
+    (hpin2V := by rw [Env.consAnonList_nil]; exact hpin2V)
 
 /-- Every checked ordinary root subtype preserves the complete invariant and
     counted acyclicity. It rewrites a binding of the current frame, anonymous ones included. The
@@ -391,7 +408,7 @@ theorem DirectRefine.physical_preserves
     (hsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v v') (hk : v.ResKept v')
     (hac : v.ACKept v') (hcheck : CheckBinding D Δ Γ Ω i v')
     (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') (hcur : i < Ω.curFrame.bindings.length)
-    (hff : v.FoldFieldsKept v') :
+    (hff : v.FoldFieldsKept v') (hvk : v.ViewKept (Env.hctx Γ Ω) v') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -404,7 +421,7 @@ theorem DirectRefine.physical_preserves
     .of_outFrames fun p hp => by rwa [Env.outFrames_bindings_update_of_lt Ω _ _ hcur] at hp
   have hhid := hcheck.hidden_eq hlook
   have hhw' := hcheck.hiddenWf hhw
-  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, -⟩ := hcheck
+  obtain ⟨b, old, hget, hwf', hal, hmb, hsb, hforget, hfrozen, -, -, -, -, hlft⟩ := hcheck
   have hlookOld : Ω.lookup i = some old := by
     simp only [Env.lookup, hget, Option.map_some]
   have heq : old = v := Option.some.inj (hlookOld.symm.trans hlook)
@@ -430,14 +447,27 @@ theorem DirectRefine.physical_preserves
       (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq])
   have hland := hinv.outerSame_m197A (Env.curFrame_bindings_length_update Ω i v') hout
     (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq])
+  have hup' : Env.UpWf Γ (Ω.update i v') := by
+    refine (show Env.UpWf Γ Ω by simpa only [Env.consAnonList_nil] using hinv.upWf).congr
+      (by simp) (fun _ h => hhid.symm ▸ h) (fun _ h => hbindings.anchors_eq ▸ h) ?_
+    intro x w hb β hβ
+    rw [Env.bindings_update Ω i v' hget] at hb
+    obtain ⟨j, hgetj⟩ := List.mem_iff_getElem?.mp hb
+    by_cases hji : j = i
+    · subst hji
+      rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hgetj
+      cases hgetj
+      exact ⟨x, v, List.mem_of_getElem? hget, hlft hβ⟩
+    · rw [List.getElem?_set_ne (Ne.symm hji)] at hgetj
+      exact ⟨x, w, List.mem_of_getElem? hgetj, hβ⟩
   exact hbindings.simInvariant_of_sim_hiddenEq_resOnO hwf.declsWf hinv (fun a => by rw [hhid]) hhw'
     hf (Env.curFrame_bindings_length_update Ω i v')
     ((by simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered :
       Env.OuterRevealedCovered D Δ Γ Ω).envWrite_of_lt_hctx hwrite hcur
       (fun a => by rw [hhid]) hW)
-    (BindingsResKept.update hget hk) {i} hrest hder
+    (BindingsResKept.update hget hk) (BindingsViewKept.update hget hvk) {i} hrest hder
     (.of_curFrame (Env.curFrame_bindings_length_update Ω i v')
-      fun j hj => (Finset.mem_singleton.mp hj) ▸ hcur) hdo
+      fun j hj => (Finset.mem_singleton.mp hj) ▸ hcur) hdo hup'
     (hp3f := fun _ => hland.1) (hplf := fun _ => hland.2)
     (hksf := fun _ => Env.SimKitKS.of_outerSame hinv (Env.curFrame_bindings_length_update Ω i v')
       hout (fun a => by rw [hhid]) (fun p => by rw [hbindings.anchors_eq]))
@@ -748,7 +778,7 @@ theorem DirectRefine.initial_preserves
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr _ => by
         obtain ⟨r, hr₀, hrr⟩ := hrelI.read_back hr
         obtain ⟨c, rfl, hcc⟩ := hrr.mutBorrow_back
-        refine .inr ⟨c, hr₀, fun _ _ hv => hrelI.visibleAlong hv, fun _ hin => ?_, fun _ ht => ?_⟩
+        refine .inr ⟨c, hr₀, fun _ _ hv => hrelI.visibleAlong hv, fun _ _ hin => ?_, fun _ ht => ?_⟩
         · obtain ⟨Q_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩ := hin
           obtain ⟨s, hs, hss⟩ := hrelI.read hrf
           obtain ⟨ds, rfl, -⟩ := hss.adt_fwd
@@ -767,12 +797,19 @@ theorem DirectRefine.initial_preserves
         | var | deref | loan | cycle | bot | field | ifThenElse =>
             simp [Value.FoldedSpineAlong] at hY)
       (Value.noSubjA_of_m402A rfl)
+      (Env.frz_sub_of_iff_m367B subset_rfl (Env.anchors_update_iff hlook hancV))
       (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV))))
     /- round m367B: `outer_mb_syn` (the same leaf write: a shared borrow is no mutable borrow) -/
     /- round m418B: `rb_hidden_eq` (a shared-borrow leaf write) -/
     (hrb := (hinv.rbNil_m418B.envWrite (π := ⟨i, Pi⟩) (.base hlook hwrite rfl)
       (.of_leaf (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) hlf)
       fun a ha => by rwa [hhid] at ha))
+    (hpin2V := (show Env.CurHiddenPinned2V Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).update_of_back hlook hhid
+      (Env.anchors_update_iff hlook hancV)
+      (fun _ _ _ _ _ _ _ _ hr' hp => Write.pinnableMB_back hwrite hread
+        (fun e => by cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ he => by cases he) (fun _ hb => hb) hr' hp))
     (hmb := (hinv.outerMbSyn_nil_m367B.leaf_m367B hget hread hwrite
       (fun e Y hY => by
         cases e with
@@ -907,7 +944,7 @@ theorem DirectRefine.current_preserves
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr hnvis => ?_
     rcases Write.read_cases hwrite hr with ⟨-, hr₀⟩ | ⟨S, -, hS⟩ |
         ⟨S, hPi, hne, old, hold, hw⟩
-    · refine .inr ⟨_, hr₀, fun _ _ hv => ?_, fun _ hin =>
+    · refine .inr ⟨_, hr₀, fun _ _ hv => ?_, fun _ _ hin =>
         Write.insideFoldedHidingIn_fwd_leaf hwrite hsb
           (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           (fun _ _ _ _ _ _ _ _ he => by cases he) hin, fun _ ht => ht⟩
@@ -970,6 +1007,7 @@ theorem DirectRefine.current_preserves
         | var | deref | loan | cycle | bot | field | ifThenElse =>
             simp [Value.FoldedSpineAlong] at hY)
       (Value.noSubjA_of_m402A rfl)
+      (Env.frz_sub_of_iff_m367B subset_rfl (Env.anchors_update_iff hlook hancV))
       (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) (Env.anchors_update_iff hlook hancV)))
     /- round m367B: `outer_mb_syn` (the same leaf write) -/
     (hinv.outerMbSyn_nil_m367B.leaf_m367B hget hspine.read_target hwrite
@@ -984,6 +1022,12 @@ theorem DirectRefine.current_preserves
     (hinv.rbNil_m418B.envWrite (π := ⟨i, Pi⟩) (.base hlook hwrite rfl)
       (.of_leaf (.of_ne fun _ _ _ _ _ _ _ _ _ _ he => by cases he) hlf)
       fun a ha => by rwa [hhid] at ha)
+    ((show Env.CurHiddenPinned2V Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).update_of_back hlook hhid
+      (Env.anchors_update_iff hlook hancV)
+      (fun _ _ _ _ _ _ _ _ hr' hp => Write.pinnableMB_back hwrite hspine.read_target
+        (fun e => by cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ he => by cases he) (fun _ hb => hb) hr' hp))
 
 /-- Lift structural cyclic representation through its actual root write. -/
 theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1108,7 +1152,7 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
     refine Env.SimKitKS.update_of_backL_fva_m22 hinv hget (fun a => by rw [hhid])
       (Env.anchors_update_iff hlook hancV) fun P _ _ _ _ _ _ hr _ => ?_
     obtain ⟨w, hrw, -, hsubw⟩ := hrel.mb_back hD hob hwv hr
-    refine .inr ⟨w, hrw, fun _ _ hv => hrel.visibleAlong hv, fun _ hin => ?_, fun _ ht => ?_⟩
+    refine .inr ⟨w, hrw, fun _ _ hv => hrel.visibleAlong hv, fun _ _ hin => ?_, fun _ ht => ?_⟩
     · obtain ⟨Q_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩ := hin
       obtain ⟨s, hs, hss⟩ := hrel.read hrf
       obtain ⟨q', αs', ds, ζ', φ', rfl, hq, -, hfl⟩ := hss.invert
@@ -1150,6 +1194,10 @@ theorem DirectRefine.cyclic_preserves_of_currentForget
        lifetimes, `CyclicRepr.rbEqOn_m418B`) -/
     (hinv.rbNil_m418B.update ((hinv.rbNil_m418B.lookup hlook).cyclicRepr_m418B hrel)
       fun a ha => by rwa [hhid] at ha)
+    ((show Env.CurHiddenPinned2V Γ Ω by
+        simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).update_of_back hlook hhid
+      (Env.anchors_update_iff hlook hancV)
+      (fun _ _ _ _ _ _ _ _ hr' hp => hrel.pinnableMB_back hr' hp))
 
 /-- Every checked cyclic generator preserves the full invariant and counted
     acyclicity. The unrestricted shared-base case uses its general WF theorem. -/
@@ -1175,7 +1223,7 @@ theorem DirectRefine.preserves
     Env.SimInvariant D Δ Γ [] Ω' := by
   cases h with
   | physical hlook hs hk hac hc hw hcur hff =>
-      exact DirectRefine.physical_preserves hinv hlook hs hk hac hc hw hcur hff
+      exact DirectRefine.physical_preserves hinv hlook hs hk hac hc hw hcur hff.1 hff.2
   | initial hlook hr hs hcurrent hw hc hroot =>
       exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
@@ -1224,7 +1272,8 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Ω.hidden.toFinset ∩ out.toBC.lifetimes = ∅)
     (hvf : Env.VarPayloadsFrozen Γ Ω)
     (hbotFree : PathElem.bot ∉ π.projs) (hac : old.ACKept new)
-    (hff : old.FoldFieldsKept new)
+    (hff : old.FoldFieldsKept new) (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes)
+    (hvk : old.ViewKept (Env.hctx Γ Ω) new)
     (hvis : ∀ root, Ω.lookup π.pos = some root → root.VisibleAlong π.projs) :
     Refine D Δ Γ Ω Ω' := by
   have hbindings :=
@@ -1252,10 +1301,12 @@ theorem EnvWrite.physicalRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine .step (.physical hlook hs (Write.resKept_of_kept hw (hread root hlook).toRead hres)
         (hw.acKept (hread root hlook).toRead hbotFree hac) ?_
         (.base hlook (.base rfl rfl) rfl) hlt
-        (Write.foldFieldsKept_of_kept hw (hread root hlook).toRead hff
-          fun _ => InvisibleBorrowsAt.not_hiding_of_visible (hvis _ hlook))) (.refl rfl)
+        ⟨Write.foldFieldsKept_of_kept hw (hread root hlook).toRead hff
+          fun _ => InvisibleBorrowsAt.not_hiding_of_visible (hvis _ hlook),
+         Write.viewKept_of_visible hw (hread root hlook).toRead (hvis root hlook) hvk⟩) (.refl rfl)
       obtain ⟨hh, hanc, hbc⟩ := hhidOut root out hlook hw
-      refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, hh, hanc, fun _ _ => hbc, ?_⟩
+      refine ⟨b, root, hget, hwfOut, hal, hmb, hsb, ?_, ?_, hh, hanc, fun _ _ => hbc, ?_,
+        fun a ha => Write.toBC_lifetimes_mono hw (hread root hlook).toRead hlft ha⟩
       · intro hAnon
         rw [hnamed] at hAnon
         cases hAnon

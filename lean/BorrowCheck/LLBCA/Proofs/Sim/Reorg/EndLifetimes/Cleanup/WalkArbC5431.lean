@@ -133,10 +133,11 @@ theorem Env.anchorFoldAbove_m431B {Γ : BC.LftCtx} {Ω : Env}
     {υs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
     (hpos : π_f.pos = π.pos) (hπ : π.projs = π_f.projs ++ e :: S)
     (hrf : EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ)) (hb : b ∈ ηs) (hbh : b ∈ Ω.hidden)
+    (hx₀ : x₀ ∈ Ω.hidden) (hxp : x₀ ∉ Env.prot Γ Ω)
     (hle : BC.LftLe (Env.hctx Γ Ω) (some b) (some x₀)) :
     Ω.InsideFoldedHidingChain π x₀ := by
   refine ⟨π_f, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hpos, hπ, hrf, ?_⟩
-  rcases Env.hctx_lftLe_hidden_chain hhw hle hbh with rfl | hc
+  rcases Env.hctx_lftLe_hidden_chain hhw hle hbh hx₀ hxp with rfl | hc
   · exact .inl hb
   · exact .inr ⟨b, hb, hc⟩
 
@@ -215,7 +216,8 @@ theorem Env.arbC5FoldCore_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hnh : ∀ (P₁ P₂' : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
       (τ_p_0' τ_p'' : BC.Ty) (w' : Value), .field k :: (S ++ .loan :: P₂) = P₁ ++ .deref :: P₂' →
       Read (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) P₁
-        (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p'' w') → α₀' ∉ Ω.hidden) :
+        (.mutBorrow ℓ' α₀' α' τ_p_0' τ_p'' w') →
+      α₀' ∉ Ω.hidden ∧ ∀ a', α' = some a' → a' ∉ Ω.hidden) :
     ∃ Ω', Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -271,7 +273,7 @@ theorem Env.arbC5FoldCore_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         have hle : BC.LftLe (Env.hctx Γ Ω) (some g) (some α₀) :=
           .trans hge (hwf.toWellFormed.viewLe_m107B hEM)
         exact hch (Env.anchorFoldAbove_m431B (π_f := ⟨pos, Q⟩) hhw.2.1 rfl rfl
-          (.base hl hrK) (hγ g rfl hgh) hgh hle)
+          (.base hl hrK) (hγ g rfl hgh) hgh hαh (Finset.mem_sdiff.mp hα).2 hle)
       · have hγ' : ∀ g, γ = some g → g ∉ Ω.hidden := fun g hg hgh => hγh ⟨g, hg, hgh⟩
         have hdγ := Env.anchorDead_m431B hhw.2.1 hv hge hγ'
         have hcl := hLc.deadClause .nil hgT hdγ
@@ -361,7 +363,7 @@ def BC.Ty.RaiseImg_m431B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (�
 def Value.NoHiddenCross_m431B (Ω : Env) (K : Value) (P : PathElems) : Prop :=
   ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
     (w : Value), P = P₁ ++ .deref :: P₂ → Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-    α₀ ∉ Ω.hidden
+    α₀ ∉ Ω.hidden ∧ ∀ a, α = some a → a ∉ Ω.hidden
 
 /-- Proof-only (round m431B; m425C's dispatch C5 at a fold container): **the data of a RAISE-DR
     step at the activated reserved borrow of a failing subject `M` held in a fold field**: the

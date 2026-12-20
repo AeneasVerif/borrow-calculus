@@ -28,7 +28,9 @@ theorem Env.hctx_extend_hidden (Γ : BC.LftCtx) (Ω : Env) :
       simp [BC.LftCtx.extend, BC.LftCtx.kill]
     rw [Env.hctx_frozen, Env.hctx_frozen, Env.frz, Env.frz, hf]
   · ext c
-    simp only [Env.mem_hctx_constraints, BC.LftCtx.mem_extend_nil_constraints', hlive]
+    simp only [Env.mem_hctx_constraints, BC.LftCtx.mem_extend_nil_constraints',
+      BC.LftCtx.extend_nil_live]
+    tauto
 
 /-- **`Γ^Ω` is idempotent** (`reports/bc3-stage6-classification.md`, F2): the hidden lifetimes are
     already live, the anchor pairs already constraints, and `frz` is a closure. -/
@@ -55,7 +57,7 @@ theorem Env.hctx_idem (Γ : BC.LftCtx) (Ω : Env) : Env.hctx (Env.hctx Γ Ω) Ω
     · intro hx
       exact Finset.mem_union_left _ hx
   · ext c
-    simp only [Env.mem_hctx_constraints, hlive]
+    simp only [Env.mem_hctx_constraints, Env.hctx_live, Finset.mem_union, List.mem_toFinset]
     tauto
 
 /-- Membership form of `Env.hctx_live` (twin: `Env.hctx_live_iff`). -/

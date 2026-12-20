@@ -334,6 +334,7 @@ theorem not_visible_of_pinnedStored {root u c : Value} {τ_c : BC.Ty} {P₁ P₂
     root. -/
 theorem form_pinnedContent_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {ko : Bool} (hall : ko = false → Env.AllValidLifetimes Γ Ω)
     (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC) {π : Path} {x : String} {root : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -353,7 +354,7 @@ theorem form_pinnedContent_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : Lf
         ⟨ℓ', Α_c, α, τ'_p_0, τ'_p, τ_c_0, τ_c, v, rfl⟩
     · exact not_visible_of_pinnedStored hu (.inl ⟨ℓ', α₀', β, τ'_p_0, τ'_p, rfl⟩)
     · exact not_visible_of_pinnedStored hu (.inr ⟨ℓ', Α_c, α, τ'_p_0, τ'_p, τ_c_0, rfl⟩)
-  exact form_nestedG hwf hhw hle hall hE hb hcur hnv hrd hnvis
+  exact form_nestedG hwf hhw hle hup hall hE hb hcur hnv hrd hnvis
 
 /-- **`form_atStep_hiddenUnprot` with the mirrors composed** (R-IMG-NEST, R-IMG-PATH, round 8). In
     a state `Ω` well formed in `Γ'`, with L7.2 and `var_frozen`, and `Ω.toBC` endable in `Γ'`, a
@@ -384,10 +385,10 @@ theorem form_atStep_hiddenUnprot_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' �
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu' (.inl ⟨c, τ, rfl⟩) hr)
   · have hnvis : ¬ root.VisibleAlong π.projs := hπ ▸
       not_visible_of_pinnedStored hu (.inl ⟨ℓ', α₀', β, τ'_p_0, τ'_p, rfl⟩)
-    exact form_nestedG hwf hhw (BC.Ctx.Le.refl _) hall hE hb hcur hnv hrd hnvis
+    exact form_nestedG hwf hhw (BC.Ctx.Le.refl _) (fun _ _ h => h) hall hE hb hcur hnv hrd hnvis
   · have hnvis : ¬ root.VisibleAlong π.projs := hπ ▸
       not_visible_of_pinnedStored hu (.inr ⟨ℓ', Α_c, α', τ'_p_0, τ'_p, τ_c_0, rfl⟩)
-    exact form_nestedG hwf hhw (BC.Ctx.Le.refl _) hall hE hb hcur hnv hrd hnvis
+    exact form_nestedG hwf hhw (BC.Ctx.Le.refl _) (fun _ _ h => h) hall hE hb hcur hnv hrd hnvis
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'
       (.inr (.inr (.inr (.inl ⟨vis, ℓ', Α_c, β₀, β, τ_f, τs, c, rfl⟩)))) hr)
   · exact .inl (Env.wfForgettableDeadForm_varFrozen hwf hvf hπ hu'

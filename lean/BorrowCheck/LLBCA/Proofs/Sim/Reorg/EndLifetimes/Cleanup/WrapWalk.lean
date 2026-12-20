@@ -428,7 +428,7 @@ theorem Env.SimInvariantCore.toPending_wrapDone {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.SimInvariantPreWrap.toCore {Δ : TyVarCtx} {Γ : BC.LftCtx} {S : Set Path} {Ω : Env}
     (h : Env.SimInvariantPreWrap D Δ Γ S Ω) : Env.SimInvariantCore D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinnedPending, h.pinnedLinks,
-    h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic⟩
+    h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic, h.upWf⟩
 
 /-! ### Revealable paths, IFR positions and the split of (R) (round m141A)
 
@@ -727,7 +727,8 @@ def Env.FksV2R_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
 def Env.FksV2O_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset ∧
+    (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p
 
 theorem Env.fksV2Deltas_iff_m140D {Γ : BC.LftCtx} {Ω : Env} :
@@ -795,8 +796,9 @@ theorem Env.WrapDone.of_RW_m140D {Γ : BC.LftCtx} {Ω : Env}
 /-- (O) at a state from O1 at the same state and context. -/
 theorem Env.FksV2O_m140D.of_O1 {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterViewKillStepsAt D Δ Γ (Env.hctx Γ Ω) Ω.hidden Ω) : Env.FksV2O_m140D D Δ Γ Ω :=
-  fun π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, ho, hh, hf⟩ =>
-    h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv ho (fun hm => hh (List.mem_toFinset.mpr hm)) hf
+  fun π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, ho, hh, hαh, hf⟩ =>
+    h π_b ℓ α₀ α τ_p_0 τ_p w hr hnv ho (fun hm => hh (List.mem_toFinset.mpr hm))
+      (fun hm => hαh (List.mem_toFinset.mpr hm)) hf
 
 end
 

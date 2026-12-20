@@ -198,7 +198,7 @@ theorem form_of_pmb_mirror_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : 
   simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at hend
   rcases Value.hasType_liveMB_killStep hD hwfv htie (BC.Ty.Endable_mutBorrow.mp hend).2 htr
       hst with h | h
-  · exact .inl (HasType.kill_le h hle)
+  · exact .inl (h.mono (BC.Ctx.Le.kill_le hle))
   · exact .inr h
 
 /-- **The live descent below a CMB**, as `form_of_pmb_mirror_live`. -/
@@ -216,7 +216,7 @@ theorem form_of_cmb_mirror_live {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₁ Γ₂ : 
   simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at hend
   rcases Value.hasType_liveMB_killStep hD hwfv htie (BC.Ty.Endable_mutBorrow.mp hend).2 htr
       hst with h | h
-  · exact .inl (HasType.kill_le h hle)
+  · exact .inl (h.mono (BC.Ctx.Le.kill_le hle))
   · exact .inr h
 
 end BorrowCheck.LLBCA.DeadFormsImage

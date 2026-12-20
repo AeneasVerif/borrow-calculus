@@ -520,7 +520,7 @@ theorem Env.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (ha : Ω_r.AnnotationsWf D Δ.toBC) (he : Env.EndLifetimes D Γ Ω_r Ω'_r)
     (hr : EnvToLLBC D Δ Ω_r Ω_l)
     (hΔc : Δ.TypesClosed := by types_closed) : EnvToLLBC D Δ Ω'_r Ω_l := by
-  obtain ⟨hf, he⟩ := he
+  obtain ⟨hf, he, -⟩ := he
   have hb := hr.bindings
   apply EnvToLLBC.of_frames_bindings (hf.symm.trans hr.frames)
   apply List.forall₂_of_length_eq_of_get (he.length_eq.symm.trans hb.length_eq)
@@ -1499,8 +1499,8 @@ theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   apply ReorgMemory.of_bindings hm.declsWf
   intro b v hv
   obtain ⟨i, hi', hget⟩ := List.getElem_of_mem hv
-  have hi : i < Ω.bindings.length := by simpa only [he.2.length_eq] using hi'
-  obtain ⟨hbind, hend⟩ := he.2.get hi hi'
+  have hi : i < Ω.bindings.length := by simpa only [he.2.1.length_eq] using hi'
+  obtain ⟨hbind, hend⟩ := he.2.1.get hi hi'
   have hmem : Ω.bindings[i].2.MemoryWf D Δ := hm.binding (List.getElem_mem hi)
   have hno := Value.noLifetimeFor.hctx_iff.mp (hn Ω.bindings[i] (List.getElem_mem hi))
   simpa only [List.get_eq_getElem, hget] using hend.memoryWf hm.declsWf hmem hno

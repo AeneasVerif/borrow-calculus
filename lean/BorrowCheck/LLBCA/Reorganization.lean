@@ -633,7 +633,8 @@ def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
     (fun p p' =>
       p.1 = p'.1 ∧
       Value.EndLifetimes D (Env.hctx Γ Ω) p.2 p'.2)
-    Ω.bindings Ω'.bindings
+    Ω.bindings Ω'.bindings ∧
+  Ω'.upConstraints = Ω.upConstraints
 
 @[typst "lsubst" [true, true] false]
 def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
@@ -726,7 +727,8 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
   { elems := Ω.elems.map (fun e =>
       match e with
       | .binding b v => .binding b (v.substLifetimes σ)
-      | .frame => .frame) }
+      | .frame => .frame)
+    upConstraints := Ω.upConstraints.image (BC.LftConstraint.substLifetimes σ) }
 
 /-- `ρ · τ` on a BC type stored in an LLBCα value: `ρ(τ)` except that the layout annotations
     (the type inside a bottom, the type arguments of a constructor application) are left
@@ -823,13 +825,14 @@ def Value.rename (ρ : Lifetime → Lifetime) : Value → Value
   | .ifThenElse s b v τ_i_0 τ =>
       .ifThenElse s b (v.rename ρ) (renameBC ρ τ_i_0) (renameBC ρ τ)
 
-/-- `ρ · Ω`: `ρ · v` applied to every binding of `Ω`. -/
-@[typst "prename" [true, true] false]
+/-- `ρ · Ω`: `ρ · v` applied to every binding of `Ω` and pointwise to `Ω.up`. -/
+@[typst "prename" [true, true] true]
 def Env.rename (ρ : Lifetime → Lifetime) (Ω : Env) : Env :=
   { elems := Ω.elems.map (fun e =>
       match e with
       | .binding b v => .binding b (v.rename ρ)
-      | .frame => .frame) }
+      | .frame => .frame)
+    upConstraints := Ω.upConstraints.image (BC.LftConstraint.substLifetimes ρ) }
 
 /-- `sub_env(𝒟, Δ, Γ, Λ, Ω, Ω')` — the auxiliary of environment subtyping,
     carrying the loan set.
@@ -854,7 +857,8 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 
 @[typst "jsubenv" [true, true, true, true, true]]
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
-  EnvSubtypeAux D Δ (Env.hctx Γ Ω) Ω.loanSet Ω.elems Ω'.elems
+  EnvSubtypeAux D Δ (Env.hctx Γ Ω) Ω.loanSet Ω.elems Ω'.elems ∧
+  Ω'.upConstraints = Ω.upConstraints
 
 /-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a type forgettable in a type
     declaration, or in the context of one of its constructors (the field types of a folded
@@ -1327,6 +1331,12 @@ inductive FoldValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ζ : Option 
       (φ = true ↔ ζ ≠ none) →
       FoldValue D Δ Γ ζ γs v₀ v₁
 
+/-- `Γ ∪ {γs, U}`: extend `Γ` with lifetimes `γs` and non-empty constraints `U`. -/
+@[typst "lextend" [true, true, true] false]
+noncomputable def extendUp (Γ : LftCtx) (γs : List Lifetime)
+    (U : Finset BC.LftConstraint) : LftCtx :=
+  Γ.extend γs (U.toList.map fun c => ⟨some c.shorter, some c.longer⟩)
+
 /-- The reorganization judgement `𝒟, Δ ⊢ Γ, Ω ⇛ Γ', Ω'` (`doc/Proofs/llbca.typ`). -/
 @[rules "LLBCα reorganization rules", "Reorg",
   typst "jreorg" [true, true, true, true, true, true]]
@@ -1426,45 +1436,52 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EnvWrite Ω π' (.ifThenElse s false v τ' τ') Ω' →
       Reorg D Δ Γ Ω Γ Ω'
   /-- Reorg-Fold: fold the constructor application at a place reached with `mut`,
-      hiding the lifetimes `γ⃗`, which are removed from `Γ`. -/
-  | fold : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path} {v v' : Value}
-      {γs : List Lifetime},
+      hiding the lifetimes `γs`, which are removed from `Γ` with outgoing constraints
+      moved to `Ω'.up`. -/
+  | fold : ∀ {Γ Γ' : LftCtx} {Ω Ω_w Ω' : Env} {p : BC.Place} {π : Path} {v v' : Value}
+      {γs : List Lifetime} {U : Finset BC.LftConstraint},
       Place Γ Ω p .mut v π →
       FoldValue D Δ Γ none γs v v' →
       γs.toFinset ⊆ Γ.live →
       γs.toFinset ∩ Γ.frozen = ∅ →
-      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
-        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
-      EnvWrite Ω π v' Ω' →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ γs.toFinset) →
+      (∀ c ∈ Ω.upConstraints, c.longer ∉ γs.toFinset) →
+      EnvWrite Ω π v' Ω_w →
+      U = Γ.constraints.filter (fun c => c.shorter ∈ γs.toFinset ∧ c.longer ≠ c.shorter) →
+      Ω' = Ω_w.withUp (Ω.upConstraints ∪ U) →
       Γ' = Γ.kill γs.toFinset →
       Reorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-Unfold: unfold a structure at a place reached with `mut`, revealing its
-      hidden lifetimes under the fresh names `γ⃗`, renamed in all of `Ω`. -/
-  | unfold : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path} {T : String}
+      hidden lifetimes under the fresh names `γs`, renamed in all of `Ω` and restoring
+      their upward hidden constraints into `Γ'`. -/
+  | unfold : ∀ {Γ Γ' : LftCtx} {Ω Ω_w Ω' : Env} {p : BC.Place} {π : Path} {T : String}
       {T_d : BC.TypeDecl}
       {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
       {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-      {ρ : Lifetime → Lifetime},
+      {ρ : Lifetime → Lifetime} {U : Finset BC.LftConstraint},
       Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) π →
       LftDead (Env.hctx Γ Ω) ζ →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
       ρ = renameMap ηs γs →
-      Γ' = Γ.extend γs [] →
+      U = (Ω.rename ρ).upConstraints.filter (fun c => c.shorter ∈ γs.toFinset) →
+      Γ' = extendUp Γ γs U →
       EnvWrite (Ω.rename ρ) π
-        (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω' →
+        (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω_w →
+      Ω' = Ω_w.withUp ((Ω.rename ρ).upConstraints \ U) →
       Reorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-Forget-MutableBorrow: forget a live mutable borrow, whose kill-step may
       fold `n` constructor applications with existential lifetimes of its current value,
-      at the value paths `Π_k`, hiding the lifetimes `H`. The lists `vs` (`v_0, …, v_n`),
-      `us` and `us'` and the lengths `n + 1`, `n` and `n` are Lean-only artefacts for the
-      indexed families of the reference. -/
-  | forgetMutBorrow : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path} {ℓ : LoanId}
+      at the value paths `Π_k`, hiding the lifetimes `H`, moving outgoing constraints
+      into `Ω'.up`, and adding the anchor shortcuts `β ≤ α` into `Γ'`. The lists `vs`
+      (`v_0, …, v_n`), `us` and `us'` and the lengths `n + 1`, `n` and `n` are Lean-only
+      artefacts for the indexed families of the reference. -/
+  | forgetMutBorrow : ∀ {Γ Γ' : LftCtx} {Ω Ω_w Ω' : Env} {p : BC.Place} {π : Path} {ℓ : LoanId}
       {β₀ β : Lifetime}
       {τ_p_0 τ_p : BC.Ty} {v₀ : Value} {n : Nat}
       {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
-      {H : Finset Lifetime},
+      {H : Finset Lifetime} {U : Finset BC.LftConstraint},
       Place Γ Ω p .mut (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p v₀) π →
       (hlenPi : Pis.length = γss.length) →
       (hlenγ : γss.length = n) →
@@ -1483,11 +1500,14 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
       H ⊆ Γ.live →
       H ∩ Γ.frozen = ∅ →
       β ∉ H →
-      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ H) →
+      (∀ c ∈ Ω.upConstraints, c.longer ∉ H) →
       EnvWrite Ω π
         (.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n]))
-          (.mutBorrow (some β) τ_p v₀.toBC)) Ω' →
-      Γ' = Γ.kill H →
+          (.mutBorrow (some β) τ_p v₀.toBC)) Ω_w →
+      U = Γ.constraints.filter (fun c => c.shorter ∈ H ∧ c.longer ≠ c.shorter) →
+      Ω' = Ω_w.withUp (Ω.upConstraints ∪ U) →
+      Γ' = (Γ.kill H).extendConstraints (U.image (fun c => (⟨β, c.longer⟩ : BC.LftConstraint))) →
       Reorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-RenameHidden: rename, in all of `Ω`, lifetimes that BC does not see, away
       from the names BC is about to choose. -/
@@ -1587,9 +1607,9 @@ attribute [docRule "EndLifetimes"] Reorg.endLifetimes
 attribute [docRule "FreshSymbolic"] Reorg.freshSymbolic
 attribute [docRule "AddIfThenElse-True"] Reorg.addIfThenElseTrue
 attribute [docRule "AddIfThenElse-False"] Reorg.addIfThenElseFalse
-attribute [docRule "Fold"] Reorg.fold
-attribute [docRule "Unfold"] Reorg.unfold
-attribute [docRule "Forget-MutableBorrow"] Reorg.forgetMutBorrow
+attribute [docRule "Fold", docKeepEqualities] Reorg.fold
+attribute [docRule "Unfold", docKeepEqualities] Reorg.unfold
+attribute [docRule "Forget-MutableBorrow", docKeepEqualities] Reorg.forgetMutBorrow
 attribute [docRule "RenameHidden"] Reorg.renameHidden
 attribute [docRule "EndDeadSharedBorrow"] Reorg.endDeadShrBorrow
 attribute [docRule "PinDeadMutableBorrow"] Reorg.pinDeadMutBorrow

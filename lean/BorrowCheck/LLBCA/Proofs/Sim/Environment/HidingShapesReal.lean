@@ -174,6 +174,12 @@ structure Env.SimInvariantEC_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   /-- `rb_hidden_eq` (round m418B): the field `Env.SimInvariant.rbHiddenEq`, kept by the
       call-time pass (its steps keep the reserved borrows and the hidden lifetimes). -/
   rbHiddenEq : Env.RbHiddenEq (Env.consAnonList held Ω)
+  /-- `up_wf(Γ, Ω_H)`. -/
+  upWf : Env.UpWf Γ (Env.consAnonList held Ω)
+  /-- `hidden_pinned(Γ, Ω_H)`, conjunct 3 (`Env.CurHiddenPinned2V`). -/
+  curHiddenPinned2V : Env.CurHiddenPinned2V Γ (Env.consAnonList held Ω)
+  /-- Held-value twin of `curHiddenPinned2V`. -/
+  heldHiddenPinned2V : Env.HeldHiddenPinned2V Γ held Ω
 
 /-- **`sim_inv` gives the EC one** (no held value; round m102D: bridge-free). The current-frame
     EC clauses are derived from well-formedness and the stored clauses of the frames below
@@ -202,9 +208,9 @@ theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   frozenKillStepsRef := h.frozenKillStepsRef
   hiddenWfHeld := h.hiddenWfHeld
   promiseLandedHS := Env.promiseLandedInvHS_of_outer_m67D h.core.wellFormedAndLive.toWellFormed
-    h.hiddenWf h.promiseLandedOuter
+    h.hiddenWf h.upWf h.promiseLandedOuter
   loansLandedHS := Env.loansLandedHS_of_outer_m65D h.core.wellFormedAndLive.toWellFormed
-    h.hiddenWf h.loansLandedOuter
+    h.hiddenWf h.upWf h.loansLandedOuter
   outerProtKillForms := h.outerProtKillForms
   fksViewKillProt := h.fksViewKillProt
   outerProtKillFormsH := h.outerProtKillFormsH
@@ -215,6 +221,9 @@ theorem Env.SimInvariant.toEC_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   outerNFSyn := h.outerNFSyn
   outerMbSyn := h.outerMbSyn
   rbHiddenEq := h.rbHiddenEq
+  upWf := h.upWf
+  curHiddenPinned2V := h.curHiddenPinned2V
+  heldHiddenPinned2V := h.heldHiddenPinned2V
 
 /-- **The EC `sim_inv` gives `sim_inv`** (no held value). Round m102D: since round m90I (D1)
     `Env.SimInvariant` stores only the clauses of the frames below the current one, which are the
@@ -255,6 +264,9 @@ theorem Env.SimInvariantEC_m68D.toSim_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   outerNFSyn := h.outerNFSyn
   outerMbSyn := h.outerMbSyn
   rbHiddenEq := h.rbHiddenEq
+  upWf := h.upWf
+  curHiddenPinned2V := h.curHiddenPinned2V
+  heldHiddenPinned2V := h.heldHiddenPinned2V
 
 /-- **REAL, full statement (LL-HS/EC; not proved).** From the EC `sim_inv` (no held value: a
     block-level `Reorg` runs between statements), a `Reorg` in the same context reaches a state
@@ -360,15 +372,15 @@ theorem Env.OuterPromiseLanded_m68D.of_outer_eq_m68D {Γ : BC.LftCtx} {Ω Ω' : 
     the current-frame clauses are re-derived from well-formedness (`Env.loansLandedHS_of_outer_m65D`,
     `Env.promiseLandedInvHS_of_outer_m67D`), the outer ones transported. -/
 theorem Env.landingHS_of_outer_eq_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {ad : Bool}
-    (hwf' : Env.WellFormed D Δ Γ Ω' ad) (hhw' : Env.HiddenWf Γ Ω')
+    (hwf' : Env.WellFormed D Δ Γ Ω' ad) (hhw' : Env.HiddenWf Γ Ω') (hup' : Env.UpWf Γ Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors)
     (hLL : Env.LoansLandedHS_m65D D Γ Ω) (hPL : Env.PromiseLandedInvHS_m65D D Γ Ω) :
     Env.LoansLandedHS_m65D D Γ Ω' ∧ Env.PromiseLandedInvHS_m65D D Γ Ω' :=
-  ⟨Env.loansLandedHS_of_outer_m65D hwf' hhw'
+  ⟨Env.loansLandedHS_of_outer_m65D hwf' hhw' hup'
       (Env.OuterLanded_m65D.of_outer_eq_m68D hlen hout hh ha hLL.2),
-    Env.promiseLandedInvHS_of_outer_m67D hwf' hhw'
+    Env.promiseLandedInvHS_of_outer_m67D hwf' hhw' hup'
       (Env.OuterPromiseLanded_m68D.of_outer_eq_m68D (D := D) hlen hout hh ha hPL.2)⟩
 
 /-! ## The dead-borrow wrap realizes the subjects below it -/
@@ -410,12 +422,14 @@ theorem Env.FoldDeadRightStep.real_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω)
     (hLL : Env.LoansLandedHS_m65D D Γ Ω) (hPL : Env.PromiseLandedInvHS_m65D D Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     (h : Env.FoldDeadRightStep D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Env.HiddenWf Γ Ω' ∧
       Ω'.BorrowDepAcyclic ∧ Ω'.ClosedCycles ∧ Env.OuterRevealedCovered D Δ Γ Ω' ∧
       Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧
       Ω'.outFrames = Ω.outFrames ∧ Ω'.openMbCount < Ω.openMbCount ∧
       Env.LoansLandedHS_m65D D Γ Ω' ∧ Env.PromiseLandedInvHS_m65D D Γ Ω' ∧
+      Env.UpWf Γ Ω' ∧
       (∀ L Φ : Nat → Finset Lifetime, Env.TrackedUncrossableX D L Φ Ω →
         Env.TrackedUncrossableX D L Φ Ω') := by
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := h.reorg hwf hhw hacyc hcc
@@ -445,10 +459,18 @@ theorem Env.FoldDeadRightStep.real_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
   have houtB : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj =>
     Env.update_rest hget out j (by omega)
-  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hlen houtB
-    hhid hanc hLL hPL
+  have hup' : Env.UpWf Γ (Ω.update i out) :=
+    hup.update (fun c hc => by rw [hhid]; exact List.mem_toFinset.mp (hup.1 c hc).1)
+      (fun p hp => by rw [hanc] at hp; exact hp)
+      (fun x' old hg c hc β hle => by
+        rw [hget] at hg
+        cases hg
+        rw [hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)]
+        exact hup.2.1 c hc β hle x root (List.mem_of_getElem? hget))
+  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hup' hlen
+    houtB hhid hanc hLL hPL
   exact ⟨hreorg, hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hto, hhid, hanc, hout,
-    Env.openMbCount_update_lt hget hlt, hLL', hPL',
+    Env.openMbCount_update_lt hget hlt, hLL', hPL', hup',
     fun _ _ hX => hX.of_outFrames_eq hout⟩
 
 /-- **The subjects in the content of the rewritten borrow are realized after the step**: the
@@ -475,13 +497,15 @@ theorem Env.FoldDeadRightAt.landed_below_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     `reorganization_sim` relates, `Env.toBCWithSymbolicIds ν` being a function of it), the hidden
     lifetimes, the anchor pairs and the frames below the current one. -/
 def Env.RealRel_m68D (Ω Ω' : Env) : Prop :=
-  Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧ Ω'.outFrames = Ω.outFrames
+  Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧ Ω'.outFrames = Ω.outFrames ∧
+    Ω'.upConstraints = Ω.upConstraints
 
-theorem Env.RealRel_m68D.refl (Ω : Env) : Env.RealRel_m68D Ω Ω := ⟨rfl, rfl, rfl, rfl⟩
+theorem Env.RealRel_m68D.refl (Ω : Env) : Env.RealRel_m68D Ω Ω := ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 theorem Env.RealRel_m68D.trans {Ω Ω₁ Ω₂ : Env} (h₁ : Env.RealRel_m68D Ω Ω₁)
     (h₂ : Env.RealRel_m68D Ω₁ Ω₂) : Env.RealRel_m68D Ω Ω₂ :=
-  ⟨h₂.1.trans h₁.1, h₂.2.1.trans h₁.2.1, h₂.2.2.1.trans h₁.2.2.1, h₂.2.2.2.trans h₁.2.2.2⟩
+  ⟨h₂.1.trans h₁.1, h₂.2.1.trans h₁.2.1, h₂.2.2.1.trans h₁.2.2.1, h₂.2.2.2.1.trans h₁.2.2.2.1,
+    h₂.2.2.2.2.trans h₁.2.2.2.2⟩
 
 /-- **The full REAL from per-phase step existence.** If at every EC state related to the start
     that misses the hidden half a REAL step exists (keeping the EC `sim_inv` and the relation, and
@@ -509,7 +533,7 @@ theorem Env.callRealizeEC_of_cover_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ 
       obtain ⟨Ω', hr, hinv', hrel', hh', hlt⟩ := hP Ω hI.1 hI.2 hh hn
       exact ⟨Ω', hr, ⟨⟨hinv', hI.2.trans hrel'⟩, hh'⟩, hlt⟩)
     Ω₀ ⟨hinv, Env.RealRel_m68D.refl Ω₀⟩
-  obtain ⟨hto, hhid, hanc, hout⟩ := hrel
+  obtain ⟨hto, hhid, hanc, hout, -⟩ := hrel
   exact ⟨Ω', hr, hinv', hh, hp, hto, hhid, hanc, hout,
     fun _ _ hP3 => hP3.of_outFrames_eq hout
       (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc]),
@@ -522,23 +546,27 @@ theorem Env.callRealizeEC_of_cover_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ 
 def Env.RealState_m68D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   Env.WellFormedAndLive D Δ Γ Ω ∧ Env.HiddenWf Γ Ω ∧ Ω.BorrowDepAcyclic ∧ Ω.ClosedCycles ∧
     Env.OuterRevealedCovered D Δ Γ Ω ∧ Env.LoansLandedHS_m65D D Γ Ω ∧
-    Env.PromiseLandedInvHS_m65D D Γ Ω
+    Env.PromiseLandedInvHS_m65D D Γ Ω ∧ Env.UpWf Γ Ω
 
 /-- The EC `sim_inv` gives the part DEAD-RIGHT-F keeps. -/
 theorem Env.SimInvariantEC_m68D.realState_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariantEC_m68D D Δ Γ [] Ω) : Env.RealState_m68D D Δ Γ Ω :=
   ⟨h.core.wellFormedAndLive, h.hiddenWf, h.borrowDepAcyclic, h.closedCycles,
-    h.outerRevealedCovered, h.loansLandedHS, h.promiseLandedHS⟩
+    h.outerRevealedCovered, h.loansLandedHS, h.promiseLandedHS, h.upWf⟩
 
 /-- **The DEAD-RIGHT-F step in the vocabulary of the pass.** -/
 theorem Env.FoldDeadRightStep.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.FoldDeadRightStep D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       Ω'.openMbCount < Ω.openMbCount := by
-  obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL⟩ := hs
-  obtain ⟨hr, hwf', hhw', hacyc', hcc', horc', hto, hhid, hanc, hout, hlt, hLL', hPL', -⟩ :=
-    h.real_m68D hwf hhw hacyc hcc horc hLL hPL
-  exact ⟨hr, ⟨hwf', hhw', hacyc', hcc', horc', hLL', hPL'⟩, ⟨hto, hhid, hanc, hout⟩, hlt⟩
+  obtain ⟨hwf, hhw, hacyc, hcc, horc, hLL, hPL, hup⟩ := hs
+  obtain ⟨hr, hwf', hhw', hacyc', hcc', horc', hto, hhid, hanc, hout, hlt, hLL', hPL', hup', -⟩ :=
+    h.real_m68D hwf hhw hacyc hcc horc hLL hPL hup
+  exact ⟨hr, ⟨hwf', hhw', hacyc', hcc', horc', hLL', hPL', hup'⟩,
+    ⟨hto, hhid, hanc, hout, by
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+        _, _, _, _, _, _, _, _, _, _, rfl⟩ := h
+      rfl⟩, hlt⟩
 
 /-- **The hidden phase of REAL by DEAD-RIGHT-F** (proved, under the coverage hypothesis `hcov`):
     if every state of the run that misses the hidden half has a current-frame DEAD-RIGHT-F step,
@@ -707,7 +735,7 @@ theorem Env.FoldFieldRewrite.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors)
     (hkept : N.ResKept u) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
-  obtain ⟨-, hhw, -, -, horc, hLL, hPL⟩ := hs
+  obtain ⟨-, hhw, -, -, horc, hLL, hPL, hup⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
     -, hrN, hwP, -, -, -, -, rfl⟩ := h
@@ -724,9 +752,18 @@ theorem Env.FoldFieldRewrite.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u
   have houtB : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj =>
     Env.update_rest hget out j (by omega)
-  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hlen houtB
-    hhid hanc hLL hPL
-  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL'⟩, ⟨hto, hhid, hanc, hout⟩⟩
+  have hup' : Env.UpWf Γ (Ω.update i out) :=
+    hup.update (fun c hc => by rw [hhid]; exact List.mem_toFinset.mp (hup.1 c hc).1)
+      (fun p hp => by rw [hanc] at hp; exact hp)
+      (fun x' old hg c hc β hle => by
+        rw [hget] at hg
+        cases hg
+        rw [hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)]
+        exact hup.2.1 c hc β hle x root (List.mem_of_getElem? hget))
+  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hup' hlen
+    houtB hhid hanc hLL hPL
+  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL', hup'⟩,
+    ⟨hto, hhid, hanc, hout, rfl⟩⟩
 
 /-- **D-RES is a REAL step** (for `Env.RealState_m68D` and the relation). -/
 theorem Env.FoldResFlipStep.realStep_m68D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

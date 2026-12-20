@@ -1831,6 +1831,7 @@ theorem Env.KillCarry.outerWrap {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
     Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha])
+      (by cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _)
   exact Env.KillCarry.ofOld ⟨Env.KillStepsCarry.outerWrap hk hr hw (hctx Ξ).symm,
     Env.RevealCarry.outerWrap hk hr hw (hctx Ξ.thaw),
     Env.FrzCarry.walk hr (by simp [Value.IsContentContainer]) hw (fun p hp => by rw [ha]; exact hp),
@@ -1863,6 +1864,7 @@ theorem Env.KillCarry.outerWrapAtH {L Φ : Nat → Finset Lifetime} {Ξ : BC.Lft
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
     Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha])
+      (by cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _)
   exact Env.KillCarry.ofOld
     ⟨Env.KillStepsCarry.outerWrapAt hk hr hw hrc hwP (hctx Ξ).symm hcross hL,
     Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),

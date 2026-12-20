@@ -108,10 +108,11 @@ theorem Env.PinnedDeadForms.except_pdfPending {D : BC.DeclCtx} {Δ : TyVarCtx} {
     pending. -/
 theorem Env.PinnedDeadForms.except_pdfPending_self {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (h : Env.PinnedDeadForms D Δ Γ Ω)
-    (hhw : Env.HiddenWf Γ Ω) :
+    (hhw : Env.HiddenWf Γ Ω)
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.PinnedDeadFormsExcept D Δ (Γ.kill Alpha) Ω
       (Env.PdfPending Γ (Γ.kill Alpha) Ω Ω) :=
-  h.except_pdfPending (Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Alpha))
+  h.except_pdfPending (Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Alpha) fun c hc _ => hup c hc)
 
 /-- The BC views of the named current-frame bindings of a well-formed environment are well formed
     (the premise of `BC.Endable.endLifetimes`). -/
@@ -270,7 +271,7 @@ theorem Env.ReorgInvariant.pinnedDeadForms_endExit {D : BC.DeclCtx} {Δ : TyVarC
     Env.PinnedDeadForms D Δ (Γ.endLifetimes Alpha) Ω' := by
   have hle : BC.Ctx.Le (Env.hctx Γ Ω₀) (Env.hctx (Γ.kill Alpha) Ω') := by
     rw [hmeta.hctx_eq, ReorgEnd.hctx_eq hsteps]
-    exact Env.hctx_le_of_le hhw₀ (BC.Ctx.Le.killSet_self Γ Alpha)
+    exact Env.hctx_le_of_le hhw₀ (BC.Ctx.Le.killSet_self Γ Alpha) fun c hc _ => hinv.upWf.2 c hc
   exact hinv.pinnedDeadForms_exit hall hwf' hhw' hto (hpdf.except_pdfPending hle) hres
 
 /-! ### The state-local discharge (R2c) -/

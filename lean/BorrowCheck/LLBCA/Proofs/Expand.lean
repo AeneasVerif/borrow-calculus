@@ -37,7 +37,7 @@ theorem latestFuture_map (f : BC.Ty → BC.Ty) (τ : BC.Ty) (τs : List BC.Ty) :
 theorem Env.expand_bindings (s : SymbolicId) (c : Bool) (Ω : Env) :
     (Ω.expandFn s c).bindings = Ω.bindings.map (fun p => (p.1, p.2.expandFn s c)) := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
@@ -48,7 +48,7 @@ theorem Env.expand_bindings (s : SymbolicId) (c : Bool) (Ω : Env) :
 theorem Env.expand_curFrame (s : SymbolicId) (c : Bool) (Ω : Env) :
     (Ω.expandFn s c).curFrame = Ω.curFrame.expandFn s c := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
@@ -958,8 +958,8 @@ theorem Read.var_of_expand {s : SymbolicId} {b : Bool} {v : Value} {P : PathElem
 theorem Env.expand_outFrames (s : SymbolicId) (c : Bool) (Ω : Env) :
     (Ω.expandFn s c).outFrames = Ω.outFrames.expandFn s c := by
   cases Ω with
-  | mk es =>
-      simp only [Env.expandFn, Env.outFrames, Env.mk.injEq]
+  | mk es U =>
+      simp only [Env.expandFn, Env.outFrames, Env.mk.injEq, and_true]
       rw [List.map_drop]
       congr 1
       induction es with

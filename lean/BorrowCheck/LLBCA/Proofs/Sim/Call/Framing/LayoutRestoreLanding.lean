@@ -988,30 +988,34 @@ theorem Env.LoansLandedOuter.layout_m227A {Γ : BC.LftCtx} {Ω Ω' : Env}
   · exact .inr (.inr (.inl (harl.eraseRel_m227A hrel)))
   · exact .inr (.inr (.inr (hhd.layout_m227A hrel hch)))
 
+/-- Reserved-borrow subjects pull back across the erasure. -/
+theorem Value.RbNeAt_m402A.eraseRel_m402A {x y : Value} (hxy : x.EraseRel y) {P : PathElems}
+    {a : Lifetime} (h : y.RbNeAt_m402A P a) : x.RbNeAt_m402A P a := by
+  obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr, hne⟩ := h
+  obtain ⟨u, hu, huu⟩ := Value.read_of_eraseTypes hxy hr
+  have he := huu.eraseTypes_eq_m227A
+  simp only [Value.eraseTypes] at he
+  cases u with
+  | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+      simp only [Value.eraseTypes, Value.resBorrow.injEq] at he
+      obtain ⟨-, -, rfl, -, -, -, rfl, -, -, -⟩ := he
+      exact ⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hu, hne⟩
+  | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | mutBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse
+  | variants =>
+      simp [Value.eraseTypes] at he
+  | adt T n c αs τs₀ vs ηs ζ φ => cases c with | true | false => simp [Value.eraseTypes] at he
+  | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at he
+  | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at he
+  | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at he
+
 /-- **V1's subjects pull back across the erasure** (round m402A): the landing subjects by
     `Value.LandSubjectAt.eraseRel_m227A`; a reserved borrow erases to one with the same initial
     lifetimes. -/
 theorem Value.SubjA_m402A.eraseRel_m402A {x y : Value} (hxy : x.EraseRel y) {P : PathElems}
-    {a : Lifetime} (h : y.SubjA_m402A P a) : x.SubjA_m402A P a := by
-  rcases h with h | ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr, hne⟩
-  · exact .inl (h.eraseRel_m227A hxy)
-  · obtain ⟨u, hu, huu⟩ := Value.read_of_eraseTypes hxy hr
-    have he := huu.eraseTypes_eq_m227A
-    simp only [Value.eraseTypes] at he
-    cases u with
-    | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
-        simp only [Value.eraseTypes, Value.resBorrow.injEq] at he
-        obtain ⟨-, -, rfl, -, -, -, rfl, -, -, -⟩ := he
-        exact .inr ⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hu, hne⟩
-    | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | mutBorrow | activatedResBorrow
-    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse
-    | variants =>
-        simp [Value.eraseTypes] at he
-    | adt T n c αs τs₀ vs ηs ζ φ => cases c with | true | false => simp [Value.eraseTypes] at he
-    | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at he
-    | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at he
-    | bot o τ => cases o with | none | some => simp [Value.eraseTypes] at he
+    {a : Lifetime} (h : y.SubjA_m402A P a) : x.SubjA_m402A P a :=
+  h.imp (fun h => h.eraseRel_m227A hxy) (fun h => h.eraseRel_m402A hxy)
 
 /-- **`outer_nf_syn` across a layout restore of every binding** (round m354A; the syntactic twin of
     `Env.LoansLandedOuter.layout_m227A`: the relaid values erase to the same values, which keeps
@@ -1020,13 +1024,19 @@ theorem Env.OuterNFSyn_m349I.layout_m354A {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hch : ∀ a, Env.chain Ω' a = Env.chain Ω a)
+    (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
     (hlay : ∀ (i : Nat) (b : BC.Binder) (v' : Value), Ω'.bindings[i]? = some (b, v') →
       ∃ v, Ω.bindings[i]? = some (b, v) ∧ v'.eraseTypes = v.eraseTypes ∧ Value.PathLE D v v') :
     Env.OuterNFSyn_m349I Γ Ω' := by
-  intro i x root' P α₀ hi hb hsub hf
+  intro i x root' P α₀ hi hb hsub
   obtain ⟨v, hb₀, hew, -⟩ := hlay i _ root' hb
   have hrel : v.EraseRel root' := .inr hew.symm
-  rcases h i x v P α₀ (hcur ▸ hi) hb₀ (hsub.eraseRel_m402A hrel) hf with hns | hhd
+  have hsub₀ : (v.LandSubjectAt P α₀ ∧ α₀ ∉ Γ.frozen) ∨
+      (v.RbNeAt_m402A P α₀ ∧ α₀ ∉ Γ.frozen ∧ α₀ ∉ Env.frz Γ Ω) := by
+    rcases hsub with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+    · exact .inl ⟨hl.eraseRel_m227A hrel, hf⟩
+    · exact .inr ⟨hrb.eraseRel_m402A hrel, hf, fun hm => hfrz (Env.frz_sub_of_iff_m367B subset_rfl hA hm)⟩
+  rcases h i x v P α₀ (hcur ▸ hi) hb₀ hsub₀ with hns | hhd
   · exact .inl fun hs => hns (Value.FoldedSpineAlong.eraseRel_m227A P hrel.symm hs)
   · exact .inr (hhd.layout_m227A hrel hch)
 
@@ -1041,17 +1051,24 @@ theorem Env.OuterMbSyn_m353I.layout_m367B {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hlay : ∀ (i : Nat) (b : BC.Binder) (v' : Value), Ω'.bindings[i]? = some (b, v') →
       ∃ v, Ω.bindings[i]? = some (b, v) ∧ v'.eraseTypes = v.eraseTypes ∧ Value.PathLE D v v') :
     Env.OuterMbSyn_m353I Γ Ω' := by
-  intro i x root' P ℓ α₀ α τ_p_0' τ_p' w' hi hb hr hf hfrz
+  intro i x root' P ℓ α₀ α τ_p_0' τ_p' w' hi hb hr
   obtain ⟨v, hb₀, hew, -⟩ := hlay i _ root' hb
   have hrel : v.EraseRel root' := .inr hew.symm
   obtain ⟨u, hu, huu⟩ := Value.read_of_eraseTypes hrel hr
   have hue := huu.eraseTypes_eq_m227A
   simp only [Value.eraseTypes] at hue
   obtain ⟨τ_p_0, τ_p, w, rfl, -⟩ := Value.eraseTypes_eq_mutBorrow_m227A hue
-  rcases h i x v P ℓ α₀ α τ_p_0 τ_p w (hcur ▸ hi) hb₀ hu hf
-      (fun hm => hfrz (Env.frz_sub_of_iff_m367B subset_rfl hA hm)) with hns | hhd
-  · exact .inl fun hs => hns (Value.FoldedSpineAlong.eraseRel_m227A P hrel.symm hs)
-  · exact .inr (hhd.layout_m227A hrel hch)
+  have h0 := h i x v P ℓ α₀ α τ_p_0 τ_p w (hcur ▸ hi) hb₀ hu
+  have htr : ∀ {b}, ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong Ω P b →
+      ¬ root'.FoldedSpineAlong P ∨ root'.InsideFoldedHidingChainAlong Ω' P b := by
+    intro b hvb
+    rcases hvb with hns | hhd
+    · exact .inl fun hs => hns (Value.FoldedSpineAlong.eraseRel_m227A P hrel.symm hs)
+    · exact .inr (hhd.layout_m227A hrel hch)
+  exact ⟨fun hf hfrz =>
+      htr (h0.1 hf (fun hm => hfrz (Env.frz_sub_of_iff_m367B subset_rfl hA hm))),
+    fun a ha hf hfrz =>
+      htr (h0.2 a ha hf (fun hm => hfrz (Env.frz_sub_of_iff_m367B subset_rfl hA hm)))⟩
 
 /-- **`promise_landed` (stored clause) across a layout restore of every binding** (m225I's
     `promiseLandedOuter_of_layout`). -/

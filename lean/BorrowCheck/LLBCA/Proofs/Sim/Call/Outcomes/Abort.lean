@@ -51,7 +51,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty hstart hsteps
-    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    ?_ hfresh rfl ⟨EnvSubtypeAux.refl _ _, rfl⟩ rfl ?_ (Or.inl rfl)
     (Env.VariantsValid.pushCallFrame_envCall (fun k => (hvvυ k).mono_live fun _ h => h)
       fun x v hv => (hvvΩ x v hv).mono_live fun _ h => h)
   · intro k hk x τ hget
@@ -90,7 +90,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty rfl ?_
-    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    ?_ hfresh rfl ⟨EnvSubtypeAux.refl _ _, rfl⟩ rfl ?_ (Or.inl rfl)
     (Env.VariantsValid.pushCallFrame_envCall (fun k => by
         simp only [υs]
         split
@@ -152,7 +152,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (υs := fun _ => v) (σ := σ) (Γ₁ := Γ.freeze)
     (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω_m)
     rfl rfl hdecl hlenα hlenτ hwargs rfl hinputs rfl hσlft hσty rfl ?_
-    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    ?_ hfresh rfl ⟨EnvSubtypeAux.refl _ _, rfl⟩ rfl ?_ (Or.inl rfl)
     (Env.VariantsValid.pushCallFrame_envCall (fun _ => hvv.mono_live fun _ h => h)
       fun x w hw => (hvvΩ x w hw).mono_live fun _ h => h)
   · intro k hk op_k hget

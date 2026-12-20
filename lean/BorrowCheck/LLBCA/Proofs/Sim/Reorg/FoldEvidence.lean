@@ -54,7 +54,8 @@ theorem Value.endable_visibleRead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
     `wellFormed` component of `Env.SimInvariant.toReorgInvariantOf`). -/
 theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.WellFormed D Δ (Γ.kill Alpha) Ω true := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
@@ -137,7 +138,7 @@ theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨τ, hlookup, hforget⟩ :=
           hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
-      hX (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)
+      hX (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1) hup_live
       hwf.toWellFormed.mono_allowDead
 
 /-- **The endable-evidence reader in `Env.hctx`** (indexed by the
@@ -149,7 +150,8 @@ theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     the conclusion stays in `Env.hctx`; a caller that needs it lower must lower once, at the end. -/
 theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hh : HideCtx Γ γs) {pos : Nat} {Q : PathElems}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs) {pos : Nat} {Q : PathElems}
     {c : Value} (hρ : EnvRead Ω ⟨pos, Q⟩ c)
     (hsrc : (c.toBC.Endable D Δ.toBC Γ ∧ ∀ a ∈ c.toBC.lifetimes, a ∉ γs ∧ a ∉ Ω.hidden) ∨
       (Q = [] ∧ Ω.bindings[pos]? = some (.anon, c)))
@@ -163,6 +165,9 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
   have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := by
     have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
     exact hhw.not_live
+  have hup : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
+  have hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill γs.toFinset).live := fun c hc =>
+    hh.mem_kill_live.mpr ⟨(hup.1 c hc).2, hup_disj c hc⟩
   have hγX : ∀ a ∈ γs.toFinset, a ∉ Ω.hidden := fun a ha hx =>
     hX a hx (hh.live ha)
   have hgroup : BC.NoOutliveFrozen Γ γs.toFinset := fun a ha =>
@@ -172,7 +177,7 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
       rw [hh.notFrozen] at hm
       simp at hm⟩
   have hK : (Env.hctx Γ Ω).kill γs.toFinset = Env.hctx (Γ.kill γs.toFinset) Ω := by
-    rw [← Env.hctx_killSet_filter hX hgroup, Finset.filter_true_of_mem hγX]
+    rw [← Env.hctx_killSet_filter hX hgroup hup hup_live, Finset.filter_true_of_mem hγX]
   have hXK : ∀ x ∈ Ω.hidden, x ∉ (Γ.kill γs.toFinset).live := fun x hx hl =>
     hX x hx (hh.mem_kill_live.mp hl).1
   have hgroupW : BC.NoOutliveFrozen (Env.hctx Γ Ω) γs.toFinset := fun a ha => by
@@ -180,8 +185,8 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
     exact (Env.hctx_live_mem_iff _ _ a).mpr ((Env.mem_hctx_frozen ha).imp (hgroup a) id)
   have hwfK : Env.WellFormed D Δ ((Env.hctx Γ Ω).kill γs.toFinset) Ω true := by
     rw [hK]
-    exact (hinv.wellFormed_killSet hgroup).congr_hctx (Env.hctx_idem _ _).symm
-      (TyVarCtx.WellFormed.hctx_of_declsWf hD hXK (hinv.wellFormed_killSet hgroup).tyVarsWf)
+    exact (hinv.wellFormed_killSet hgroup hup_live).congr_hctx (Env.hctx_idem _ _).symm
+      (TyVarCtx.WellFormed.hctx_of_declsWf hD hXK (hinv.wellFormed_killSet hgroup hup_live).tyVarsWf)
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) ((Env.hctx Γ Ω).kill γs.toFinset) :=
     BC.Ctx.Le.killSet_self _ _
   have hfr : (Env.hctx Γ Ω).frozen ⊆ ((Env.hctx Γ Ω).kill γs.toFinset).frozen := by
@@ -226,6 +231,7 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_endable {D : BC.DeclCtx} {Δ : Ty
 theorem Env.SimInvariant.mutBorrow_killSetW_of_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     (hall : BC.Env.Endable D Δ.toBC Γ Ω.toBC) {pos : Nat} {Q : PathElems} {c : Value}
     (hρ : EnvRead Ω ⟨pos, Q⟩ c) (hvis : Ω.VisiblePath ⟨pos, Q⟩)
     (hcur : pos < Ω.curFrame.bindings.length) (hcγ : ∀ a ∈ c.toBC.lifetimes, a ∉ γs)
@@ -251,7 +257,7 @@ theorem Env.SimInvariant.mutBorrow_killSetW_of_visible {D : BC.DeclCtx} {Δ : Ty
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, Read.toBC_lifetimes_subset hrc hvroot ha⟩
     rw [hhw.2.2.1 x root (List.mem_of_getElem? hget)] at hin
     simp at hin
-  exact hinv.mutBorrow_killSetW_of_endable hh hρ
+  exact hinv.mutBorrow_killSetW_of_endable hh hup_disj hρ
     (.inl ⟨Value.endable_visibleRead hvroot hrc hroot, fun a ha => ⟨hcγ a ha, hfree a ha⟩⟩) hr
     hdead
 

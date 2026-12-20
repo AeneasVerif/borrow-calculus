@@ -118,7 +118,13 @@ theorem Env.PinInv_m447A.entry_m447A {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : P
 theorem Value.MbSynV_m443A.synV_m537 {g : Lifetime → Prop} {E : Env} {u : Value}
     (h : u.MbSynV_m443A g E) : Value.SynV_m537 Value.MbAt_m402A g E u := by
   rintro P a ⟨ℓ, α, τ_p_0, τ_p, w, hr⟩ hg
-  exact h P ℓ a α τ_p_0 τ_p w hr hg
+  exact (h P ℓ a α τ_p_0 τ_p w hr).1 hg
+
+/-- `outer_mb_syn` at one binding is the generic clause for the borrow-view subjects. -/
+theorem Value.MbSynV_m443A.synViewV_m625A {g : Lifetime → Prop} {E : Env} {u : Value}
+    (h : u.MbSynV_m443A g E) : Value.SynV_m537 Value.MbViewAt_m625A g E u := by
+  rintro P a ⟨ℓ, α₀, τ_p_0, τ_p, w, hr⟩ hg
+  exact (h P ℓ α₀ (some a) τ_p_0 τ_p w hr).2 a rfl hg
 
 /-- **The V1 clause at the relevant roots of a phase start** from the clause at each named
     current-frame binding (or at the binding it is written in, every extension of the written path
@@ -152,12 +158,12 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     `Call.callPtr_newSubjOffSpine_m443A` for every binding of the caller facts): the sixth caller
     fact at `G = Γ.live`, whose rest `{γ}` is no initial lifetime of a mutable borrow of the
     operand's result and starts no anchor pair. -/
-theorem callerFacts_mbSyn_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr : Env}
+theorem callerFacts_mbSyn_m447A {Γ Ξ' : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr : Env}
     {op : BC.Operand} {f : String} {τs_v : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
     (hi : Env.SimInvariant D Δ Γ [] Ω) (hγΓ : γ ∉ Γ.live) (hγX : γ ∉ Ω.hidden)
     (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
     (hanγ : ∀ p ∈ Ω₁.anchors, p.1 ∉ ({γ} : Finset Lifetime)) :
-    ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
+    ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ξ' Ωr u →
       u.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr := by
   have hlive : Γ.live ⊆ (Γ.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
   have hrest : ∀ {a}, a ∈ (Γ.freshBelow γ).live \ Γ.live → a = γ := fun ha => by
@@ -174,59 +180,71 @@ theorem callerFacts_mbSyn_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr :
       · exact hγΓ h
       · exact hγX h
   have hav : Ω₁.AvoidsInitB_m443A γ := (EvalOp.avoidsInit_m443A heop hav₀).2
+  have havV₀ : Ω.AvoidsViewB γ := by
+    refine Env.AvoidsViewB.of_allValid (Ξ := Env.hctx Γ Ω) (fun b hb => ?_) ?_
+    · have h := hi.core.wellFormedAndLive.allLive b (by simpa only [Env.consAnonList] using hb)
+      simpa only [Env.consAnonList] using h
+    · intro hl
+      rcases (Env.hctx_live_mem_iff Γ Ω γ).mp hl with h | h
+      · exact hγΓ h
+      · exact hγX h
+  have havV : Ω₁.AvoidsViewB γ := (EvalOp.avoidsView heop havV₀).2
   exact fun u hu =>
-    hu.2.2.2.2.2.1 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+    hu.2.2.2.2.2.1 Γ.live hlive (fun _ h => Γ.frozenLive h)
+      (fun a ha => by rw [hrest ha]; exact hav)
+      (fun a ha => by rw [hrest ha]; exact havV)
       (fun p hp ha => hanγ p hp (by rw [hrest ha]; exact Finset.mem_singleton_self γ))
 
-/-- **Stage (E)'s hypothesis at the CallPtr `End {γ}`** (round m447A): DF′ from the closed cycles
-    and the landing cover of the dying caller nodes (as `Call.callPtr_g19RunForms_m388A`), and the
-    pinning invariant at the return state `Ωr` from stage (S) (`hent`: every named caller root
-    satisfies `Value.MbSynV_m443A` at the gate, or is the destination written at a path whose
-    extensions are entry-covered), for the gate `α₀ ∉ Γ.live ∪ reach_{Ωr}(Γ.live)` (every hidden
-    lifetime unprotected in `kill(Γ.freshBelow γ, {γ}) = Γ`). -/
-theorem callPtr_pinIfHard_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ωr : Env}
-    (hK : (Γ.freshBelow γ).kill {γ} = Γ)
-    (hXnl : ∀ x ∈ Ωr.hidden, x ∉ Γ.live)
+/-- **Stage (E)'s hypothesis at the CallPtr `End {γ}`**, generalized to post-call context `Γ_out`
+    with `Γ_base.live ⊆ (Γ_out.kill {γ}).live`. -/
+theorem callPtr_pinIfHard_m447A {Γ_base Γ_out : BC.LftCtx} {γ : Lifetime} {Ωr : Env}
+    (hsub : Γ_base.live ⊆ (Γ_out.kill {γ}).live)
+    (hXnl : ∀ x ∈ Ωr.hidden, x ∉ Γ_base.live)
     (hcc : Ωr.ClosedCycles)
     (hcov : ∀ {pos : Nat} {x : String} {u' : Value},
       Ωr.curFrame.bindings[pos]? = some (.named x, u') →
-      ¬ u'.Endable D Δ (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) →
+      ¬ u'.Endable D Δ (Env.hctx (Γ_out.kill {γ}) Ωr) →
       ∀ {Pc : PathElems} {c : Value}, Read u' Pc c → u'.ForgetFreeAlong Pc →
-      (∃ a, BC.LftDead (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) (some a) ∧
+      (∃ a, BC.LftDead (Env.hctx (Γ_out.kill {γ}) Ωr) (some a) ∧
         a ∈ c.hardInitLfts ∧ a ∈ c.ownInitLfts) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, c ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, Pc⟩ ∨
+      ReorgEnd.EntryCovered_m380A D Δ Γ_out {γ} Ωr ⟨pos, Pc⟩ ∨
         ∃ P₁ P₂ d, Pc = P₁ ++ P₂ ∧ Read u' P₁ d ∧
-          ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) Α
+          ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx (Γ_out.kill {γ}) Ωr) Α
             inside d.toBC)
     (hent : ∀ {pos : Nat} {x : String} {u' : Value},
       Ωr.curFrame.bindings[pos]? = some (.named x, u') →
-      u'.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∨
+      u'.MbSynV_m443A (fun a => a ∉ Γ_base.live ∧ a ∉ Ωr.reach Γ_base.live) Ωr ∨
         ∃ (u_c : Value) (P : PathElems) (v : Value),
-          u_c.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∧ Write u_c P v u' ∧
-          ∀ T, ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩)
+          u_c.MbSynV_m443A (fun a => a ∉ Γ_base.live ∧ a ∉ Ωr.reach Γ_base.live) Ωr ∧
+          Write u_c P v u' ∧
+          ∀ T, ReorgEnd.EntryCovered_m380A D Δ Γ_out {γ} Ωr ⟨pos, P ++ T⟩)
     (hnf : ∀ {pos : Nat} {x : String} {u' : Value},
       Ωr.curFrame.bindings[pos]? = some (.named x, u') →
-      Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u' ∨
+      Value.SynV_m537 Value.SubjA_m402A (fun a => a ∉ Γ_base.live ∧ a ∉ Ωr.reach Γ_base.live) Ωr u' ∨
         ∃ (u_c : Value) (P : PathElems) (v : Value),
-          Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u_c ∧ Write u_c P v u' ∧
-          ∀ T, ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩) :
-    ReorgEnd.PinIfHard_m447A D Δ (Γ.freshBelow γ) {γ} Ωr := fun _ =>
-  have hgate : ∀ a, a ∉ (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr).live → a ∉ Γ.live :=
-    fun a ha hl => ha (by rw [hK]; exact (Env.hctx_live_mem_iff _ _ _).2 (.inl hl))
+          Value.SynV_m537 Value.SubjA_m402A (fun a => a ∉ Γ_base.live ∧ a ∉ Ωr.reach Γ_base.live) Ωr u_c ∧
+          Write u_c P v u' ∧
+          ∀ T, ReorgEnd.EntryCovered_m380A D Δ Γ_out {γ} Ωr ⟨pos, P ++ T⟩) :
+    ReorgEnd.PinIfHard_m447A D Δ Γ_out {γ} Ωr := fun _ =>
+  have hgate : ∀ a, a ∉ (Env.hctx (Γ_out.kill {γ}) Ωr).live →
+      a ∉ Γ_base.live ∧ a ∉ Ωr.reach Γ_base.live := fun _ ha =>
+    ⟨fun hl => ha ((Env.hctx_live_mem_iff _ _ _).2 (.inl (hsub hl))),
+     fun hr => ha ((Env.hctx_live_mem_iff _ _ _).2
+       (.inr (List.mem_toFinset.mp (Env.reach_subset_hidden Ωr Γ_base.live hr))))⟩
   ⟨ReorgEnd.g19Land_of_landInv_m391A (ReorgEnd.landInv_entry_m391A hcc hcov),
-    fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live,
-    fun a ha hp => ⟨hXnl a ha, by
-      have hp' := hp
-      simp only [Env.prot, hK] at hp'
-      exact hp'⟩,
+    fun a => a ∉ Γ_base.live ∧ a ∉ Ωr.reach Γ_base.live,
+    fun a ha hp => ⟨hXnl a ha, fun hr => hp (Env.reach_mono hsub hr)⟩,
     Env.PinInv_m447A.entry_m447A (fun _ ⟨hlt, x, r, hget, _⟩ => ⟨hlt, x, r, hget⟩) hent,
     Env.SynPlainR_m537.of_cur_m537 Env.subjKitA_m402A fun hget =>
       (hnf hget).imp (fun h => h.mono hgate) fun ⟨u_c, P, v, h, hw, hc⟩ =>
         ⟨u_c, P, v, h.mono hgate, hw, hc⟩,
     Env.SynPlainR_m537.of_cur_m537 Env.subjKitMb_m402A fun hget =>
       (hent hget).imp (fun h => h.synV_m537) fun ⟨u_c, P, v, h, hw, hc⟩ =>
-        ⟨u_c, P, v, h.synV_m537, hw, hc⟩⟩
+        ⟨u_c, P, v, h.synV_m537, hw, hc⟩,
+    Env.SynPlainR_m537.of_cur_m537 Env.subjKitMbView_m625A fun hget =>
+      (hent hget).imp (fun h => h.synViewV_m625A) fun ⟨u_c, P, v, h, hw, hc⟩ =>
+        ⟨u_c, P, v, h.synViewV_m625A, hw, hc⟩⟩
 
 end BorrowCheck.LLBCA.Call
 

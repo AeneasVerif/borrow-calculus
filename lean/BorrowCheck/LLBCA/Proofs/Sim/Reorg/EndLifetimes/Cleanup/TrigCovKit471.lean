@@ -1319,7 +1319,8 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
           have hr' : EnvRead (Ω.update πw.pos out) π (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w') :=
             .base (by rw [hπi]; exact hlo) hrr
           exact hcf π (.deref :: S') ℓ α₀ (some α) τ_p_0 τ_p w₀ w' hπw (by simp) (.base hl₀ hm₀)
-            hr' hα₀ hα₀p (Value.PinnableAlong.not_ifhc_m437A hget₀ hal₀) _ (BC.Ctx.Le.refl _) hR
+            hr' (.inl ⟨hα₀, hα₀p, Value.PinnableAlong.not_ifhc_m437A hget₀ hal₀⟩)
+            _ (BC.Ctx.Le.refl _) hR
   · have hget₀ : Ω.bindings[π.pos]? = some (.named x, root') := by
       rwa [List.getElem?_set_ne (Ne.symm hπi)] at hget'
     exact ⟨x, root', w', ⟨hcur', hget₀, hrr, hpa, hal, hα₀, hα₀p⟩,
@@ -1387,6 +1388,20 @@ theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   · exact absurd hFF hnf
   · exact absurd hRC hnr
 
+theorem Env.PostWalkStep.upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
+    Ω'.upConstraints = Ω.upConstraints := by
+  rcases hs with hW | hDR | hAL | hAWc | hRD | hFF | hRC
+  · obtain ⟨_, _, _, rfl⟩ := hW.cur_m364A; rfl
+  · obtain ⟨_, ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      _, _, _, _, _, _, _, _, _, rfl⟩, -⟩ := hDR
+    rfl
+  · obtain ⟨_, _, _, rfl⟩ := hAL.cur_m364A; rfl
+  · obtain ⟨-, _, _, _, -, ⟨-, -, rfl⟩, -⟩ := hAWc; rfl
+  · obtain ⟨_, _, _, rfl⟩ := hRD.cur_m364A; rfl
+  · obtain ⟨_, _, _, rfl⟩ := hFF.update; rfl
+  · obtain ⟨_, _, _, rfl⟩ := hRC.update; rfl
+
 /-- **A located walk step at a safe location is ordered** (round m471B). -/
 theorem Env.OrdStep_m466B.of_located_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} {i : Nat} {Q Pc : PathElems}
@@ -1394,7 +1409,7 @@ theorem Env.OrdStep_m466B.of_located_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hsafe : Env.CrossSafe_m471B D Δ Γ Ω i Q Pc)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.OrdStep_m466B D Δ Γ Tr Ω Ω' :=
-  ⟨hs, fun h => h.memberBack_m471B hm hsafe (Env.hctx_congr hhid hanc)⟩
+  ⟨hs, fun h => h.memberBack_m471B hm hsafe (Env.hctx_congr hhid hanc hs.upConstraints_eq)⟩
 
 /-- **Where every current-frame IFR subject passes (R), every location is safe** (the ARB
     dispatch's states, round m471B). -/

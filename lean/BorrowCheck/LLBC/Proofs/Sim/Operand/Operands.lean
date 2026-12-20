@@ -175,8 +175,8 @@ theorem EnvEvolution.cons {Ω_r Ω'_r : Env} {Ω_l Ω'_l : LLBC.Env}
     {bs bt : Binder} {v v' : Value} {w w' : LLBC.Value}
     (h : EnvEvolution Ω_r Ω_l Ω'_r Ω'_l) (hle : v'.operandNodes ≤ v.operandNodes)
     (he : v'.operandNodes = v.operandNodes → w' = w) :
-    EnvEvolution ⟨.binding bs v :: Ω_r.elems⟩ (Ω_l.cons bt w)
-      ⟨.binding bs v' :: Ω'_r.elems⟩ (Ω'_l.cons bt w') :=
+    EnvEvolution ⟨.binding bs v :: Ω_r.elems, Ω_r.upConstraints⟩ (Ω_l.cons bt w)
+      ⟨.binding bs v' :: Ω'_r.elems, Ω'_r.upConstraints⟩ (Ω'_l.cons bt w') :=
   List.Forall₂.cons (Or.inr ⟨bs, bt, v, v', w, w', rfl, rfl, hle, he⟩) h
 
 theorem EnvEvolution.frame {Ω_r Ω'_r : Env} {Ω_l Ω'_l : LLBC.Env}

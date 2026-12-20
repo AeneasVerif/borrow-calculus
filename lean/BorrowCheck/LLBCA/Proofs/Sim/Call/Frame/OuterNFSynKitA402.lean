@@ -17,12 +17,13 @@ transports, used along the End's metadata End, closing drop, post-phase walk and
 
 namespace BorrowCheck.LLBCA
 
-/-- Proof-only (round m402A): **V1's `outer_nf_syn` with the hiding chain read in `E`**. At `E = Ω`
-    it is `Env.OuterNFSyn_m349I Γ Ω` (definitionally). -/
+/-- Proof-only (round m402A): **V1's `outer_nf_syn` with the hiding chain and `frz` read in `E`**.
+    At `E = Ω` it is `Env.OuterNFSyn_m349I Γ Ω` (definitionally). -/
 def Env.OuterNFSynInA_m402A (Γ : BC.LftCtx) (E Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
     Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    root.SubjA_m402A P a → a ∉ Γ.frozen →
+    ((root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+      (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E)) →
     ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a
 
 theorem Env.OuterNFSyn_m349I.toInA_m402A {Γ : BC.LftCtx} {Ω : Env}
@@ -36,24 +37,34 @@ theorem Env.OuterNFSynInA_m402A.toNF_m402A {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.OuterNFSyn_m349I.toIn_m360A {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω) : Env.OuterNFSynIn_m360A Γ Ω Ω := by
   intro i x root P a hi hb hs hf
-  rcases h i x root P a hi hb (.inl hs) hf with h1 | h2
+  rcases h i x root P a hi hb (.inl ⟨hs, hf⟩) with h1 | h2
   · exact .inl h1
   · exact .inr (.inr h2)
 
-/-- The chain environment may grow. -/
+/-- The chain environment (and `frz`) may grow. -/
 theorem Env.OuterNFSynInA_m402A.chain_m402A {Γ : BC.LftCtx} {E E' Ω : Env}
-    (h : Env.OuterNFSynInA_m402A Γ E Ω) (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) :
+    (h : Env.OuterNFSynInA_m402A Γ E Ω) (hfz : Env.frz Γ E ⊆ Env.frz Γ E')
+    (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) :
     Env.OuterNFSynInA_m402A Γ E' Ω := by
-  intro i x root P a hi hb hs hf
-  rcases h i x root P a hi hb hs hf with h1 | h3
+  intro i x root P a hi hb hs
+  have hs₀ : (root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+      (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E) := by
+    rcases hs with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+    · exact .inl ⟨hl, hf⟩
+    · exact .inr ⟨hrb, hf, fun hm => hfrz (hfz hm)⟩
+  rcases h i x root P a hi hb hs₀ with h1 | h3
   · exact .inl h1
   · exact .inr (h3.of_chain_m354A hC)
 
 /-- The frozen set may grow. -/
 theorem Env.OuterNFSynInA_m402A.frozen_m402A {Γ Γ' : BC.LftCtx} {E Ω : Env}
     (h : Env.OuterNFSynInA_m402A Γ E Ω) (hf : Γ.frozen ⊆ Γ'.frozen) :
-    Env.OuterNFSynInA_m402A Γ' E Ω :=
-  fun i x root P a hi hb hs hfr => h i x root P a hi hb hs fun hm => hfr (hf hm)
+    Env.OuterNFSynInA_m402A Γ' E Ω := by
+  intro i x root P a hi hb hs
+  refine h i x root P a hi hb ?_
+  rcases hs with ⟨hl, hfr⟩ | ⟨hrb, hfr, hfrz⟩
+  · exact .inl ⟨hl, fun hm => hfr (hf hm)⟩
+  · exact .inr ⟨hrb, fun hm => hfr (hf hm), fun hm => hfrz (Env.reach_mono hf hm)⟩
 
 /-- `Env.OuterNFSyn_m349I` only reads the frozen set of its context. -/
 theorem Env.OuterNFSyn_m349I.frozen_m360A {Γ Γ' : BC.LftCtx} {Ω : Env}
@@ -68,10 +79,11 @@ theorem Env.OuterNFSynInA_m402A.update_m402A {Γ : BC.LftCtx} {E Ω : Env} {i : 
     (h : Env.OuterNFSynInA_m402A Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hx : Ω.curFrame.bindings.length ≤ i → ∀ x', b = .named x' →
-      ∀ Y a, x.SubjA_m402A Y a → a ∉ Γ.frozen →
+      ∀ Y a, ((x.LandSubjectAt Y a ∧ a ∉ Γ.frozen) ∨
+        (x.RbNeAt_m402A Y a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E)) →
       ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InsideFoldedHidingChainAlong E (W ++ Y) a) :
     Env.OuterNFSynInA_m402A Γ E (Ω.update i out) := by
-  intro j x' r P a hj hb hs hf
+  intro j x' r P a hj hb hs
   rw [Env.curFrame_bindings_length_update] at hj
   rw [Env.bindings_update Ω i out hget] at hb
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -81,14 +93,23 @@ theorem Env.OuterNFSynInA_m402A.update_m402A {Γ : BC.LftCtx} {E Ω : Env} {i : 
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     by_cases hWP : W <+: P
     · obtain ⟨Y, rfl⟩ := hWP
-      obtain ⟨n, hrn, hn⟩ := hs.split
-      obtain ⟨w, hrw, hwn⟩ := Read.split hrn
-      obtain rfl := Read.det hrw hw.readback
-      exact hx hj x' rfl Y a (Value.SubjA_m402A.of_read hwn hn) hf
-    · have hs₀ : root.SubjA_m402A P a := hs.write (Write.reverse_tuD hw hm) hWP
-      exact Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀ hf)
+      rcases hs with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+      · obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
+        obtain ⟨w, hrw, hwn⟩ := Read.split hrn
+        obtain rfl := Read.det hrw hw.readback
+        exact hx hj x' rfl Y a (.inl ⟨Value.LandSubjectAt.of_read_tuD hwn hn, hf⟩)
+      · obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr_rb, hne⟩ := hrb
+        obtain ⟨w, hrw, hwn⟩ := Read.split hr_rb
+        obtain rfl := Read.det hrw hw.readback
+        exact hx hj x' rfl Y a (.inr ⟨⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hwn, hne⟩, hf, hfrz⟩)
+    · have hs₀ : (root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+          (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E) := by
+        rcases hs with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+        · exact .inl ⟨hl.write_tuD (Write.reverse_tuD hw hm) hWP, hf⟩
+        · exact .inr ⟨hrb.write (Write.reverse_tuD hw hm) hWP, hf, hfrz⟩
+      exact Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P a hj hb hs hf
+    exact h j x' r P a hj hb hs
 
 /-- Below a path off the folded spines, every path stays off them across a write there. -/
 theorem Value.offSpine_arrival_m402A {root out x u : Value} {W : PathElems}
@@ -104,28 +125,40 @@ theorem Env.OuterNFSynInA_m402A.slotWrite_m402A {Γ : BC.LftCtx} {E Ω : Env} {i
     (hm : Read root W u) (hw : Write root W x out)
     (hs : Ω.curFrame.bindings.length ≤ i → ∀ x', b = .named x' → ¬ root.FoldedSpineAlong W) :
     Env.OuterNFSynInA_m402A Γ E (Ω.update i out) :=
-  h.update_m402A hget hm hw fun hi x' hx Y _ _ _ =>
+  h.update_m402A hget hm hw fun hi x' hx Y _ _ =>
     .inl (Value.offSpine_arrival_m402A (hs hi x' hx) hm hw Y)
 
-/-- **Across a gated write**: the written node's subjects at its root are the old node's (`hat`),
-    its deeper subjects are off its folded spines (`hbelow`). -/
+/-- **Across a gated write**: the written node's subjects at its root are the old node's (`hatL`,
+    `hatR`), its deeper subjects are off its folded spines (`hbelow`). -/
 theorem Env.OuterNFSynInA_m402A.writeGate_m402A {Γ : BC.LftCtx} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
     (h : Env.OuterNFSynInA_m402A Γ E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hbelow : ∀ e Y a, x.SubjA_m402A (e :: Y) a → ¬ x.FoldedSpineAlong (e :: Y))
-    (hat : ∀ a, x.SubjA_m402A [] a → u.SubjA_m402A [] a) :
+    (hatL : ∀ a, x.LandSubjectAt [] a → u.LandSubjectAt [] a)
+    (hatR : ∀ a, x.RbNeAt_m402A [] a → u.SubjA_m402A [] a) :
     Env.OuterNFSynInA_m402A Γ E (Ω.update i out) := by
-  refine h.update_m402A hget hm hw fun hi x' hx Y a hl hf => ?_
+  refine h.update_m402A hget hm hw fun hi x' hx Y a hs => ?_
   subst hx
   cases Y with
   | nil =>
       rw [List.append_nil]
-      rcases h i x' root W a hi hget (Value.SubjA_m402A.of_read hm (hat a hl)) hf with hns | hfc
-      · exact .inl fun hs => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs)
+      have hs₀ : (root.LandSubjectAt W a ∧ a ∉ Γ.frozen) ∨
+          (root.RbNeAt_m402A W a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E) := by
+        rcases hs with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+        · exact .inl ⟨Value.LandSubjectAt.of_read_tuD hm (hatL a hl), hf⟩
+        · rcases hatR a hrb with huL | huR
+          · exact .inl ⟨Value.LandSubjectAt.of_read_tuD hm huL, hf⟩
+          · exact .inr ⟨by simpa using huR.append hm, hf, hfrz⟩
+      rcases h i x' root W a hi hget hs₀ with hns | hfc
+      · exact .inl fun hs' => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs')
       · exact .inr (hfc.write_at_m1w3 hw)
   | cons e Y =>
-      exact .inl fun hs => hbelow e Y a hl ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
+      have hsA : x.SubjA_m402A (e :: Y) a := by
+        rcases hs with ⟨hl, -⟩ | ⟨hrb, -, -⟩
+        · exact .inl hl
+        · exact .inr hrb
+      exact .inl fun hs' => hbelow e Y a hsA ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs').2
 
 /-- **Across the write of a leaf** (no folded spine leaves the written node, which is no
     subject). -/
@@ -135,7 +168,8 @@ theorem Env.OuterNFSynInA_m402A.leaf_m402A {Γ : BC.LftCtx} {E Ω : Env} {i : Na
     (hm : Read root W u) (hw : Write root W x out)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ a, ¬ x.SubjA_m402A [] a) :
     Env.OuterNFSynInA_m402A Γ E (Ω.update i out) :=
-  h.writeGate_m402A hget hm hw (fun e Y _ _ => hxS e Y) fun a hl => absurd hl (hxL a)
+  h.writeGate_m402A hget hm hw (fun e Y _ _ => hxS e Y)
+    (fun a hl => absurd (.inl hl) (hxL a)) (fun a hrb => absurd (.inr hrb) (hxL a))
 
 /-- **Across a same-shape rewrite of one binding** (any frame). -/
 theorem Env.OuterNFSynInA_m402A.update_same_m402A {Γ : BC.LftCtx} {E Ω : Env} {i : Nat}
@@ -149,19 +183,23 @@ theorem Env.OuterNFSynInA_m402A.update_same_m402A {Γ : BC.LftCtx} {E Ω : Env} 
   have hwr := Write.reverse_tuD hw hr
   have hrx := hw.readback
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x' r P a hle hb hl hf
+  intro j x' r P a hle hb hs
   rw [Env.curFrame_bindings_length_update] at hle
   rw [Env.bindings_update Ω i out hget] at hb
   by_cases hji : j = i
   · subst hji
     rw [List.getElem?_set_self hlt] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-    have hl₀ : root.SubjA_m402A P a := Value.SubjA_m402A.same_back_m402A hwr hrx hH'.1 hL hS hR hl
-    rcases h j x' root P a hle hget hl₀ hf with hns | hfc
+    have hs₀ : (root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+        (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E) := by
+      rcases hs with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+      · exact .inl ⟨Value.LandSubjectAt.same_back_m402A hwr hrx hH'.1 hL hS hl, hf⟩
+      · exact .inr ⟨Value.RbNeAt_m402A.same_back_m402A hwr hrx hH'.1 hR hrb, hf, hfrz⟩
+    rcases h j x' root P a hle hget hs₀ with hns | hfc
     · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
     · exact .inr (hfc.write_same_tuD hw hr hH)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P a hle hb hl hf
+    exact h j x' r P a hle hb hs
 
 /-- `Env.OuterNFSynInA_m402A.update_same_m402A` when the new node is no subject. -/
 theorem Env.OuterNFSynInA_m402A.update_sameNo_m402A {Γ : BC.LftCtx} {E Ω : Env} {i : Nat}
@@ -178,10 +216,10 @@ theorem Env.OuterNFSynInA_m402A.update_sameNo_m402A {Γ : BC.LftCtx} {E Ω : Env
 theorem Env.OuterNFSynInA_m402A.of_outFrames_m402A {Γ : BC.LftCtx} {E Ω Ω' : Env}
     (h : Env.OuterNFSynInA_m402A Γ E Ω) (hout : Ω'.outFrames.bindings = Ω.outFrames.bindings) :
     Env.OuterNFSynInA_m402A Γ E Ω' := by
-  intro i x root P a hi hb hs hf
+  intro i x root P a hi hb hs
   have hi' : Ω.curFrame.bindings.length ≤
       i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length := Nat.le_add_left _ _
-  refine h _ x root P a hi' ?_ hs hf
+  refine h _ x root P a hi' ?_ hs
   rw [Env.bindings_outer_m354A Ω hi', Nat.add_sub_cancel, ← hout, ← Env.bindings_outer_m354A Ω' hi]
   exact hb
 
@@ -193,16 +231,18 @@ theorem Env.OuterNFSynInA_m402A.of_forall₂_m402A {Γ Γ' : BC.LftCtx} {E E' Ω
     (hrel : List.Forall₂ (fun p p' : BC.Binder × Value => p.1 = p'.1 ∧ R p.2 p'.2)
       Ω.bindings Ω'.bindings)
     (hR : ∀ v v', R v v' →
-      (∀ P a, v.SubjA_m402A P a → a ∉ Γ.frozen →
+      (∀ P a, ((v.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+          (v.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E)) →
         ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong E P a) →
-      ∀ P a, v'.SubjA_m402A P a → a ∉ Γ'.frozen →
+      ∀ P a, ((v'.LandSubjectAt P a ∧ a ∉ Γ'.frozen) ∨
+          (v'.RbNeAt_m402A P a ∧ a ∉ Γ'.frozen ∧ a ∉ Env.frz Γ' E')) →
         ¬ v'.FoldedSpineAlong P ∨ v'.InsideFoldedHidingChainAlong E' P a) :
     Env.OuterNFSynInA_m402A Γ' E' Ω' := by
-  intro i x root P a hi hb hs hf
+  intro i x root P a hi hb hs
   obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hRv⟩ := List.Forall₂.exists_of_getElem?_right hrel hb
   simp only at hb₀
   subst hb₀
-  exact hR v root hRv (fun P' a' hs' hf' => h i x v P' a' (hlen ▸ hi) hsrc hs' hf') P a hs hf
+  exact hR v root hRv (fun P' a' hs' => h i x v P' a' (hlen ▸ hi) hsrc hs') P a hs
 
 end BorrowCheck.LLBCA
 

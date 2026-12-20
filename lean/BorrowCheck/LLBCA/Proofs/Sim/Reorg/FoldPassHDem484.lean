@@ -385,7 +385,7 @@ theorem Value.MbFoldBackLeK_m126D.hdemote_m484A {D : BC.DeclCtx} {Δ : TyVarCtx}
             obtain ⟨y, hy, hhy⟩ := hh.read_back hdR
             obtain ⟨w, rfl, hww⟩ := hhy.mb_back rfl
             refine ⟨.loan :: R', w, Read.cons_iff.mpr ⟨v_c, rfl, hy⟩, fun τ ht => ?_,
-              fun ch hi => ?_⟩
+              fun μ ch hi => ?_⟩
             · unfold HasType at ht ⊢
               exact BC.Subtype.trans (hww.toBC_le (D := D) (Δ := Δ)
                 ((hvr.read ((Read.cons_iff (e := .loan)).mpr ⟨v_c, rfl, hy⟩)).child (e := .deref) rfl) _ _)
@@ -510,12 +510,19 @@ theorem fold_pass_hdemCand_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
       (fun R' _ _ _ _ _ _ _ => hnvAll R') hrAll hwAll hmb
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeBlocker
+        (EnvWrite.base (π := ⟨i, Q ++ .field k :: R₁⟩) hl hwAll rfl)
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+        (fun a => by rw [hhid]) (fun p => by rw [hancE]))
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: R₁⟩
       (.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f) (Ω.update i out) :=
     .base hl hwAll rfl
@@ -751,7 +758,7 @@ theorem Value.MbFoldBackLeK_m126D.slr_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     · cases he
     · cases he
     · obtain ⟨w, rfl, hww⟩ := hhy.mb_back rfl
-      refine ⟨.loan :: R', w, hy, fun τ ht => ?_, fun ch hi => ?_⟩
+      refine ⟨.loan :: R', w, hy, fun τ ht => ?_, fun μ ch hi => ?_⟩
       · unfold HasType at ht ⊢
         exact BC.Subtype.trans (hww.toBC_le (D := D) (Δ := Δ)
           ((hvr.read hy).child (e := .deref) rfl) _ _) ht
@@ -837,12 +844,36 @@ theorem fold_pass_slrCandG_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
       (fun R' _ _ _ _ _ _ _ => hnvAll R') hrAll hwAll hmb
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeOfSub_m216A hget hrAll hwAll hhid
+        (fun p => by rw [hancE])
+        fun U ℓ' α₀' b' τ0 τp w hmU hal _ _ => by
+          exfalso
+          cases U with
+          | nil => cases Read.det (.base rfl rfl) hmU
+          | cons e U' =>
+              obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hmU
+              cases e with
+              | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hd
+              | loan =>
+                  simp only [Value.childAt, Option.some.injEq] at hd
+                  subst hd
+                  cases U' with
+                  | nil => cases Read.det (.base rfl rfl) hdU
+                  | cons e' U'' =>
+                      exact hal ((Q ++ .field k :: R₁) ++ [.loan]) e' U''
+                        (.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f) (by simp)
+                        (hwAll.readback.append (Read.cons_iff.mpr
+                          ⟨.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f, rfl,
+                            .base rfl rfl⟩)) (by simp [Value.PinBlocks]))
   have hnvW : ¬ (Ω.update i out).VisiblePath ⟨i, Q ++ .field k :: R₁⟩ := by
     rintro ⟨x', v, hv, hvis'⟩
     change (Ω.update i out).bindings[i]? = _ at hv

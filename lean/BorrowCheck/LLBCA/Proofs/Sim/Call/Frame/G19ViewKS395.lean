@@ -177,12 +177,12 @@ theorem Env.CallerKillStepsV.containerViewKS_m395A {D : BC.DeclCtx} {Δ : TyVarC
     every mutable borrow of `u` below a typed container at a visible path whose view is in `F`, or
     is hidden while its initial lifetime is reached from `F`, has its kill-step at its view in the
     caller's context after the call. -/
-def CallerViewKS_m395A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env)
-    (u : Value) : Prop :=
+def CallerViewKS_m395A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (Γ' : BC.LftCtx) (Ω' : Env) (u : Value) : Prop :=
   ∀ F : Finset Lifetime, F ⊆ Γ.live → Disjoint F Γ.frozen →
     (∀ a ∈ F, Env.FreshAtCall_m304A a Ω) → (∀ p ∈ Ω.anchors, p.1 ∉ F) →
-    u.ContainerViewKS_m395A D Δ (Env.hctx Γ Ω')
-      (fun α₀ a => a ∈ F ∨ (α₀ ∈ Ω'.reach F ∧ a ∈ Ω'.hidden))
+    u.ContainerViewKS_m395A D Δ (Env.hctx Γ' Ω')
+      (fun _ a => a ∈ F ∨ a ∈ Ω'.reach F)
 
 end BorrowCheck.LLBCA.Call
 

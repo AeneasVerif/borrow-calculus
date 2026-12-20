@@ -877,6 +877,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hflag : EnvRead Ω ρflag (.lit (some (s, vis)) ⟨transparent, .bool b⟩))
     (hcompat : BC.Compat D v.toBC τ)
     (hlive : τ.ValidLifetimes Γ) (hτ : τ.WellFormed D Δ.toBC)
+    (hτUp : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) → β ∉ τ.lifetimes)
     (hw : EnvWrite Ω cut (.ifThenElse s b v τ τ) Ω') :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hr : EnvRead Ω cut v := by
@@ -931,6 +932,11 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       (E := .ifThenElse) hr hw (fun e d h => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.childAt])
       (by simp [Value.childAt]) (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  have hL72V : Env.CurHiddenPinned2V Γ Ω' :=
+    (show Env.CurHiddenPinned2V Γ Ω by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).wrap
+      (E := .ifThenElse) hr hw (fun e d h => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.childAt])
+      (by simp [Value.childAt]) (fun _ _ _ _ _ _ h => by cases h) (fun a => by rw [hhid])
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
   have hk₀ : Env.SimKitB D Δ Γ Ω := hinv.kitB
   have hk : Env.SimKitB D Δ Γ Ω' := by
     refine ⟨hk₀.pmbAnchorsHidden.addIfThenElse hr hw,
@@ -960,15 +966,20 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact Env.e2Corr_wrapPlace_w2 hgetr (Env.lt_curFrame_length_of_findVarPos hfind) hwrite
             hvr hrv (e₀ := .ifThenElse) ⟨fun e c => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt, eq_comm], rfl⟩
             (fun _ _ _ _ _ h => by cases h) (Env.chain_congr_perm hHw hAw)
+    have hupEq : Ω'.upConstraints = Ω.upConstraints := by
+      cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _
     exact Env.SimKitH.of_relocate (held := []) (held' := []) hinv.deadFormsOuter hk hHw hAw hcorr
+      hupEq
   /- TU and the kill-step kit: the write is in the current frame and keeps the hidden lifetimes
      and the anchor pairs. -/
+  have hupEq : Ω'.upConstraints = Ω.upConstraints := by
+    cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _
   have hoF : Ω'.outFrames = Ω.outFrames := EnvWrite.outFrames_of_lt_kst hw
     (Env.lt_curFrame_length_of_findVarPos (hp.findVarPos_of_closed hinv.closedCycles))
   have hks : Env.SimKitKS D Δ Γ [] Ω' :=
     Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF)
       (fun a => by simp only [Env.consAnonList_nil, hhid])
-      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])) hupEq
   /- The stored landing clauses (round m98I, LL-HS/EC): the conditional is inserted in the current
      frame; the frames below are untouched, hidden lifetimes and anchor pairs kept. -/
   obtain ⟨hloC, hploC⟩ := hinv.outerShift_m98I (held' := []) (Ω' := Ω')
@@ -983,12 +994,59 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
     rw [Env.consAnonList_nil]
     exact (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
         simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
-      (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hHw hAw
+      (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hhw hHw hAw
       (Env.fksCorr_envWritePlace_m208A hw
         (Env.visiblePath_of_mutable (hp.findVarPos_of_closed hinv.closedCycles) hm hu hn)
         (.inl ⟨v, .ifThenElse, ⟨fun e c => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt, eq_comm], rfl⟩,
           hr, fun _ _ _ _ _ _ h => by cases h⟩)
-        (Env.chain_congr_perm hHw hAw))
+        (Env.chain_congr_perm hHw hAw)) hupEq
+  have hup' : Env.UpWf Γ (Env.consAnonList [] Ω') := by
+    rw [Env.consAnonList_nil]
+    have hup₀ : Env.UpWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.upWf
+    have hAw := hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
+    refine hup₀.envWrite hw
+      (fun c hc => hhid.symm ▸ List.mem_toFinset.mp (hup₀.1 c hc).1)
+      (fun p hp => (hAw p).mp hp)
+      fun x root' hmem c hc β hle hβ => ?_
+    cases hw with
+    | @base root₀ root₁ hlook hwrite hΩ =>
+        subst hΩ
+        obtain ⟨⟨b₀, r₀⟩, hget, hr₀⟩ := Option.map_eq_some_iff.mp hlook
+        simp only at hr₀
+        subst hr₀
+        rw [Env.bindings_update _ _ _ hget] at hmem
+        rcases List.mem_or_eq_of_mem_set hmem with hmem₀ | heq
+        · exact hup₀.2.1 c hc β hle x root' hmem₀ hβ
+        · injection heq with hb' hv'
+          subst hb' hv'
+          rcases Finset.mem_union.mp (hwrite.toBC_lifetimes_subset hβ) with h1 | h2
+          · exact hup₀.2.1 c hc β hle x r₀ (List.mem_of_getElem? hget) h1
+          · have hsub : (Value.ifThenElse s b v τ τ).toBC.lifetimes ⊆
+                v.toBC.lifetimes ∪ τ.lifetimes := by
+              intro a ha
+              cases b with
+              | false =>
+                  simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.lifetimes,
+                    Finset.mem_union] at ha ⊢
+                  exact ha.symm
+              | true =>
+                  simpa only [Value.toBC, ↓reduceIte, BC.Ty.lifetimes] using ha
+            rcases Finset.mem_union.mp (hsub h2) with hvβ | hτβ
+            · have hvread : Read r₀ cut.projs v := by
+                cases hr with
+                | base hl' hr' =>
+                    rw [hlook] at hl'
+                    cases hl'
+                    exact hr'
+              obtain ⟨x', r', hget', hva'⟩ := Env.visiblePath_of_mutable
+                (hp.findVarPos_of_closed hinv.closedCycles) hm hu hn
+              rw [hget] at hget'
+              injection hget' with heq'
+              injection heq' with _ hr'
+              subst hr'
+              exact hup₀.2.1 c hc β hle x r₀ (List.mem_of_getElem? hget)
+                (Read.toBC_lifetimes_subset hvread hva' hvβ)
+            · exact hτUp c hc β hle hτβ
   refine Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf') (hk := hk) (hkh := hkh)
     (hhh := Env.HeldHiddenWf.nil _) (hks := hks) (hlo := hloC) (hplo := hploC) (hfva := hfvaC)
     /- round m248B: `outer_unexposed` (the conditional is inserted in the current frame) -/
@@ -1001,6 +1059,7 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [Env.consAnonList_nil]
       exact hinv.rbNil_m418B.envWrite hw (hinv.rbNil_m418B.envRead hr).ite fun a ha => by
         rwa [hhid] at ha)
+    (hpin2V := by simpa only [Env.consAnonList_nil] using hL72V)
     (hmb := hinv.outerMbSyn_outFramesB_m367B (congrArg Env.bindings hoF) (fun a => by simp only [Env.consAnonList_nil, hhid]) (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))) ?_
   refine ⟨⟨hwf, fun hm hb => by
       rw [hE]
@@ -1033,7 +1092,8 @@ theorem conditional_write_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
                 | ifThenElse => simp [Value.childAt, eq_comm]
                 | deref | loan | bot | var | cycle | field => simp [Value.childAt]) rfl (fun he => by cases he) rfl
               (Or.inl (Env.visiblePath_of_mutable (hp.findVarPos_of_closed hinv.closedCycles)
-                hm hu hn)))⟩
+                hm hu hn))),
+          hup'⟩
   · exact hinv.closedCycles.envWrite hw (.ifThenElse (hp.closedCycles hinv.closedCycles))
       (hp.cycleFreePath hinv.closedCycles)
   · have hbound : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Env.borrowBound_self Ω
@@ -1056,6 +1116,7 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hplace : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds η) p' .mut τ π')
     (hcompat : BC.Compat D τ τ') (hlive : τ'.ValidLifetimes Γ)
     (hwf : τ'.WellFormed D Δ.toBC)
+    (hτUp : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) → β ∉ τ'.lifetimes)
     (hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds η) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -1082,7 +1143,9 @@ theorem addIfThenElse_sim_of_permutation {D : BC.DeclCtx} {Δ : TyVarCtx}
     writeExists_of_place hp
       (.ifThenElse (η.symm s) b v (τ'.substSymbolicIds η.symm) (τ'.substSymbolicIds η.symm))
   have hi := conditional_write_preserves hinv hp hu hm
-    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀ hwrite₀
+    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀
+    (fun c hc β hle hβ => hτUp c hc β hle (by rwa [BC.Ty.lifetimes_substSymbolicIds] at hβ))
+    hwrite₀
   have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbolicIds η.symm)
       (τ'.substSymbolicIds η.symm)).toBC =
       (if b then BC.Ty.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbolicIds η.symm := by
@@ -1105,6 +1168,7 @@ theorem addIfThenElse_simWithSymbolicIds {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hplace : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p' .mut τ π')
     (hcompat : BC.Compat D τ τ') (hlive : τ'.ValidLifetimes Γ)
     (hwf : τ'.WellFormed D Δ.toBC)
+    (hτUp : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) → β ∉ τ'.lifetimes)
     (hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds σ) π'
       (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -1114,7 +1178,78 @@ theorem addIfThenElse_simWithSymbolicIds {D : BC.DeclCtx} {Δ : TyVarCtx}
     Ω.toBCWithSymbolicIds_congr_of_symbolicIds hη
   rw [← hinput] at hflag hplace hwrite
   obtain ⟨Ω', hr, hi, he⟩ :=
-    addIfThenElse_sim_of_permutation η b hinv hflag hplace hcompat hlive hwf hwrite
+    addIfThenElse_sim_of_permutation η b hinv hflag hplace hcompat hlive hwf hτUp hwrite
   exact ⟨Ω', hr, hi, η, η.injective, he⟩
+
+/-- Same as `addIfThenElse_simWithSymbolicIds`, also exposing that `upConstraints`, `hidden`,
+    and `anchors` are unchanged. -/
+theorem addIfThenElse_simWithSymbolicIds_up {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {Ω_r' : BC.Env} {σ : SymbolicId → SymbolicId}
+    {p p' : BC.Place} {π π' : BC.Path} {s : SymbolicId} {τ τ' : BC.Ty}
+    (hinjective : Function.Injective σ) (b : Bool)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hflag : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p .immut (.symbolic s (.val (.bool b))) π)
+    (hplace : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p' .mut τ π')
+    (hcompat : BC.Compat D τ τ') (hlive : τ'.ValidLifetimes Γ)
+    (hwf : τ'.WellFormed D Δ.toBC)
+    (hτUp : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) → β ∉ τ'.lifetimes)
+    (hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds σ) π'
+      (if b then .ifThenElse s τ τ' else .ifThenElse s τ' τ) Ω_r') :
+    ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
+      Ω'.upConstraints = Ω.upConstraints ∧
+      (∀ x ∈ Ω'.hidden, x ∈ Ω.hidden) ∧ (∀ q ∈ Ω'.anchors, q ∈ Ω.anchors) ∧
+      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbolicIds σ' = Ω_r' := by
+  obtain ⟨η, hη⟩ := exists_namespace_permutation hinjective Ω.symbolicIds
+  have hinput : Ω.toBCWithSymbolicIds η = Ω.toBCWithSymbolicIds σ :=
+    Ω.toBCWithSymbolicIds_congr_of_symbolicIds hη
+  rw [← hinput] at hflag hplace hwrite
+  have hg := hflag.substSymbolicIds η.symm
+  have ha := hplace.substSymbolicIds η.symm
+  have hw := hwrite.substSymbolicIds η.symm
+  rw [toBCWithSymbolicIds_perm_pullback] at hg ha hw
+  simp only [BC.Ty.substSymbolicIds] at hg
+  obtain ⟨vis, transparent, πflag, ρflag, hpflag, hrflag⟩ := access_symbolic_singleton_place hinv hg
+  obtain ⟨i, Pi⟩ := π'
+  obtain ⟨v, j, hp, hto, hl, hu, hm⟩ :=
+    access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive
+      (by simpa [Env.consAnonList] using hinv.hiddenWf) hinv.closedCycles ha
+  have hcompat₀ : BC.Compat D v.toBC (τ'.substSymbolicIds η.symm) := by
+    rw [hto]
+    exact hcompat.substSymbolicIdsRec
+      (access_toBCWithSymbolicIds_wellFormed η hinv.core.wellFormedAndLive hplace) hwf.toL
+      (BC.Ty.ClosedIn.toLCv (access_toBCWithSymbolicIds_closed η hinv.core.wellFormedAndLive hplace))
+      (BC.Ty.ClosedIn.toLCv hwf.closed) η.symm
+  have hlive₀ := (allValidLifetimes_substSymbolicIds η.symm Γ τ').mpr hlive
+  have hwf₀ := hwf.substSymbolicIds η.symm
+  obtain ⟨Ω', hwrite₀⟩ :=
+    writeExists_of_place hp
+      (.ifThenElse (η.symm s) b v (τ'.substSymbolicIds η.symm) (τ'.substSymbolicIds η.symm))
+  have hi := conditional_write_preserves hinv hp hu hm
+    (BC.PathElems.bot_not_mem_toLLBCA Pi) hrflag hcompat₀ hlive₀ hwf₀
+    (fun c hc β hle hβ => hτUp c hc β hle (by rwa [BC.Ty.lifetimes_substSymbolicIds] at hβ))
+    hwrite₀
+  have hnew : (Value.ifThenElse (η.symm s) b v (τ'.substSymbolicIds η.symm)
+      (τ'.substSymbolicIds η.symm)).toBC =
+      (if b then BC.Ty.ifThenElse s τ τ' else .ifThenElse s τ' τ).substSymbolicIds η.symm := by
+    cases b with
+    | false => simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.substSymbolicIds, hto]
+    | true => simp only [Value.toBC, ↓reduceIte, BC.Ty.substSymbolicIds, hto]
+  have he := envWrite_toBC hp ha hwrite₀ hw hnew hinv.closedCycles hm hu
+  have hr : EnvRead Ω ⟨j, Pi.toLLBCA⟩ v := by
+    cases hp with
+    | base _ hlk hi' => exact placeEval_mut_envRead (.base hlk (.base rfl rfl)) hi' rfl
+  have hupEq : Ω'.upConstraints = Ω.upConstraints := by
+    cases hwrite₀ with | base _ _ h => subst h; exact Env.upConstraints_update ..
+  have hhid : ∀ x ∈ Ω'.hidden, x ∈ Ω.hidden := fun x hx => by
+    have hp' := hwrite₀.hidden_perm hr
+    simp only [Value.hidden] at hp'
+    exact ((List.perm_append_right_iff v.hidden).mp hp').mem_iff.mp hx
+  have hanc : ∀ q ∈ Ω'.anchors, q ∈ Ω.anchors := fun q hq =>
+    (hwrite₀.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq
+  refine ⟨Ω', ?_, hi, hupEq, hhid, hanc, η, η.injective,
+    (congrArg (BC.Env.substSymbolicIds η) he).trans (env_substSymbolicIds_perm_symm ..)⟩
+  cases b with
+  | false => exact .single (.addIfThenElseFalse hpflag hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
+  | true => exact .single (.addIfThenElseTrue hpflag hp hcompat₀ hlive₀ hwf₀ hwrite₀ rfl)
 
 end BorrowCheck.LLBCA

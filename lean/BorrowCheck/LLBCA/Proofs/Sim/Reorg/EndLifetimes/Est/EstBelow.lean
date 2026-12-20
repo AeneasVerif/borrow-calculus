@@ -13,54 +13,68 @@ The chain lemma (`reports/bc3-assess-typedcontainer.md` §2.3): in `Γ^Ω` the o
 a hidden shorter side are anchor pairs, whose longer side is hidden, so a hidden lifetime below
 `α₀` is `α₀` or lies in its anchor chain. -/
 
-/-- Upward from a hidden lifetime, `Γ^Ω` only follows anchor pairs. -/
+/-- Upward from a hidden lifetime, `Γ^Ω` either stays in the anchor chain or leaves via an
+    upward hidden constraint `c ∈ Ω.upConstraints` (with `c.longer ∈ Γ.live`). -/
 theorem Env.hctx_lftLe_hidden_up {Γ : BC.LftCtx} {Ω : Env}
     (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {u w : Option Lifetime}
     (h : BC.LftLe (Env.hctx Γ Ω) u w) :
     ∀ b, u = some b → b ∈ Ω.hidden →
-      w = some b ∨ ∃ z, w = some z ∧ z ∈ Ω.hidden ∧ Relation.TransGen (Env.ChainStep Ω) b z := by
+      w = some b ∨
+        (∃ z, w = some z ∧ z ∈ Ω.hidden ∧ Relation.TransGen (Env.ChainStep Ω) b z) ∨
+        (∃ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧
+          BC.LftLe (Env.hctx Γ Ω) (some c.longer) w) := by
   induction h with
   | refl heq => intro b hb _; subst heq; exact .inl hb
   | @assum a c hc =>
       intro b hb hbh
       cases hb
-      rcases Finset.mem_union.mp hc with hc | hc
+      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hpa, -⟩ | ⟨hcu, hsh, hll, -⟩
       · exfalso
         have : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
           Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh,
             Finset.mem_union_left _ (Γ.liveValid _ hc).1⟩
         rw [hhw] at this; simp at this
-      · obtain ⟨hc, -⟩ := Finset.mem_filter.mp hc
-        obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
-        obtain ⟨hpa, hη⟩ := List.mem_filter.mp hp
-        have hη : p.2 ∈ Ω.hidden := of_decide_eq_true hη
-        obtain ⟨p1, p2⟩ := p
-        simp only [BC.LftConstraint.mk.injEq] at hpe
-        obtain ⟨rfl, rfl⟩ := hpe
-        exact .inr ⟨p2, rfl, hη, .single ⟨hpa, hbh⟩⟩
-  | trans h₁ h₂ ih₁ ih₂ =>
+      · exact .inr (.inl ⟨c, rfl, Env.mem_hidden_of_mem_anchors hpa, .single ⟨hpa, hbh⟩⟩)
+      · exact .inr (.inr ⟨⟨a, c⟩, hcu, hsh, hll, .reflOld rfl⟩)
+  | trans _ h₂ ih₁ ih₂ =>
       intro b hb hbh
-      rcases ih₁ b hb hbh with hm | ⟨z, hz, hzh, hbz⟩
+      rcases ih₁ b hb hbh with hm | ⟨z, hz, hzh, hbz⟩ | ⟨c, hcu, hsh, hll, hcm⟩
       · exact ih₂ b hm hbh
-      · rcases ih₂ z hz hzh with hw | ⟨z', hz', hz'h, hzz'⟩
-        · exact .inr ⟨z, hw, hzh, hbz⟩
-        · exact .inr ⟨z', hz', hz'h, hbz.trans hzz'⟩
+      · rcases ih₂ z hz hzh with hw | ⟨z', hz', hz'h, hzz'⟩ | ⟨c, hcu, hsh, hll, hcw⟩
+        · exact .inr (.inl ⟨z, hw, hzh, hbz⟩)
+        · exact .inr (.inl ⟨z', hz', hz'h, hbz.trans hzz'⟩)
+        · exact .inr (.inr ⟨c, hcu, hsh, hll, hcw⟩)
+      · exact .inr (.inr ⟨c, hcu, hsh, hll, hcm.trans h₂⟩)
   | deadLe hd =>
       intro b hb hbh
       subst hb
       exact absurd hd (Env.hctx_not_dead_of_hidden hbh)
 
 open Classical in
-/-- **The chain lemma** (v17.1 lemma 18): a hidden lifetime `b ≤ α₀` in `Γ^Ω` is `α₀` or lies in
-    the anchor chain of `α₀`. -/
+/-- **The chain lemma** (v17.1 lemma 18): a hidden lifetime `b ≤ α₀` in `Γ^Ω` with `α₀` hidden
+    and unprotected is `α₀` or lies in the anchor chain of `α₀`. -/
 theorem Env.hctx_lftLe_hidden_chain {Γ : BC.LftCtx} {Ω : Env}
     (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {b α₀ : Lifetime}
-    (h : BC.LftLe (Env.hctx Γ Ω) (some b) (some α₀)) (hb : b ∈ Ω.hidden) :
+    (h : BC.LftLe (Env.hctx Γ Ω) (some b) (some α₀)) (hb : b ∈ Ω.hidden)
+    (hα₀ : α₀ ∈ Ω.hidden) (hunp : α₀ ∉ Env.prot Γ Ω) :
     b = α₀ ∨ b ∈ Env.chain Ω α₀ := by
-  rcases Env.hctx_lftLe_hidden_up hhw h b rfl hb with h₁ | ⟨z, hz, -, hbz⟩
+  rcases Env.hctx_lftLe_hidden_up hhw h b rfl hb with h₁ | ⟨z, hz, -, hbz⟩ | ⟨c, _, _, hll, hcα⟩
   · exact .inl (Option.some.inj h₁).symm
   · cases hz
     exact .inr (Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hb, hbz⟩)
+  · exfalso
+    have hnd : ¬ BC.LftDead (Env.hctx Γ Ω) (some c.longer) := fun hd =>
+      BC.LftDead.not_live hd (Finset.mem_union_left _ hll)
+    have hnh : c.longer ∉ Ω.hidden := fun hh => by
+      have hm : c.longer ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, Finset.mem_union_left _ hll⟩
+      rw [hhw] at hm
+      exact Finset.notMem_empty _ hm
+    obtain ⟨-, y, hy, hpr⟩ := Env.hctx_lftLe_inv hhw hcα hnd c.longer rfl (.inl hnh)
+    cases hy
+    rcases hpr with hnh' | hp
+    · exact hnh' hα₀
+    · exact hunp hp
 
 /-- **EST below a typed container (the container walk, v17.1 lemma 18).** A mutable borrow read
     at a visible path `R` of a node `x` whose BC view is below a bound `σ` (the container's stored

@@ -759,7 +759,7 @@ def Env.OuterViewKillStepsAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx
     (X : List Lifetime) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π_b →
-    Ω.OutsideCurFrame π_b → α₀ ∉ X → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    Ω.OutsideCurFrame π_b → α₀ ∉ X → a ∉ X → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
     HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p
 
 /-- **O1 across a lowering write** (the twin of `Env.FrozenKillStepsKeep.write_lower`): above the
@@ -770,8 +770,8 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hat : ∀ ℓ α₀ a τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w →
-      ¬ Ω'.VisiblePath π → Ω.OutsideCurFrame π → α₀ ∉ X → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-      HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p) :
+      ¬ Ω'.VisiblePath π → Ω.OutsideCurFrame π → α₀ ∉ X → a ∉ X →
+      (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) → HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
     intro ρ
@@ -780,7 +780,7 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
         subst hΩ
         unfold Env.OutsideCurFrame
         rw [Env.curFrame_bindings_length_update]
-  intro π_b ℓ a₀ a p₀ p w hx hnv hoc hx₀ haf
+  intro π_b ℓ a₀ a p₀ p w hx hnv hoc hx₀ hxa haf
   have hoc₀ := (hout π_b).mp hoc
   have hty : ∀ {K : BC.LftCtx} {u u₀ : Value}, (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
@@ -797,7 +797,7 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
           rw [List.append_nil]
         rw [hπ] at hx hnv hoc₀
         have hnew : new = .mutBorrow ℓ a₀ (some a) p₀ p w := EnvRead.det hw.read_written hx
-        exact hat ℓ a₀ a p₀ p w hnew hnv hoc₀ hx₀ haf
+        exact hat ℓ a₀ a p₀ p w hnew hnv hoc₀ hx₀ hxa haf
     | cons e S =>
         obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π.projs) (pos := π.pos) hx
         obtain rfl := EnvRead.det hv₁ hw.read_written
@@ -805,12 +805,12 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
           EnvRead.append hr (hs.read.mp hrx)
         have hnv₀ : ¬ Ω.VisiblePath (π ++ (e :: S)) :=
           fun h => hnv ((hw.visiblePath_below hr hs e S).mpr h)
-        exact hO _ ℓ a₀ a p₀ p w hxo hnv₀ hoc₀ hx₀ haf
+        exact hO _ ℓ a₀ a p₀ p w hxo hnv₀ hoc₀ hx₀ hxa haf
   · have hρ : ∀ (e : PathElem) (S : PathElems), π_b ≠ π ++ (e :: S) :=
       fun e S h => hbelow ⟨e :: S, h⟩
     have hnv₀ : ¬ Ω.VisiblePath π_b := fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h)
     rcases EnvWrite.read_cases hw hx with ⟨-, hxo⟩ | ⟨S, hS, -⟩ | ⟨S, hS, hSne, y, hy, hwy⟩
-    · exact hO π_b ℓ a₀ a p₀ p w hxo hnv₀ hoc₀ hx₀ haf
+    · exact hO π_b ℓ a₀ a p₀ p w hxo hnv₀ hoc₀ hx₀ hxa haf
     · exact absurd ⟨S, hS⟩ hbelow
     · cases S with
       | nil => exact absurd rfl hSne
@@ -831,7 +831,7 @@ theorem Env.OuterViewKillStepsAt.write_lower {Δ : TyVarCtx} {Γ : BC.LftCtx} {X
           have hle : ∀ Α, BC.Subtype D Δ.toBC Ξ Α w.toBC w₀.toBC :=
             hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
           exact hty (fun Α => (hle Α).mono (BC.Ctx.Le.kill_self _ _))
-            (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hoc₀ hx₀ haf)
+            (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hoc₀ hx₀ hxa haf)
 
 /-- **O1 across a give-back write** (round 32; the generalization of
     `Env.OuterViewKillStepsAt.write_lower` without `SameShape`): above the written path the BC
@@ -843,7 +843,7 @@ theorem Env.OuterViewKillStepsAt.write_giveBack {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hin : ∀ (S : PathElems) ℓ α₀ a τ_p_0 τ_p w, Read new S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-      ¬ Ω'.VisiblePath (π ++ S) → Ω.OutsideCurFrame π → α₀ ∉ X →
+      ¬ Ω'.VisiblePath (π ++ S) → Ω.OutsideCurFrame π → α₀ ∉ X → a ∉ X →
       (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) → HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
@@ -853,7 +853,7 @@ theorem Env.OuterViewKillStepsAt.write_giveBack {Δ : TyVarCtx} {Γ : BC.LftCtx}
         subst hΩ
         unfold Env.OutsideCurFrame
         rw [Env.curFrame_bindings_length_update]
-  intro π_b ℓ a₀ a p₀ p w hx hnv hoc hx₀ haf
+  intro π_b ℓ a₀ a p₀ p w hx hnv hoc hx₀ hxa haf
   have hoc₀ := (hout π_b).mp hoc
   have hty : ∀ {K : BC.LftCtx} {u u₀ : Value}, (∀ Α, BC.Subtype D Δ.toBC K Α u.toBC u₀.toBC) →
       HasType D Δ K ∅ u₀ p → HasType D Δ K ∅ u p := by
@@ -865,12 +865,12 @@ theorem Env.OuterViewKillStepsAt.write_giveBack {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π.projs) (pos := π.pos) hx
     obtain rfl := EnvRead.det hv₁ hw.read_written
     have hoc' : Ω.OutsideCurFrame π := hoc₀
-    exact hin S ℓ a₀ a p₀ p w hrx hnv hoc' hx₀ haf
+    exact hin S ℓ a₀ a p₀ p w hrx hnv hoc' hx₀ hxa haf
   · have hρ : ∀ (e : PathElem) (S : PathElems), π_b ≠ π ++ (e :: S) :=
       fun e S h => hbelow ⟨e :: S, h⟩
     have hnv₀ : ¬ Ω.VisiblePath π_b := fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h)
     rcases EnvWrite.read_cases hw hx with ⟨-, hxo⟩ | ⟨S, hS, -⟩ | ⟨S, hS, hSne, y, hy, hwy⟩
-    · exact hO π_b ℓ a₀ a p₀ p w hxo hnv₀ hoc₀ hx₀ haf
+    · exact hO π_b ℓ a₀ a p₀ p w hxo hnv₀ hoc₀ hx₀ hxa haf
     · exact absurd ⟨S, hS⟩ hbelow
     · cases S with
       | nil => exact absurd rfl hSne
@@ -891,7 +891,7 @@ theorem Env.OuterViewKillStepsAt.write_giveBack {Δ : TyVarCtx} {Γ : BC.LftCtx}
           have hle : ∀ Α, BC.Subtype D Δ.toBC Ξ Α w.toBC w₀.toBC :=
             hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
           exact hty (fun Α => (hle Α).mono (BC.Ctx.Le.kill_self _ _))
-            (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hoc₀ hx₀ haf)
+            (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hoc₀ hx₀ hxa haf)
 
 /-- **O1 at the phase exit** gives the outer-view conjunct of FKS v2 there, when the phase context
     is the hidden extension of the exit and the hidden lifetimes are those of the start. -/
@@ -900,12 +900,14 @@ theorem Env.OuterViewKillStepsAt.exit {Δ : TyVarCtx} {K : BC.LftCtx} {X : List 
     (hX : ∀ a, a ∈ Ω.hidden ↔ a ∈ X) :
     ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-      Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ K.frozen ∨ α₀ ∉ K.frozen) →
+      Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset ∧
+      (α ∉ K.frozen ∨ α₀ ∉ K.frozen) →
       HasType D Δ ((Env.hctx K Ω).killOpt (some α)) ∅ w τ_p := by
-  rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, haf⟩
+  rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hαh, haf⟩
   rw [← hΞ]
   exact hO π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hout
-    (fun hx => hα₀ (List.mem_toFinset.mpr ((hX α₀).mpr hx))) haf
+    (fun hx => hα₀ (List.mem_toFinset.mpr ((hX α₀).mpr hx)))
+    (fun hx => hαh (List.mem_toFinset.mpr ((hX α).mpr hx))) haf
 
 section Lowering
 
@@ -1483,7 +1485,7 @@ theorem Env.OuterViewKillStepsAt.mutBorrowKill {X : List Lifetime}
     (hw₂ : EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω')
     (hland : ∀ (S : PathElems) ℓ' β₀ a σ_0 σ w, Read (if vis_l then .fakeMutLoan α'_l v_f else v_f)
       S (.mutBorrow ℓ' β₀ (some a) σ_0 σ w) → ¬ Ω'.VisiblePath (π_l ++ S) →
-      Ω₁.OutsideCurFrame π_l → β₀ ∉ X → (a ∉ Γ.frozen ∨ β₀ ∉ Γ.frozen) →
+      Ω₁.OutsideCurFrame π_l → β₀ ∉ X → a ∉ X → (a ∉ Γ.frozen ∨ β₀ ∉ Γ.frozen) →
       HasType D Δ (Ξ.killOpt (some a)) ∅ w σ) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   have hle : BC.LftLe Ξ α (some α₀) := by
@@ -1597,12 +1599,12 @@ theorem Env.OuterViewKillStepsAt.shrEnvEnd {Δ : TyVarCtx} {Γ : BC.LftCtx} {X :
 theorem Env.OuterViewKillStepsAt.of_cyclicSetsEq {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {X : List Lifetime} {Ω Ω' : Env} (h : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω)
     (heq : Env.CyclicSetsEq Ω Ω') : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hx haf
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hx hxa haf
   obtain ⟨v, hv, he⟩ := EnvRead.cyclicSetsEq hr heq.symm
   simp only [Value.eraseCyclicSets] at he
   obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
   exact (h π_b ℓ α₀ a τ_p_0 τ_p u hv (fun hvis => hnv ((heq.visiblePath_iff π_b).mp hvis))
-    ((heq.outsideCurFrame_iff π_b).mpr hout) hx haf).of_eraseCyclicSets hu.symm
+    ((heq.outsideCurFrame_iff π_b).mpr hout) hx hxa haf).of_eraseCyclicSets hu.symm
 
 /-! ### Writes with given clauses below the written path (give-backs)
 

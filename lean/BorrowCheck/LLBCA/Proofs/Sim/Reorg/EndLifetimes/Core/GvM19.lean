@@ -36,7 +36,7 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_nonLive_m19 {D : BC.DeclCtx} {Δ : TyVar
     have hp := Env.prot_of_liveLe hhw hal (List.mem_toFinset.mp hh) hv.1
     rcases hc.1 with hc₁ | ⟨-, hnf⟩
     · exact (Finset.mem_sdiff.mp hc₁).2 hp
-    · exact hnf (Finset.mem_union_right _ hh)
+    · exact hnf.1 (Finset.mem_union_right _ hh)
   · exact h π ℓ α₀ a τ_p_0 τ_p w hr hnv hc ha hh hal
 
 /-- **G-V's hidden part from its anchor views** (m20): a member of KSClass's hidden part at a view
@@ -69,7 +69,7 @@ theorem ReorgEnd.EntryViewFormsH_m19.of_anchorView_m20 {D : BC.DeclCtx} {Δ : Ty
   have hprot : α₀ ∉ Env.prot Γ Ω := by
     rcases hc.1 with hc₁ | ⟨-, hnf⟩
     · exact (Finset.mem_sdiff.mp hc₁).2
-    · exact absurd (Finset.mem_union_right _ hh) hnf
+    · exact absurd (Finset.mem_union_right _ hh) hnf.1
   rcases Env.liveLe_hidden_cases hhw (List.mem_toFinset.mp hh) hv.1 with hd | hp | ⟨ζ, hζ, -, hch⟩
   · exact absurd ((Env.hctx_live_mem_iff Γ Ω a).mpr (.inr haH)) hd.not_live
   · exact absurd hp hprot

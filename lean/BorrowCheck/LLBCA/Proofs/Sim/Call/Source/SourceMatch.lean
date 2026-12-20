@@ -152,12 +152,18 @@ theorem evalStmt_match_unhidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hr : RawRefine D Δ Γ Ω Ω_l)
     (heval : EvalBlock D Δ Γ Ω_l n b_l o) (hvv : Env.VariantsValid Γ Ω_l) :
     EvalStmt D Δ Γ Ω n s o := by
-  have hΓ : Γ.extend [] [] = Γ := BC.LftCtx.extend_nil_nil Γ
+  have hU : (Ω.rename (renameMap [] [])).upConstraints.filter
+      (fun c => c.shorter ∈ ([] : List Lifetime).toFinset) = ∅ := by
+    ext c; simp
+  have hΓ : extendUp Γ [] ∅ = Γ := by
+    apply BC.LftCtx.ext
+    · rw [extendUp_live (by simp)]; simp
+    · rw [extendUp_frozen (by simp)]
+    · ext c; rw [mem_extendUp_constraints (by simp)]; simp
   have hfresh : BC.Fresh ([] : List Lifetime).length []
       (Γ.lifetimes ∪ (Ω.lifetimesNl \ ([] : List Lifetime).toFinset)) :=
     ⟨rfl, List.nodup_nil, by simp⟩
-  rw [← hΓ] at hr heval hvv
-  exact .match (Ω_r := Ω) hs hp hb (fun h => absurd rfl h) hfresh rfl rfl (fun _ => rfl)
-    (fun h => absurd rfl h) hr heval hvv
+  exact .match (Ω_r := Ω) hs hp hb (fun h => absurd rfl h) hfresh rfl rfl (by rw [hU, hΓ])
+    (fun _ => rfl) (fun h => absurd rfl h) hr heval hvv
 
 end BorrowCheck.LLBCA.Call

@@ -27,16 +27,16 @@ namespace BorrowCheck.LLBCA.Call
     keeps a view `x ≤ g` of `τ_out` below each covariant view `g` (`BC.SubtypeM.fnptr_covView`);
     `x` is live in `Γ` (`BC.Ty.CovView.live`), so `g` is live in `Γ.freshBelow γ`, and neither
     `γ` nor `∅` (`BC.LftLe.freshBelow_live_not_le`). -/
-theorem callPtr_output_covLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callPtr_output_covLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_bc Γ_l : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
-    (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
+    (hD : D.WellFormed) (hγ : γ ∉ Γ_bc.live) (hdecl : D.HasFunDecl f f_d)
     (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v) :
-    CovLive D Γ.live v.toBC := by
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v) :
+    CovLive D Γ_bc.live v.toBC := by
   have hτsγ : τs_i.map (BC.Ty.substSymbolicIds ν) = τs_i :=
     (List.map_congr_left (fun τ hτ =>
       BC.Ty.substSymbolicIds_eq_self_of_symbolicIds τ (hτsym τ hτ))).trans (List.map_id _)
@@ -50,42 +50,42 @@ theorem callPtr_output_covLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | none => exact (BC.LftLe.freshBelow_live_not_le hγ hx (.inl rfl) hle).elim
   | some y =>
       refine ⟨y, rfl, ?_⟩
-      have hy : BC.LftLive (Γ.freshBelow γ) y := hle.live (Finset.mem_insert_of_mem hx)
+      have hy : BC.LftLive (Γ_bc.freshBelow γ) y := hle.live (Finset.mem_insert_of_mem hx)
       rcases Finset.mem_insert.mp hy with rfl | hy
       · exact (BC.LftLe.freshBelow_live_not_le hγ hx (.inr rfl) hle).elim
       · exact hy
 
-/-- **`hdying` at the CallPtr End**, from the G-19 carry of the call (`CallerFacts`), L7.1 at the
-    caller's environment, and the `fnptr`-mode output subtyping `hsigF` of the pin with the
-    all-live `τ_out` (`callPtr_output_covLive`). -/
-theorem callPtr_dyingLoansIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
+/-- **`hdying` at the CallPtr End**, generalized to decoupled `(Γ_bc, Γ_l)` and post-call
+    context `Γ_out` with `Γ_kill = Γ_out.kill {γ}`. -/
+theorem callPtr_dyingLoansIfHard {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l Γ_out Γ_kill : BC.LftCtx}
     {γ : Lifetime} {Ω Ω₁ Ωr : Env} {op : BC.Operand} {f : String} {τs_v : List BC.Ty}
     {τ_fn τ_fn_0 : BC.Ty} {ν : SymbolicId → SymbolicId} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {f_d : BC.FunDecl} {τ_out : BC.Ty} (hD : D.WellFormed)
-    (hi : Env.SimInvariant D Δ Γ [] Ω) (hfresh : Γ.fresh γ)
-    (heop : EvalOp D Δ (Γ.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
-    (hcaller : OutcomeCallerFrame (Γ.freshBelow γ).live
-      (CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i)
-      (CallerFacts D Δ (Γ.freshBelow γ) Ω₁) Ω₁ (.state .unit Ξ Ωr))
+    (hi : Env.SimInvariant D Δ Γ_l [] Ω) (hγ_bc : γ ∉ Γ_bc.live)
+    (hbc_kill : Γ_bc.live ⊆ Γ_kill.live) (hl_kill : Γ_l.live ⊆ Γ_kill.live)
+    (heop : EvalOp D Δ (Γ_l.freshBelow γ) Ω op (.fnPtr f τs_v τ_fn τ_fn_0) Ω₁)
+    (hcaller : OutcomeCallerFrame (Γ_l.freshBelow γ).live
+      (CallOutputValue D Δ (Γ_l.freshBelow γ) ν f lγ τs_i)
+      (CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁) Ω₁ (.state .unit Γ_out Ωr))
     (hdecl : D.HasFunDecl f f_d) (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ) :
-    Env.DyingLoansIfHard D Δ Γ Ωr := by
-  have hcov : ∀ v, CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v →
-      CovLive D Γ.live v.toBC := fun _ hPv =>
-    callPtr_output_covLive hD hfresh.1 hdecl hτsym hsigF hwout hliveout hPv
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc) :
+    Env.DyingLoansIfHard D Δ Γ_kill Ωr := by
+  have hcov : ∀ v, CallOutputValue D Δ (Γ_l.freshBelow γ) ν f lγ τs_i v →
+      CovLive D Γ_bc.live v.toBC := fun _ hPv =>
+    callPtr_output_covLive hD hγ_bc hdecl hτsym hsigF hwout hliveout hPv
   intro _ π r hpos hvis hr
-  have hlive : Γ.live ⊆ (Γ.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
+  have hlive : Γ_l.live ⊆ (Γ_l.freshBelow γ).live := fun _ h => Finset.mem_insert_of_mem h
   have hroot := Env.NamedInitRooted.of_fnPtr_operand hi heop
-  have hL : Γ.live ⊆ (Env.hctx Γ Ωr).live := fun _ h => Finset.mem_union_left _ h
-  /- an initial lifetime of a binding carrying the facts is live in `Γ ∪ hidden(Ωr)` -/
-  have hrooted : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u → ∀ a ∈ u.initLfts,
-      a ∈ (Env.hctx Γ Ωr).live := by
+  have hL : Γ_kill.live ⊆ (Env.hctx Γ_kill Ωr).live := fun _ h => Finset.mem_union_left _ h
+  have hrooted : ∀ u, CallerFacts D Δ (Γ_l.freshBelow γ) Ω₁ Γ_out Ωr u → ∀ a ∈ u.initLfts,
+      a ∈ (Env.hctx Γ_kill Ωr).live := by
     intro u hu a ha
-    rcases Finset.mem_union.mp (hu.2.1 Γ.live hlive hroot ha) with hz | hr
-    · exact hL hz
-    · exact Finset.mem_union_right _ (Env.reach_subset_hidden Ωr Γ.live hr)
+    rcases Finset.mem_union.mp (hu.2.1 Γ_l.live hlive hroot ha) with hz | hr
+    · exact hL (hl_kill hz)
+    · exact Finset.mem_union_right _ (Env.reach_subset_hidden Ωr Γ_l.live hr)
   obtain ⟨x, root, hb, hal⟩ := hvis
   have hmem : (BC.Binder.named x, root) ∈ Ωr.curFrame.bindings := by
     have hb' := hb
@@ -106,7 +106,8 @@ theorem callPtr_dyingLoansIfHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.Lf
         rw [Read.det hmid hwr.readback] at hrest
         exact hrest
       exact DyingLoanOK.of_dyingNodeOK (DyingNodeOK.of_covLive_read
-        (CovLive.mono hL (hcov v hPv)) (Value.visibleAlong_append_read hal hwr.readback) hrS)
+        (CovLive.mono (hbc_kill.trans hL) (hcov v hPv))
+        (Value.visibleAlong_append_read hal hwr.readback) hrS)
     · have hvis_c : u_c.VisibleAlong π.projs :=
         (hwr.visibleAlong_iff π.projs fun e S h => hpre ⟨e :: S, h.symm⟩).mp hal
       refine DyingLoanOK.of_ownInitLfts fun a ha => hrooted _ hPb a ?_

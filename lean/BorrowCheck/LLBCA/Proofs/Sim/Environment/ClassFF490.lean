@@ -22,7 +22,7 @@ theorem Env.RealStepClass_m75D.hctx_m490B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
     (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.RealStepClass_m75D D Δ Γ Ω Ω') :
     Env.hctx Γ Ω' = Env.hctx Γ Ω := by
   obtain ⟨-, -, hrel⟩ := h.realStep hs
-  exact Env.hctx_congr (fun a => by rw [hrel.2.1]) (fun q => by rw [hrel.2.2.1])
+  exact Env.hctx_congr (fun a => by rw [hrel.2.1]) (fun q => by rw [hrel.2.2.1]) hrel.2.2.2.2
 
 /-- **R10.3 across a class step with its R10.3 data** (round m490B). -/
 theorem Env.RealStepClass_m75D.ffOf_m490B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

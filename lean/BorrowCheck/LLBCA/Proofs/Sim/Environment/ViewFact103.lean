@@ -34,6 +34,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     constraint of `Γ^Ω` whose shorter side is hidden is an anchor pair, whose longer side is
     hidden. -/
 theorem Env.lftLe_hidden_chain_m103B {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hup : Ω.upConstraints = ∅)
     {α β : Option Lifetime} (hle : BC.LftLe (Env.hctx Γ Ω) α β) :
     ∀ {a : Lifetime}, α = some a → a ∈ Ω.hidden →
       ∃ b, β = some b ∧ (a = b ∨ Relation.TransGen (Env.ChainStep Ω) a b) := by
@@ -44,9 +45,11 @@ theorem Env.lftLe_hidden_chain_m103B {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x �
   | assum hc =>
       intro a hα ha
       cases hα
-      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hanc, -⟩
+      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hanc, -⟩ | ⟨hmem, -⟩
       · exact absurd (Γ.liveValid _ hc).1 (hnl _ ha)
       · exact ⟨_, rfl, .inr (.single ⟨hanc, ha⟩)⟩
+      · rw [hup] at hmem
+        exact absurd hmem (Finset.notMem_empty _)
   | trans _ _ ih₁ ih₂ =>
       intro a hα ha
       obtain ⟨m, hm, ham⟩ := ih₁ hα ha
@@ -74,7 +77,8 @@ theorem Env.lftLe_hidden_chain_m103B {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x �
 /-- **A hidden view `a ≠ α₀` of a live mutable borrow lies in the anchor chain of its initial
     lifetime**, at every state of the simulation invariant. -/
 theorem Env.SimInvariant.hiddenView_mem_chain_m103B {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ [] Ω) {π : Path} {ℓ : LoanId} {α₀ a : Lifetime}
+    (h : Env.SimInvariant D Δ Γ [] Ω) (hup : Ω.upConstraints = ∅)
+    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (ha : a ∈ Ω.hidden)
     (hne : a ≠ α₀) : a ∈ Env.chain Ω α₀ := by
@@ -82,7 +86,7 @@ theorem Env.SimInvariant.hiddenView_mem_chain_m103B {Γ : BC.LftCtx} {Ω : Env}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using h.core.wellFormedAndLive
   have hle := hwf.toWellFormed.viewLe_m88B hr
-  obtain ⟨b, hb, hab⟩ := Env.lftLe_hidden_chain_m103B hhw.not_live hle rfl ha
+  obtain ⟨b, hb, hab⟩ := Env.lftLe_hidden_chain_m103B hhw.not_live hup hle rfl ha
   obtain rfl : α₀ = b := Option.some.inj hb
   rcases hab with rfl | hab
   · exact absurd rfl hne
@@ -91,13 +95,14 @@ theorem Env.SimInvariant.hiddenView_mem_chain_m103B {Γ : BC.LftCtx} {Ω : Env}
 /-- **A subject of the hidden half of F′ lies in no fold hiding its view**: such a fold hides a
     lifetime of the anchor chain of the initial lifetime, which the clause exempts. -/
 theorem Env.SimInvariant.hiddenView_not_insideFoldedHiding_m103B {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.SimInvariant D Δ Γ [] Ω) {π : Path} {ℓ : LoanId} {α₀ a : Lifetime}
+    (h : Env.SimInvariant D Δ Γ [] Ω) (hup : Ω.upConstraints = ∅)
+    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (ha : a ∈ Ω.hidden)
     (hne : a ≠ α₀) (hex : ¬ Ω.InsideFoldedHidingChain π α₀) : ¬ Ω.InsideFoldedHiding π a := by
   rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hm⟩
   exact hex ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf,
-    .inr ⟨a, hm, h.hiddenView_mem_chain_m103B hr ha hne⟩⟩
+    .inr ⟨a, hm, h.hiddenView_mem_chain_m103B hup hr ha hne⟩⟩
 
 /-- Proof-only (round m103B): **the hidden half of F′** — `Env.FksViewUnseen_m99B` for the hidden
     views only, in every frame. -/

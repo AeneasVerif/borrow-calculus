@@ -976,23 +976,29 @@ theorem Env.ArbContentXF_m431B.extendNA_m434B {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (h : Env.ArbContentXF_m431B D Δ Γ Ω p P₀ c c' P₁) (hr₁ : Read c P₁ v₁)
     (hnm : ∀ X S y, Rm = X ++ S → S ≠ [] → Read v₁ X y →
       ∀ (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty) (u₀ : Value),
-        y = .mutBorrow ℓ β₀ β' σ_0 σ u₀ → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → False) :
+        y = .mutBorrow ℓ β₀ β' σ_0 σ u₀ →
+        ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+          ∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) → False) :
     Env.ArbContentXF_m431B D Δ Γ Ω p P₀ c c' (P₁ ++ Rm) := by
-  intro R' S ℓ β₀ β' σ_0 σ u₀ u₀' hR hS hr hr' hh hp hch
+  intro R' S ℓ β₀ β' σ_0 σ u₀ u₀' hR hS hr hr' hcond
   rcases List.append_eq_append_iff.mp hR with ⟨a', hR', hRm⟩ | ⟨c'', hP₁, hS'⟩
   · subst hR'
     obtain ⟨m, hm, hmr⟩ := hr.split
     cases Read.det hm hr₁
-    exact (hnm a' S _ hRm hS hmr ℓ β₀ β' σ_0 σ u₀ rfl hh hp).elim
+    exact (hnm a' S _ hRm hS hmr ℓ β₀ β' σ_0 σ u₀ rfl
+      (hcond.imp (fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩)
+        (fun ⟨a, h1, h2, h3, _⟩ => ⟨a, h1, h2, h3⟩))).elim
   · cases c'' with
     | nil =>
         simp only [List.append_nil] at hP₁
         subst hP₁
         cases Read.det hr hr₁
         simp only [List.nil_append] at hS'
-        exact (hnm [] S _ (by simp [hS']) hS (.base rfl rfl) ℓ β₀ β' σ_0 σ u₀ rfl hh hp).elim
+        exact (hnm [] S _ (by simp [hS']) hS (.base rfl rfl) ℓ β₀ β' σ_0 σ u₀ rfl
+          (hcond.imp (fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩)
+            (fun ⟨a, h1, h2, h3, _⟩ => ⟨a, h1, h2, h3⟩))).elim
     | cons e c₁ =>
-        exact h R' (e :: c₁) ℓ β₀ β' σ_0 σ u₀ u₀' hP₁ (List.cons_ne_nil _ _) hr hr' hh hp hch
+        exact h R' (e :: c₁) ℓ β₀ β' σ_0 σ u₀ u₀' hP₁ (List.cons_ne_nil _ _) hr hr' hcond
 
 /-- Proof-only (round m434B): the value is a mutable borrow. -/
 def Value.IsMB_m434B (v : Value) : Prop :=
@@ -1131,7 +1137,9 @@ theorem Env.ExitWrapDRStepActC_m419I.of_wrapSegA_m434B {Δ : TyVarCtx} {Γ : BC.
     (hsm : v₁.SLPathFP Rm Pm) (hrC : Read v₁ Rm (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hnm : ∀ X S y, Rm = X ++ S → S ≠ [] → Read v₁ X y →
       ∀ (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty) (u₀ : Value),
-        y = .mutBorrow ℓ β₀ β' σ_0 σ u₀ → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → False)
+        y = .mutBorrow ℓ β₀ β' σ_0 σ u₀ →
+        ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+          ∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) → False)
     (hwv : v₁.toBC.WellFormed D Δ.toBC)
     (hfv : ∃ (Α'' : BC.LftSet) (ins : Bool),
       BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' ins v₁.toBC)
@@ -1249,6 +1257,7 @@ theorem Env.AnchorV_m434B.above_m543A {Γ : BC.LftCtx} {Ω : Env}
     (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {α : Option Lifetime} {α₀ : Lifetime}
     {pos : Nat} {P₁ T : PathElems} (hanc : Env.AnchorV_m434B Γ Ω α)
     (hle : BC.LftLe (Env.hctx Γ Ω) α (some α₀))
+    (hα₀ : α₀ ∈ Ω.hidden) (hαp : α₀ ∉ Env.prot Γ Ω)
     (hch : ¬ Ω.InsideFoldedHidingChain ⟨pos, P₁ ++ T⟩ α₀) :
     ∀ γ : Option Lifetime, BC.LftLe (Env.hctx Γ Ω) γ α →
       (∀ g, γ = some g → ¬ Env.HidNotAbove_m543A Ω pos P₁ g) → BC.LftDead (Env.hctx Γ Ω) γ := by
@@ -1263,7 +1272,7 @@ theorem Env.AnchorV_m434B.above_m543A {Γ : BC.LftCtx} {Ω : Env}
       exact hn g rfl ⟨hg, hna⟩
     obtain ⟨Pf, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, rfl, hrf, hgη⟩ := hab
     refine absurd ⟨⟨pos, Pf⟩, e, S ++ T, Tau, n, αs, τs, υs, ηs, ζ, φ, rfl, by simp, hrf, ?_⟩ hch
-    rcases Env.hctx_lftLe_hidden_chain hhw (BC.LftLe.trans hγ hle) hg with rfl | hc
+    rcases Env.hctx_lftLe_hidden_chain hhw (BC.LftLe.trans hγ hle) hg hα₀ hαp with rfl | hc
     · exact .inl hgη
     · exact .inr ⟨g, hgη, hc⟩
   · exact hanc γ hγ fun g hγg hgh => hh ⟨g, hγg, hgh⟩
@@ -1290,7 +1299,9 @@ theorem Env.ExitWrapDRStepActC_m419I.of_wrapReplA_m434B {Δ : TyVarCtx} {Γ : BC
     (hsm : v₁.SLPathFP Rm Pm) (hrC : Read v₁ Rm (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hnm : ∀ X S y, Rm = X ++ S → S ≠ [] → Read v₁ X y →
       ∀ (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty) (u₀ : Value),
-        y = .mutBorrow ℓ β₀ β' σ_0 σ u₀ → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → False)
+        y = .mutBorrow ℓ β₀ β' σ_0 σ u₀ →
+        ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+          ∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) → False)
     (hwv : v₁.toBC.WellFormed D Δ.toBC)
     (hfv : ∃ (Α'' : BC.LftSet) (ins : Bool),
       BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' ins v₁.toBC)
@@ -2124,7 +2135,9 @@ def Env.ArbWStuck_m531A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : 
     Read v₁ Rm (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     (∀ X S y, Rm = X ++ S → S ≠ [] → Read v₁ X y →
       ∀ (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty) (u₀ : Value),
-        y = .mutBorrow ℓ' β₀ β' σ_0 σ u₀ → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → False) →
+        y = .mutBorrow ℓ' β₀ β' σ_0 σ u₀ →
+        ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+          ∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) → False) →
     (∃ (Α'' : BC.LftSet) (ins : Bool),
       BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' ins (.mutBorrow α τ_p w.toBC)) →
     (∀ v₁', Write v₁ Rm (.deadMutBorrow none (.bot τ_p) (.bot τ_p) (.bot τ_p) (.bot τ_p)
@@ -2152,7 +2165,7 @@ theorem Env.ArbWStuck_m531A.stopDR {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
   have hnm := hsm.noMB_m458B hpre
   obtain ⟨Α'', ins'', hfC⟩ := (hsm.read_toBC hrC).forgettable_m362B hD hwv hf
   refine h Rm R₃ ℓ α₀ α τ_p_0 τ_p w hR hrC
-    (fun X S y hX hS hy ℓ' β₀ β' σ_0 σ u₀ he _ _ => hpre X S y hX hS hy ⟨_, _, _, _, _, _, he⟩)
+    (fun X S y hX hS hy ℓ' β₀ β' σ_0 σ u₀ he _ => hpre X S y hX hS hy ⟨_, _, _, _, _, _, he⟩)
     ⟨Α'', ins'', by simpa only [Value.toBC] using hfC⟩ fun v₁' hw => ?_
   have hrep := hsm.write_toBC hrC hw
   have hbto : (Value.deadMutBorrow none (.bot τ_p) (.bot τ_p) (.bot τ_p) (.bot τ_p)
@@ -2215,7 +2228,9 @@ def Env.ArbVStuck_m531A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : 
   ∀ (Rm R₃ : PathElems) (C : Value), R = Rm ++ R₃ → Read v₁ Rm C → C.IsLiveRes →
     (∀ X S y, Rm = X ++ S → S ≠ [] → Read v₁ X y →
       ∀ (ℓ' : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty) (u₀ : Value),
-        y = .mutBorrow ℓ' β₀ β' σ_0 σ u₀ → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → False) →
+        y = .mutBorrow ℓ' β₀ β' σ_0 σ u₀ →
+        ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+          ∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) → False) →
     (∃ Α'' : BC.LftSet, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' true C.toBC) →
     ∀ ρ : Lifetime, BC.LftLive (Env.hctx Γ Ω) ρ →
     (∀ v₁', Write v₁ Rm (.virtualMutLoan ρ ρ C C.toBC []) v₁' →
@@ -2458,32 +2473,40 @@ theorem Env.ArbContentCF_m423B.outermost_m531A {Γ : BC.LftCtx} {Ω : Env} {p : 
     ∀ (n : Nat) (R : PathElems), R.length < n → ¬ Env.ArbContentCF_m423B Γ Ω p P₁ c R →
       ∃ (R' S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty)
         (u₀ : Value), R = R' ++ S ∧ S ≠ [] ∧ Read c R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀) ∧
-        β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω ∧
-        ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀ ∧
+        ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω ∧
+            ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀) ∨
+          (∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω ∧
+            ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ a)) ∧
         Env.ArbContentCF_m423B Γ Ω p P₁ c R'
   | 0, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, R, hn, hcf => by
       classical
       have hex : ∃ (R' S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
           (σ_0 σ : BC.Ty) (u₀ : Value), R = R' ++ S ∧ S ≠ [] ∧
-          Read c R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀) ∧ β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω ∧
-          ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀ := by
+          Read c R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀) ∧
+          ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω ∧
+              ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀) ∨
+            (∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω ∧
+              ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ a)) := by
         by_contra hne
-        refine hcf fun R' S ℓ β₀ β' σ_0 σ u₀ hR hS hr hh hp => ?_
-        by_contra hi
-        exact hne ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, hh, hp, hi⟩
-      obtain ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, hh, hp, hi⟩ := hex
+        refine hcf fun R' S ℓ β₀ β' σ_0 σ u₀ hR hS hr => ?_
+        refine ⟨fun hh hp => ?_, fun a ha hh hp => ?_⟩
+        · by_contra hi
+          exact hne ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, .inl ⟨hh, hp, hi⟩⟩
+        · by_contra hi
+          exact hne ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, .inr ⟨a, ha, hh, hp, hi⟩⟩
+      obtain ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, hcond⟩ := hex
       by_cases hcf' : Env.ArbContentCF_m423B Γ Ω p P₁ c R'
-      · exact ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, hh, hp, hi, hcf'⟩
+      · exact ⟨R', S, ℓ, β₀, β', σ_0, σ, u₀, hR, hS, hr, hcond, hcf'⟩
       · have hlt : R'.length < n := by
           have hl := congrArg List.length hR
           simp only [List.length_append] at hl
           have hSl : 0 < S.length := List.length_pos_iff.mpr hS
           omega
-        obtain ⟨R'', S', ℓ', β₀', β'', σ_0', σ', u₀', hR', hS', hr', hh', hp', hi', hcf''⟩ :=
+        obtain ⟨R'', S', ℓ', β₀', β'', σ_0', σ', u₀', hR', hS', hr', hcond', hcf''⟩ :=
           Env.ArbContentCF_m423B.outermost_m531A n R' hlt hcf'
         refine ⟨R'', S' ++ S, ℓ', β₀', β'', σ_0', σ', u₀', by rw [hR, hR', List.append_assoc],
-          fun he => hS (List.append_eq_nil_iff.mp he).2, hr', hh', hp', hi', hcf''⟩
+          fun he => hS (List.append_eq_nil_iff.mp he).2, hr', hcond', hcf''⟩
 
 /-! ### Round m547A: the DEAD-GOOD route with hidden lifetimes hidden above (`HtA⁺`)
 
@@ -2498,152 +2521,234 @@ a lifetime `t` IS `t` (`t`'s chain is empty), which is then hidden above. -/
 
 /-- Proof-only (round m547A): **`g` is hidden by a fold read at a strict prefix of `⟨pos, P₁⟩` and
     its anchor chain is empty.** -/
-def Env.HidAboveNC_m547A (Ω : Env) (pos : Nat) (P₁ : PathElems) (g : Lifetime) : Prop :=
-  ¬ Env.HidNotAbove_m543A Ω pos P₁ g ∧ Env.chain Ω g = ∅
+def Env.HidAboveNC_m547A (Γ : BC.LftCtx) (Ω : Env) (pos : Nat) (P₁ : PathElems) (g : Lifetime) : Prop :=
+  ¬ Env.HidNotAbove_m543A Ω pos P₁ g ∧ Env.chain Ω g = ∅ ∧ g ∉ Env.prot Γ Ω
 
 /-- Proof-only (round m547A): **`HtA⁺`: every hidden lifetime of `τ` is hidden above `⟨pos, P₁⟩`
-    with an empty anchor chain** (`HtA` of round m543A, plus the chain clause). Hidden-free types
-    satisfy it. -/
-def Env.HtAp_m547A (Ω : Env) (pos : Nat) (P₁ : PathElems) (τ : BC.Ty) : Prop :=
-  ∀ g ∈ τ.lifetimes, g ∈ Ω.hidden → Env.HidAboveNC_m547A Ω pos P₁ g
+    with an empty anchor chain and unprotected, and no non-hidden lifetime is above an upward
+    constraint target.** -/
+def Env.HtAp_m547A (Γ : BC.LftCtx) (Ω : Env) (pos : Nat) (P₁ : PathElems) (τ : BC.Ty) : Prop :=
+  (∀ g ∈ τ.lifetimes, g ∈ Ω.hidden → Env.HidAboveNC_m547A Γ Ω pos P₁ g) ∧
+    (∀ g ∈ τ.lifetimes, g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g))
 
 /-- `HtA⁺` gives round m543A's `HtA`. -/
-theorem Env.HtAp_m547A.htA {Ω : Env} {pos : Nat} {P₁ : PathElems} {τ : BC.Ty}
-    (h : Env.HtAp_m547A Ω pos P₁ τ) : ∀ g ∈ τ.lifetimes, ¬ Env.HidNotAbove_m543A Ω pos P₁ g :=
-  fun g hg hn => (h g hg hn.1).1 hn
+theorem Env.HtAp_m547A.htA {Γ : BC.LftCtx} {Ω : Env} {pos : Nat} {P₁ : PathElems} {τ : BC.Ty}
+    (h : Env.HtAp_m547A Γ Ω pos P₁ τ) : ∀ g ∈ τ.lifetimes, ¬ Env.HidNotAbove_m543A Ω pos P₁ g :=
+  fun g hg hn => (h.1 g hg hn.1).1 hn
 
 /-- Proof-only (round m547A): **`IdxA⁺`: every hidden member of the index `Α` is hidden above
-    `⟨pos, P₁⟩` with an empty anchor chain.** A hidden-free index satisfies it. -/
-def Env.IdxAp_m547A (Ω : Env) (pos : Nat) (P₁ : PathElems) (Α : BC.LftSet) : Prop :=
-  ∀ g, some g ∈ Α → g ∈ Ω.hidden → Env.HidAboveNC_m547A Ω pos P₁ g
+    `⟨pos, P₁⟩` with an empty anchor chain and unprotected, and no non-hidden member is above an
+    upward constraint target.** -/
+def Env.IdxAp_m547A (Γ : BC.LftCtx) (Ω : Env) (pos : Nat) (P₁ : PathElems) (Α : BC.LftSet) : Prop :=
+  (∀ g, some g ∈ Α → g ∈ Ω.hidden → Env.HidAboveNC_m547A Γ Ω pos P₁ g) ∧
+    (∀ g, some g ∈ Α → g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g))
 
-/-- Proof-only (round m547A): **every hidden member of the index `Α` is below a hidden lifetime
-    satisfying `G`** in `Γ^Ω`. -/
+/-- Proof-only (round m547A): **every hidden member of the index `Α` is below an unprotected
+    hidden lifetime satisfying `G` in `Γ^Ω`, and no non-hidden member is above an upward constraint
+    target.** -/
 def Env.IdxBelow_m547A (Γ : BC.LftCtx) (Ω : Env) (G : Lifetime → Prop) (Α : BC.LftSet) : Prop :=
-  ∀ g, some g ∈ Α → g ∈ Ω.hidden →
-    ∃ t, G t ∧ t ∈ Ω.hidden ∧ BC.LftLe (Env.hctx Γ Ω) (some g) (some t)
+  (∀ g, some g ∈ Α → g ∈ Ω.hidden →
+    ∃ t, G t ∧ t ∈ Ω.hidden ∧ t ∉ Env.prot Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) (some g) (some t)) ∧
+    (∀ g, some g ∈ Α → g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g))
 
 namespace Env.IdxBelow_m547A
 
 theorem of_idx {Γ : BC.LftCtx} {Ω : Env} {G : Lifetime → Prop} {Α : BC.LftSet}
-    (h : ∀ g, some g ∈ Α → g ∈ Ω.hidden → G g) : Env.IdxBelow_m547A Γ Ω G Α :=
-  fun g hg hgh => ⟨g, h g hg hgh, hgh, .refl⟩
+    (h1 : ∀ g, some g ∈ Α → g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω)
+    (h2 : ∀ g, some g ∈ Α → g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) :
+    Env.IdxBelow_m547A Γ Ω G Α :=
+  ⟨fun g hg hgh => ⟨g, (h1 g hg hgh).1, hgh, (h1 g hg hgh).2, .refl⟩, h2⟩
 
-/-- A filter keeps the property (a hidden lifetime is below hidden ones only). -/
+/-- A filter keeps the property (`Env.hctx_lftLe_hidden_up`, `Env.hctx_lftLe_reflect`,
+    `Env.anchorTri_m431B`). -/
 theorem filterLe {Γ : BC.LftCtx} {Ω : Env} (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅)
-    {G : Lifetime → Prop} {Α : BC.LftSet} (h : Env.IdxBelow_m547A Γ Ω G Α) (α : Option Lifetime) :
+    (hup : Env.UpWf Γ Ω) {G : Lifetime → Prop} {Α : BC.LftSet} (h : Env.IdxBelow_m547A Γ Ω G Α)
+    (α : Option Lifetime) :
     Env.IdxBelow_m547A Γ Ω G (BC.LftSet.filterLe (Env.hctx Γ Ω) α Α) := by
-  intro g hg hgh
-  cases α with
-  | none => simp [BC.LftSet.filterLe] at hg
-  | some a =>
-      simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter, Option.some.injEq] at hg
-      obtain ⟨γ, ⟨-, -, b, hb, hγb⟩, rfl⟩ := hg
-      have hbh : b ∈ Ω.hidden := by
-        rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hgh with he | ⟨z, hz, hzh, -⟩
-        · cases he
-          exact hgh
-        · cases hz
-          exact hzh
-      obtain ⟨t, ht, hth, hbt⟩ := h b hb hbh
-      exact ⟨t, ht, hth, .trans hγb hbt⟩
+  have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := fun x hx hl => by
+    have hm : x ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, Finset.mem_union_left _ hl⟩
+    rw [hhw] at hm
+    exact Finset.notMem_empty x hm
+  refine ⟨fun g hg hgh => ?_, fun g hg hgn c hcu hcg => ?_⟩
+  · cases α with
+    | none => simp [BC.LftSet.filterLe] at hg
+    | some a =>
+        simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter, Option.some.injEq] at hg
+        obtain ⟨γ, ⟨-, -, b, hb, hγb⟩, rfl⟩ := hg
+        have hbh : b ∈ Ω.hidden := by
+          rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hgh with
+              he | ⟨z, hz, hzh, -⟩ | ⟨c, hcu, -, hcl, hcb⟩
+          · cases he
+            exact hgh
+          · cases hz
+            exact hzh
+          · rcases Env.hctx_lftLe_reflect hX hup hcb c.longer rfl hcl with ⟨y, hy, hyh⟩ | hleΓ
+            · cases hy
+              exact hyh
+            · by_contra hbn
+              exact h.2 b hb hbn c hcu hleΓ
+        obtain ⟨t, ht, hth, htp, hbt⟩ := h.1 b hb hbh
+        exact ⟨t, ht, hth, htp, .trans hγb hbt⟩
+  · cases α with
+    | none => simp [BC.LftSet.filterLe] at hg
+    | some a =>
+        simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter, Option.some.injEq] at hg
+        obtain ⟨γ, ⟨-, -, b, hb, hγb⟩, rfl⟩ := hg
+        have hγl : γ ∈ Γ.live := hcg.live (hup.1 c hcu).2
+        rcases Env.hctx_lftLe_reflect hX hup hγb γ rfl hγl with ⟨y, hy, hyh⟩ | hleΓ
+        · cases hy
+          obtain ⟨t, -, hth, htp, hbt⟩ := h.1 b hb hyh
+          rcases Env.anchorTri_m431B hhw (.trans hγb hbt) hth htp with hd | ⟨γ', he, hγh, -⟩
+          · exact hd.not_live ((Env.hctx_live_mem_iff Γ Ω γ).mpr (.inl hγl))
+          · obtain rfl := Option.some.inj he
+            exact hgn hγh
+        · by_cases hbh : b ∈ Ω.hidden
+          · exact hX b hbh (hleΓ.live hγl)
+          · exact h.2 b hb hbh c hcu (hcg.trans hleΓ)
 
-/-- Inserting a lifetime satisfying `G` when hidden keeps the property. -/
+/-- Inserting a lifetime satisfying `G` and unprotected when hidden, and avoiding upward targets
+    when non-hidden, keeps the property. -/
 theorem ins {Γ : BC.LftCtx} {Ω : Env} {G : Lifetime → Prop} {Α : BC.LftSet}
     (h : Env.IdxBelow_m547A Γ Ω G Α) {β : Option Lifetime}
-    (hβ : ∀ g, β = some g → g ∈ Ω.hidden → G g) :
+    (hβ1 : ∀ g, β = some g → g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω)
+    (hβ2 : ∀ g, β = some g → g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) :
     Env.IdxBelow_m547A Γ Ω G (insert β Α) := by
-  intro g hg hgh
-  rcases Finset.mem_insert.mp hg with he | hg
-  · exact ⟨g, hβ g he.symm hgh, hgh, .refl⟩
-  · exact h g hg hgh
+  refine ⟨fun g hg hgh => ?_, fun g hg hgn => ?_⟩
+  · rcases Finset.mem_insert.mp hg with he | hg
+    · exact ⟨g, (hβ1 g he.symm hgh).1, hgh, (hβ1 g he.symm hgh).2, .refl⟩
+    · exact h.1 g hg hgh
+  · rcases Finset.mem_insert.mp hg with he | hg
+    · exact hβ2 g he.symm hgn
+    · exact h.2 g hg hgn
 
 end Env.IdxBelow_m547A
 
-/-- **The lockstep segment's index keeps `Env.IdxBelow_m547A`** when the hidden lifetimes of its
-    target satisfy `G` (`hidFree_m431B`'s twin). -/
+/-- **The lockstep segment's index keeps `Env.IdxBelow_m547A`** when the lifetimes of its target
+    satisfy `G` (unprotected when hidden, avoiding upward targets when non-hidden). -/
 theorem Value.DrCongrL_m301B.idxBelow_m547A {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {G : Lifetime → Prop} {Α Α' : BC.LftSet}
-    {v : Value} {τ u : BC.Ty} {P : PathElems}
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω)
+    {G : Lifetime → Prop} {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.DrCongrL_m301B D Δ (Env.hctx Γ Ω) Α v τ P Α' u)
-    (hΑ : Env.IdxBelow_m547A Γ Ω G Α) (hτ : ∀ g ∈ τ.lifetimes, g ∈ Ω.hidden → G g) :
+    (hΑ : Env.IdxBelow_m547A Γ Ω G Α)
+    (hτ1 : ∀ g ∈ τ.lifetimes, g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω)
+    (hτ2 : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) :
     Env.IdxBelow_m547A Γ Ω G Α' := by
   induction h with
   | nil => exact hΑ
-  | box _ ih => exact ih hΑ fun g hg => hτ g (by simpa [BC.Ty.lifetimes] using hg)
+  | box _ ih =>
+      exact ih hΑ (fun g hg => hτ1 g (by simpa [BC.Ty.lifetimes] using hg))
+        (fun g hg => hτ2 g (by simpa [BC.Ty.lifetimes] using hg))
   | @mutBorrow Α _ _ _ α _ _ _ _ _ _ _ _ _ _ _ _ ih =>
-      exact ih (hΑ.filterLe hhw α) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
+      exact ih (hΑ.filterLe hhw hup α) (fun g hg => hτ1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hτ2 g (by simp [BC.Ty.lifetimes, hg]))
   | tuple _ hτi _ _ _ ih =>
-      refine ih hΑ fun g hg => hτ g ?_
-      simp only [BC.Ty.lifetimes]
-      exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτi, hg⟩)
+      refine ih hΑ (fun g hg => hτ1 g ?_) (fun g hg => hτ2 g ?_)
+      · simp only [BC.Ty.lifetimes]
+        exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτi, hg⟩)
+      · simp only [BC.Ty.lifetimes]
+        exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτi, hg⟩)
   | cons _ hτi _ _ _ _ _ _ ih =>
-      refine ih hΑ fun g hg => hτ g ?_
-      simp only [BC.Ty.lifetimes]
-      exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτi, hg⟩)
-  | fakeMutLoan _ _ ih => exact ih hΑ fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
-  | shrLoanHidden _ ih => exact ih hΑ hτ
+      refine ih hΑ (fun g hg => hτ1 g ?_) (fun g hg => hτ2 g ?_)
+      · simp only [BC.Ty.lifetimes]
+        exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτi, hg⟩)
+      · simp only [BC.Ty.lifetimes]
+        exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτi, hg⟩)
+  | fakeMutLoan _ _ ih =>
+      exact ih hΑ (fun g hg => hτ1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hτ2 g (by simp [BC.Ty.lifetimes, hg]))
+  | shrLoanHidden _ ih => exact ih hΑ hτ1 hτ2
   | @shrLoanVis Α _ _ _ β _ _ _ _ _ _ ih =>
-      refine ih (hΑ.ins ?_) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
-      rintro g rfl
-      exact hτ g (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
-  | fmlDead _ _ ih => exact ih hΑ hτ
+      refine ih (hΑ.ins ?_ ?_) (fun g hg => hτ1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hτ2 g (by simp [BC.Ty.lifetimes, hg]))
+      · rintro g rfl
+        exact hτ1 g (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+      · rintro g rfl
+        exact hτ2 g (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+  | fmlDead _ _ ih => exact ih hΑ hτ1 hτ2
   | @resLoan Α _ _ _ _ α _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih =>
-      exact ih (hΑ.filterLe hhw α) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
-  | iteThen _ _ ih => exact ih hΑ fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
-  | iteElse _ _ ih => exact ih hΑ fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
+      exact ih (hΑ.filterLe hhw hup α) (fun g hg => hτ1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hτ2 g (by simp [BC.Ty.lifetimes, hg]))
+  | iteThen _ _ ih =>
+      exact ih hΑ (fun g hg => hτ1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hτ2 g (by simp [BC.Ty.lifetimes, hg]))
+  | iteElse _ _ ih =>
+      exact ih hΑ (fun g hg => hτ1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hτ2 g (by simp [BC.Ty.lifetimes, hg]))
 
 /-- **A peel's index keeps `Env.IdxBelow_m547A`.** -/
 theorem BC.Ty.PeelR_m431B.idxBelow_m547A {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {G : Lifetime → Prop} {Α Α' : BC.LftSet} {u u' : BC.Ty}
     (h : BC.Ty.PeelR_m431B D Δ (Env.hctx Γ Ω) Α u Α' u')
-    (hΑ : Env.IdxBelow_m547A Γ Ω G Α) (hu : ∀ g ∈ u.lifetimes, g ∈ Ω.hidden → G g) :
+    (hΑ : Env.IdxBelow_m547A Γ Ω G Α)
+    (hu1 : ∀ g ∈ u.lifetimes, g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω)
+    (hu2 : ∀ g ∈ u.lifetimes, g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) :
     Env.IdxBelow_m547A Γ Ω G Α' := by
   induction h with
   | nil => exact hΑ
-  | mutLoan _ ih => exact ih hΑ fun g hg => hu g (by simp [BC.Ty.lifetimes, hg])
+  | mutLoan _ ih =>
+      exact ih hΑ (fun g hg => hu1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hu2 g (by simp [BC.Ty.lifetimes, hg]))
   | @shrLoan Α _ α _ _ _ ih =>
-      refine ih (hΑ.ins ?_) fun g hg => hu g (by simp [BC.Ty.lifetimes, hg])
-      rintro g rfl
-      exact hu g (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+      refine ih (hΑ.ins ?_ ?_) (fun g hg => hu1 g (by simp [BC.Ty.lifetimes, hg]))
+        (fun g hg => hu2 g (by simp [BC.Ty.lifetimes, hg]))
+      · rintro g rfl
+        exact hu1 g (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+      · rintro g rfl
+        exact hu2 g (by simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
   | resLoan _ _ _ _ _ _ ih =>
-      refine ih hΑ fun g hg => hu g ?_
-      simp only [BC.Ty.lifetimes, Finset.mem_union] at hg ⊢
-      tauto
+      refine ih hΑ (fun g hg => hu1 g ?_) (fun g hg => hu2 g ?_)
+      · simp only [BC.Ty.lifetimes, Finset.mem_union] at hg ⊢; tauto
+      · simp only [BC.Ty.lifetimes, Finset.mem_union] at hg ⊢; tauto
   | resBorrow _ _ ih =>
-      refine ih hΑ fun g hg => hu g ?_
-      simp only [BC.Ty.lifetimes, Finset.mem_union] at hg ⊢
-      tauto
+      refine ih hΑ (fun g hg => hu1 g ?_) (fun g hg => hu2 g ?_)
+      · simp only [BC.Ty.lifetimes, Finset.mem_union] at hg ⊢; tauto
+      · simp only [BC.Ty.lifetimes, Finset.mem_union] at hg ⊢; tauto
 
 /-- **The extended lockstep's index keeps `Env.IdxBelow_m547A`.** -/
 theorem Value.LockX_m431B.idxBelow_m547A {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {G : Lifetime → Prop} {Α Α' : BC.LftSet}
-    {v : Value} {τ u : BC.Ty} {P : PathElems}
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω)
+    {G : Lifetime → Prop} {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
     (h : Value.LockX_m431B D Δ (Env.hctx Γ Ω) Α v τ P Α' u)
-    (hΑ : Env.IdxBelow_m547A Γ Ω G Α) (hτ : ∀ g ∈ τ.lifetimes, g ∈ Ω.hidden → G g) :
+    (hΑ : Env.IdxBelow_m547A Γ Ω G Α)
+    (hτ1 : ∀ g ∈ τ.lifetimes, g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω)
+    (hτ2 : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) :
     Env.IdxBelow_m547A Γ Ω G Α' := by
   induction h with
-  | seg hc => exact hc.idxBelow_m547A hhw hΑ hτ
+  | seg hc => exact hc.idxBelow_m547A hhw hup hΑ hτ1 hτ2
   | peel hc _ hpe _ ih =>
-      have hu₁ : ∀ g ∈ _, g ∈ Ω.hidden → G g := fun g hg => hτ g (hc.target_lifetimes_m431B hg)
-      exact ih (hpe.idxBelow_m547A (hc.idxBelow_m547A hhw hΑ hτ) hu₁)
-        fun g hg => hu₁ g (hpe.lifetimes_sub hg)
+      have hu₁ : ∀ g ∈ _, g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω :=
+        fun g hg => hτ1 g (hc.target_lifetimes_m431B hg)
+      have hu₂ : ∀ g ∈ _, g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g) :=
+        fun g hg => hτ2 g (hc.target_lifetimes_m431B hg)
+      exact ih (hpe.idxBelow_m547A (hc.idxBelow_m547A hhw hup hΑ hτ1 hτ2) hu₁ hu₂)
+        (fun g hg => hu₁ g (hpe.lifetimes_sub hg))
+        (fun g hg => hu₂ g (hpe.lifetimes_sub hg))
   | joint hc _ _ hj _ ih =>
-      have hu₁ : ∀ g ∈ _, g ∈ Ω.hidden → G g := fun g hg => hτ g (hc.target_lifetimes_m431B hg)
-      exact ih (hc.idxBelow_m547A hhw hΑ hτ) fun g hg => hu₁ g (hj.lifetimes_sub hg)
+      have hu₁ : ∀ g ∈ _, g ∈ Ω.hidden → G g ∧ g ∉ Env.prot Γ Ω :=
+        fun g hg => hτ1 g (hc.target_lifetimes_m431B hg)
+      have hu₂ : ∀ g ∈ _, g ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g) :=
+        fun g hg => hτ2 g (hc.target_lifetimes_m431B hg)
+      exact ih (hc.idxBelow_m547A hhw hup hΑ hτ1 hτ2)
+        (fun g hg => hu₁ g (hj.lifetimes_sub hg))
+        (fun g hg => hu₂ g (hj.lifetimes_sub hg))
 
 /-- **IDX under `HtA⁺`: the filter below the view of a borrow outside every fold hiding its chain is
-    empty** (round m547A; `Env.filterLe_empty_m431B` with `Env.IdxBelow_m547A`): a live `γ ≤ view`
-    is hidden (`Env.anchorTri_m431B`), so is the index member above it, which is below a hidden
-    lifetime `t` hidden above with an empty chain, so `γ = t`, and `γ ≤ α₀` makes the borrow
-    IFHC. -/
+    empty** (round m547A; `Env.filterLe_empty_m431B` with `Env.IdxBelow_m547A`). -/
 theorem Env.filterLe_emptyH_m547A {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {pos : Nat} {P₁ : PathElems}
-    {Α : BC.LftSet} (hΑ : Env.IdxBelow_m547A Γ Ω (Env.HidAboveNC_m547A Ω pos P₁) Α)
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω)
+    {pos : Nat} {P₁ : PathElems}
+    {Α : BC.LftSet} (hΑ : Env.IdxBelow_m547A Γ Ω (Env.HidAboveNC_m547A Γ Ω pos P₁) Α)
     {α : Option Lifetime} (hv : Env.ViewUnprot_m431B Γ Ω α) {α₀ : Lifetime}
+    (hα₀ : α₀ ∈ Ω.hidden) (hαp : α₀ ∉ Env.prot Γ Ω)
     (hle : BC.LftLe (Env.hctx Γ Ω) α (some α₀)) {T : PathElems}
     (hch : ¬ Ω.InsideFoldedHidingChain ⟨pos, P₁ ++ T⟩ α₀) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) α Α = ∅ := by
+  have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := fun x hx hl => by
+    have hm : x ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, Finset.mem_union_left _ hl⟩
+    rw [hhw] at hm
+    exact Finset.notMem_empty x hm
   rcases hv with rfl | ⟨a, rfl, ha, hap⟩
   · rfl
   · ext g
@@ -2656,14 +2761,20 @@ theorem Env.filterLe_emptyH_m547A {Γ : BC.LftCtx} {Ω : Env}
       | emptyDead he' => cases he'
     · obtain rfl : γ = γ' := Option.some.inj he
       have hbh : b ∈ Ω.hidden := by
-        rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hγh with he | ⟨z, hz, hzh, -⟩
+        rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hγh with
+            he | ⟨z, hz, hzh, -⟩ | ⟨c, hcu, -, hcl, hcb⟩
         · cases he
           exact hγh
         · cases hz
           exact hzh
-      obtain ⟨t, ⟨hna, hct⟩, hth, hbt⟩ := hΑ b hb hbh
+        · rcases Env.hctx_lftLe_reflect hX hup hcb c.longer rfl hcl with ⟨y, hy, hyh⟩ | hleΓ
+          · cases hy
+            exact hyh
+          · by_contra hbn
+            exact hΑ.2 b hb hbn c hcu hleΓ
+      obtain ⟨t, ⟨hna, hct, -⟩, hth, htp, hbt⟩ := hΑ.1 b hb hbh
       have hγt : γ = t := by
-        rcases Env.hctx_lftLe_hidden_chain hhw (BC.LftLe.trans hγb hbt) hγh with h | h
+        rcases Env.hctx_lftLe_hidden_chain hhw (BC.LftLe.trans hγb hbt) hγh hth htp with h | h
         · exact h
         · rw [hct] at h
           simp at h
@@ -2676,18 +2787,15 @@ theorem Env.filterLe_emptyH_m547A {Γ : BC.LftCtx} {Ω : Env}
         exact hna ⟨hth, hn⟩
       obtain ⟨Pf, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, rfl, hrf, hgη⟩ := hab
       refine hch ⟨⟨pos, Pf⟩, e, S ++ T, Tau, n, αs, τs, υs, ηs, ζ, φ, rfl, by simp, hrf, ?_⟩
-      rcases Env.hctx_lftLe_hidden_chain hhw (BC.LftLe.trans hγa hle) hγh with h | hc
+      rcases Env.hctx_lftLe_hidden_chain hhw (BC.LftLe.trans hγa hle) hγh hα₀ hαp with h | hc
       · exact .inl (h ▸ hgη)
       · exact .inr ⟨γ, hgη, hc⟩
 
 /-- **R-XF's crossing fact under `HtA⁺`** (round m547A; `Env.ArbContentXF_m431B.of_lockstep` with
-    `Env.HtAp_m547A` in place of the hidden-free stored typing): a hidden-unprotected crossing off
-    every fold hiding its chain is passed by a congruence at a DEAD node (a region below its view is
-    dead or hidden, and a hidden one of the stored typing is hidden above,
-    `Env.AnchorV_m434B.above_m543A`), with its dead clause (DEAD-GOOD) and the filtered index empty
-    (`Env.filterLe_emptyH_m547A`). -/
+    `Env.HtAp_m547A` in place of the hidden-free stored typing). -/
 theorem Env.ArbContentXF_m431B.of_lockstepH_m547A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {p : Nat} {x : String}
     {root : Value} {P₁ : PathElems} {a : Option Lifetime} {τ_p₁ : BC.Ty} {β : Option Lifetime}
     {τ_f : BC.Ty} {c : Value} (hget : Ω.bindings[p]? = some (.named x, root))
     (hrK : Read root P₁ (.activatedResBorrow a τ_p₁ β τ_f c)) {Αc : BC.LftSet}
@@ -2695,11 +2803,11 @@ theorem Env.ArbContentXF_m431B.of_lockstepH_m547A {Δ : TyVarCtx} {Γ : BC.LftCt
     {R : PathElems}
     (hcong : Value.LockX_m431B D Δ.toBC (Env.hctx Γ Ω) Α c τ R Α' u)
     (hg : BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω) τ)
-    (hT : Env.HtAp_m547A Ω p P₁ τ) (hΑ : Env.IdxAp_m547A Ω p P₁ Α) {nd c' : Value}
+    (hT : Env.HtAp_m547A Γ Ω p P₁ τ) (hΑ : Env.IdxAp_m547A Γ Ω p P₁ Α) {nd c' : Value}
     (hw : Write c R nd c') (hs : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' nd.toBC u) :
     Env.ArbContentXF_m431B D Δ Γ Ω p P₁ c c' R := by
   have hl : Ω.lookup p = some root := by simp [Env.lookup, hget]
-  intro R' S ℓ β₀ β' σ_0 σ u₀ u₀' hR hS hr hr' hh hp hch G hG _
+  intro R' S ℓ β₀ β' σ_0 σ u₀ u₀' hR hS hr hr' hdisj G hG _
   subst hR
   have hlsS : (Value.mutBorrow ℓ β₀ β' σ_0 σ u₀).LoanSpineAlong false S :=
     Value.LoanSpineAlong.read_suffix R' (hcong.loanSpine false) hr
@@ -2725,19 +2833,34 @@ theorem Env.ArbContentXF_m431B.of_lockstepH_m547A {Δ : TyVarCtx} {Γ : BC.LftCt
       cases Read.det hrc' hr'
       have hreb := hin.rebuild hwch hs
       have hu₁ : u₁.lifetimes ⊆ τ.lifetimes := hL.target_lifetimes
-      have hΑ₂ : Env.IdxBelow_m547A Γ Ω (Env.HidAboveNC_m547A Ω p P₁) Α₂ :=
-        hpe.idxBelow_m547A (hL.idxBelow_m547A hhw.2.1 (.of_idx hΑ) hT) fun g hg => hT g (hu₁ hg)
+      have hΑ₂ : Env.IdxBelow_m547A Γ Ω (Env.HidAboveNC_m547A Γ Ω p P₁) Α₂ :=
+        hpe.idxBelow_m547A
+          (hL.idxBelow_m547A hhw.2.1 hup
+            (.of_idx (fun g hg hgh => ⟨hΑ.1 g hg hgh, (hΑ.1 g hg hgh).2.2⟩) hΑ.2)
+            (fun g hg hgh => ⟨hT.1 g hg hgh, (hT.1 g hg hgh).2.2⟩) hT.2)
+          (fun g hg hgh => ⟨hT.1 g (hu₁ hg) hgh, (hT.1 g (hu₁ hg) hgh).2.2⟩)
+          (fun g hg => hT.2 g (hu₁ hg))
       have hEX : EnvRead Ω ⟨p, P₁ ++ .loan :: R'⟩ (.mutBorrow ℓ β₀ β' σ_0 σ u₀) :=
         .base hl (hrK.append (Read.cons_iff.mpr ⟨c, rfl, hr⟩))
-      have hv := Env.viewUnprot_m431B hwf hhw hEX hh hp
-      rw [Env.filterLe_emptyH_m547A hhw.2.1 hΑ₂ hv hZle hch] at hreb
-      have hd := (Env.AnchorV_m434B.of_viewUnprot hhw.2.1 hv).above_m543A hhw.2.1 hZle hch γ hge
-        (by
-          rintro g rfl
-          exact hT.htA g ((hpe.lifetimes_sub.trans hu₁) (by
-            simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))
-      have hcl := hL.deadClause hpe hg hd
-      exact crossFact_deadGood_m431B hp' hcl hreb G hG
+      rcases hdisj with ⟨hh, hp, hch⟩ | ⟨a', rfl, hh, hp, hch⟩
+      · have hv := Env.viewUnprot_m431B hwf hhw hEX hh hp
+        rw [Env.filterLe_emptyH_m547A hhw.2.1 hup hΑ₂ hv hh hp hZle hch] at hreb
+        have hd := (Env.AnchorV_m434B.of_viewUnprot hhw.2.1 hv).above_m543A hhw.2.1 hZle hh hp hch γ hge
+          (by
+            rintro g rfl
+            exact hT.htA g ((hpe.lifetimes_sub.trans hu₁) (by
+              simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))
+        have hcl := hL.deadClause hpe hg hd
+        exact crossFact_deadGood_m431B hp' hcl hreb G hG
+      · have hv : Env.ViewUnprot_m431B Γ Ω (some a') := .inr ⟨a', rfl, hh, hp⟩
+        rw [Env.filterLe_emptyH_m547A hhw.2.1 hup hΑ₂ hv hh hp (.reflOld rfl) hch] at hreb
+        have hd := (Env.AnchorV_m434B.of_viewUnprot hhw.2.1 hv).above_m543A hhw.2.1 (.reflOld rfl) hh hp hch γ hge
+          (by
+            rintro g rfl
+            exact hT.htA g ((hpe.lifetimes_sub.trans hu₁) (by
+              simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))
+        have hcl := hL.deadClause hpe hg hd
+        exact crossFact_deadGood_m431B hp' hcl hreb G hG
 
 /-- Proof-only (round m434B): **what is left of a failing current-frame ARB-direct subject `M` when
     no AWc step is found** (R-XF's `Env.ArbCurResidueX_m431B`, narrowed): the activated reserved
@@ -2773,8 +2896,8 @@ def Env.ArbCurResidueS_m434B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     c.VisibleAlong P₂ ∧
     ((((¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
         ¬ Env.TrigGVis_m471B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) root P₁) ∨
-        ¬ Env.HtAp_m547A Ω π_b.pos P₁ (.mutBorrow β τ_f τ_p₁) ∨
-        ¬ Env.IdxAp_m547A Ω π_b.pos P₁
+        ¬ Env.HtAp_m547A (Γ.endLifetimes Alpha) Ω π_b.pos P₁ (.mutBorrow β τ_f τ_p₁) ∨
+        ¬ Env.IdxAp_m547A (Γ.endLifetimes Alpha) Ω π_b.pos P₁
           (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω) ∅ root P₁)) ∧
       ((∃ (R' S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
           (w : Value), P₂ = R' ++ S ∧ S ≠ [] ∧ Read c R' (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧

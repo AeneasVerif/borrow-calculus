@@ -27,8 +27,9 @@ namespace BorrowCheck.LLBCA
 def Env.CrossNonSubj_m230I (Γ : BC.LftCtx) (Ω : Env) (π : Path) : Prop :=
   ∀ (q : Path) (S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
     (σ_0 σ : BC.Ty) (u₀ : Value), π = q ++ S → S ≠ [] →
-    EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ u₀) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
-    Ω.InsideFoldedHidingChain q β₀
+    EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ u₀) →
+    (β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → Ω.InsideFoldedHidingChain q β₀) ∧
+    (∀ a, β' = some a → a ∈ Ω.hidden → a ∉ Env.prot Γ Ω → Ω.InsideFoldedHidingChain q a)
 
 
 private theorem lower_vav_getElem {Γ : BC.LftCtx} :

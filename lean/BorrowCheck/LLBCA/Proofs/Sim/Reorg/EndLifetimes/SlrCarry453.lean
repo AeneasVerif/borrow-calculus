@@ -191,7 +191,27 @@ theorem Env.EndKit_m196C.exitSlr_m453B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
       omega)
   exact ⟨hk.loansLandedOuter.updateCur_m350B hget hi hHid hanc',
     hk.promiseLandedOuter.updateCur_m350B hget hi hHid hanc', hks.1,
-    hk.fksViewHidUnprot.wrapBackCF_m230I hcore.visNS_m216A hww hhid hanc' hback hcf⟩
+    hk.fksViewHidUnprot.wrapBackCF_m230I hcore.visNS_m216A hww hhid hanc' hback hcf,
+    hk.curHiddenPinned2V.writeOfSub_m216A hget hrAll hwAll hhid hanc'
+      fun U ℓ' α₀' b' τ0 τp w hmU hal _ _ => by
+        exfalso
+        cases U with
+        | nil => cases Read.det (.base rfl rfl) hmU
+        | cons e U' =>
+            obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hmU
+            cases e with
+            | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hd
+            | loan =>
+                simp only [Value.childAt, Option.some.injEq] at hd
+                subst hd
+                cases U' with
+                | nil => cases Read.det (.base rfl rfl) hdU
+                | cons e' U'' =>
+                    exact hal ((Q ++ .field k' :: P) ++ [.loan]) e' U''
+                      (.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f) (by simp)
+                      (hwAll.readback.append (Read.cons_iff.mpr
+                        ⟨.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f, rfl,
+                          .base rfl rfl⟩)) (by simp [Value.PinBlocks])⟩
 
 /-! ### The current frame's anchor form -/
 

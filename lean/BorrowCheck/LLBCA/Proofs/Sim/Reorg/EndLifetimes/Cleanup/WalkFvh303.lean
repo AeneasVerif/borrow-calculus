@@ -64,23 +64,52 @@ theorem Env.FksViewHidUnprot_m112D.wrapAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hcross : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      ((Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀) ∨
+        (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ a)) →
       Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
-  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+  obtain ⟨hrπ, hwπ⟩ := Env.fieldNode_insert hk hr hw hrc hwP
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hne hnp
   rw [hK]
-  obtain ⟨q₀, w, -, hx₀, hnv₀, hIFH, -, -, htr⟩ :=
-    Call.wrapAt_back' hk hr hw hrc hwP hcross hx hnv
-  have hex₀ : ¬ Ω.InsideFoldedHidingChain q₀ α₀ :=
-    fun hi => hex (Env.InsideFoldedHidingChain.transport
-      (fun η hη => (hch α₀) ▸ hη) hIFH hi)
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
-  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
-  have hk₀ := hfv q₀ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hh₀ hnp₀ hne hex₀
-  exact htr (fun P₁ hq => ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩),
-    fun hI => hex₀ (by rw [hq]; exact hI.field0_m440B)⟩) _
-    (BC.Ctx.Le.kill_self _ _) hk₀
+  rcases Call.EnvWrite.insertBot_back hrπ hwπ hx with ⟨T', rfl, hx₀, hIFH, -⟩ |
+    ⟨hne', w, hx₀, hcase⟩
+  · have hnv₀ : ¬ Ω.VisiblePath ((⟨p, Q ++ .field k :: P⟩ : Path) ++ T') := by
+      have h₀ := Call.Env.not_visiblePath_field hr k (P ++ T')
+      change ¬ Ω.VisiblePath ⟨p, (Q ++ .field k :: P) ++ T'⟩
+      rw [List.append_assoc, List.cons_append]
+      exact h₀
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain _ y →
+        ¬ Ω.InsideFoldedHidingChain ((⟨p, Q ++ .field k :: P⟩ : Path) ++ T') y := fun y hex hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hIFH hi)
+    exact hfv _ ℓ α₀ a τ_p_0 τ_p w' hx₀ hnv₀ hne
+      (hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩))
+  · have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hwπ q hne').mpr hv)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hwπ q hne').mpr hb) hi)
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q a) :=
+      hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩)
+    have hk₀ := hfv q ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hne hnp₀
+    rcases hcase with rfl | ⟨P₂, hπ, hwr⟩
+    · exact hk₀
+    have htr : Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p := by
+      rcases Call.wrapAt_crossed hk hr hπ hx₀ hwr with ⟨P₁, rfl, hP, huP⟩ | hto
+      · refine hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP huP hwr ?_
+        rcases hnp₀ with ⟨hh₀, hnp', hex₀⟩ | ⟨hh₀, hnp', hex₀⟩
+        · exact .inl ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩), fun hI => hex₀ hI.field0_m440B⟩
+        · exact .inr ⟨a, rfl, Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩, fun hI => hex₀ hI.field0_m440B⟩
+      · intro G _ hG
+        unfold HasType at hG ⊢
+        rw [hto]
+        exact hG
+    exact htr _ (BC.Ctx.Le.kill_self _ _) hk₀
 
 /-- **The walk twin of `Env.FrozenKillStepsPreWrap.vmlAt` for F‴ₕ** (a VML leaf, by
     `EnvWrite.insertVml_back`): a borrow below the VML is the source's one `loan` up, with the same
@@ -100,15 +129,15 @@ theorem Env.FksViewHidUnprot_m112D.vmlAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Write w P₂ (.virtualMutLoan ρ ρ N τ_N []) w' →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      ((Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀) ∨
+        (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ a)) →
       Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
   obtain ⟨hrπ, hwπ⟩ := Env.fieldNode_insert hk hr hw hrc hwP
-  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hne hnp
   rw [hK]
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
-  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
   rcases EnvWrite.insertVml_back hrπ hwπ hx with ⟨T', rfl, hx₀, hIFH, -⟩ |
     ⟨hne', w, hx₀, hcase⟩
   · have hnv₀ : ¬ Ω.VisiblePath ((⟨p, Q ++ .field k :: P⟩ : Path) ++ T') := by
@@ -116,20 +145,31 @@ theorem Env.FksViewHidUnprot_m112D.vmlAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
       change ¬ Ω.VisiblePath ⟨p, (Q ++ .field k :: P) ++ T'⟩
       rw [List.append_assoc, List.cons_append]
       exact h₀
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, Q ++ .field k :: P⟩ : Path) ++ T') α₀ :=
-      fun hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
-    exact hfv _ ℓ α₀ a τ_p_0 τ_p w' hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain _ y →
+        ¬ Ω.InsideFoldedHidingChain ((⟨p, Q ++ .field k :: P⟩ : Path) ++ T') y := fun y hex hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hIFH hi)
+    exact hfv _ ℓ α₀ a τ_p_0 τ_p w' hx₀ hnv₀ hne
+      (hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩))
   · have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hwπ q hne').mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hwπ q hne').mpr hb) hi)
-    have hk₀ := hfv q ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q a) :=
+      hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩)
+    have hk₀ := hfv q ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hne hnp₀
     rcases hcase with rfl | ⟨P₂, hπ, hwr⟩
     · exact hk₀
     have htr : Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p := by
       rcases Call.wrapAt_crossed hk hr hπ hx₀ hwr with ⟨P₁, rfl, hP, huP⟩ | hto
-      · exact hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP huP hwr
-          ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩), fun hI => hex₀ hI.field0_m440B⟩
+      · refine hcross P₁ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP huP hwr ?_
+        rcases hnp₀ with ⟨hh₀, hnp', hex₀⟩ | ⟨hh₀, hnp', hex₀⟩
+        · exact .inl ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩), fun hI => hex₀ hI.field0_m440B⟩
+        · exact .inr ⟨a, rfl, Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩, fun hI => hex₀ hI.field0_m440B⟩
       · intro G _ hG
         unfold HasType at hG ⊢
         rw [hto]
@@ -152,23 +192,26 @@ theorem Env.FksViewHidUnprot_m112D.chainAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read (.adt T n false h τs vs ηs ζ φ) P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      ((Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀) ∨
+        (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ a)) →
       Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
-  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hne hnp
   rw [hK]
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
-  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
   rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ |
     ⟨S, hπ, hne', old, hold, hwo⟩
   · have hq : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨p, Q⟩ : Path) ++ (e :: S) :=
       fun e S hq => hd.1 (by subst hq; exact ⟨rfl, List.prefix_append _ _⟩)
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
-    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hh₀ hnp₀ hne hex₀
+    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hne
+      (hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩))
   · obtain ⟨S₀, w, hr₀, hf₀, hcase⟩ := hcorr S ℓ α₀ (some a) τ_p_0 τ_p w' hS
     have hx₀ : EnvRead Ω ((⟨p, Q⟩ : Path) ++ S₀) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
       EnvRead.append hr hr₀
@@ -192,21 +235,35 @@ theorem Env.FksViewHidUnprot_m112D.chainAt_m303I {Γ : BC.LftCtx} {Ω Ω' : Env}
         rw [hS']
         exact Env.InsideFoldedHiding.of_read hw.read_written hr'
           ⟨_, _, _, _, _, _, _, _, rfl, hβ⟩
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
-    have hk₀ := hfv _ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S) y →
+        ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) y := fun y hex hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hIFH hi)
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) a) :=
+      hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩)
+    have hk₀ := hfv _ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hne hnp₀
     rcases hcase with rfl | ⟨rfl, P₂, hP⟩
     · exact hk₀
-    · exact hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS
-        ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩), fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩ _
-        (BC.Ctx.Le.kill_self _ _) hk₀
+    · refine hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS ?_ _ (BC.Ctx.Le.kill_self _ _) hk₀
+      rcases hnp₀ with ⟨hh₀, hnp', hex₀⟩ | ⟨hh₀, hnp', hex₀⟩
+      · exact .inl ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩),
+          fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩
+      · exact .inr ⟨a, rfl, Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩,
+          fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩
   · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne' hold hwo
     have hq := Path.not_below_of_prefix_pwc hπ
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
-    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hh₀ hnp₀ hne hex₀
+    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hne
+      (hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩))
     unfold HasType at ht ⊢
     rw [hto']
     exact ht
@@ -223,23 +280,26 @@ theorem Env.FksViewHidUnprot_m112D.chainAtG_m428B {Γ : BC.LftCtx} {Ω Ω' : Env
       (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Read K' P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') →
-      Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀ →
+      ((Env.FksSubject Γ Ω ⟨p, Q⟩ α₀ ∧ ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ α₀) ∨
+        (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨p, Q ++ [.field 0]⟩ a)) →
       Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
-  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hne hnp
   rw [hK]
-  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
-  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
   rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ |
     ⟨S, hπ, hne', old, hold, hwo⟩
   · have hq : ∀ (e : PathElem) (S : PathElems), q ≠ (⟨p, Q⟩ : Path) ++ (e :: S) :=
       fun e S hq => hd.1 (by subst hq; exact ⟨rfl, List.prefix_append _ _⟩)
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
-    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hh₀ hnp₀ hne hex₀
+    exact hfv q ℓ α₀ a τ_p_0 τ_p w' hrE hnv₀ hne
+      (hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩))
   · obtain ⟨S₀, w, hr₀, hf₀, hcase⟩ := hcorr S ℓ α₀ (some a) τ_p_0 τ_p w' hS
     have hx₀ : EnvRead Ω ((⟨p, Q⟩ : Path) ++ S₀) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
       EnvRead.append hr hr₀
@@ -262,21 +322,35 @@ theorem Env.FksViewHidUnprot_m112D.chainAtG_m428B {Γ : BC.LftCtx} {Ω Ω' : Env
         rw [hS']
         exact Env.InsideFoldedHiding.of_read hw.read_written hr'
           ⟨_, _, _, _, _, _, _, _, rfl, hβ⟩
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
-    have hk₀ := hfv _ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S) y →
+        ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) y := fun y hex hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hIFH hi)
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ((⟨p, Q⟩ : Path) ++ S₀) a) :=
+      hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩)
+    have hk₀ := hfv _ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hne hnp₀
     rcases hcase with rfl | ⟨rfl, P₂, hP⟩
     · exact hk₀
-    · exact hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS
-        ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp₀⟩), fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩ _
-        (BC.Ctx.Le.kill_self _ _) hk₀
+    · refine hcross S₀ P₂ ℓ α₀ (some a) τ_p_0 τ_p w w' hP hr₀ hS ?_ _ (BC.Ctx.Le.kill_self _ _) hk₀
+      rcases hnp₀ with ⟨hh₀, hnp', hex₀⟩ | ⟨hh₀, hnp', hex₀⟩
+      · exact .inl ⟨.inl (Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩),
+          fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩
+      · exact .inr ⟨a, rfl, Finset.mem_sdiff.mpr ⟨hh₀, hnp'⟩,
+          fun hI => hex₀ (hI.field0_read_m440B hx₀)⟩
   · obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr hto hπ hne' hold hwo
     have hq := Path.not_below_of_prefix_pwc hπ
     have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
-    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
-      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hex hi => hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη)
         (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
-    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hh₀ hnp₀ hne hex₀
+    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w hold hnv₀ hne
+      (hnp.imp
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex α₀ hex⟩)
+        (fun ⟨hh', hnp', hex⟩ => ⟨by rwa [hh] at hh', by rwa [hP'] at hnp', htr_ex a hex⟩))
     unfold HasType at ht ⊢
     rw [hto']
     exact ht
@@ -318,7 +392,9 @@ theorem Env.FksViewHidUnprot_m112D.anchorAt_m307A {Γ : BC.LftCtx}
   exact hfv.chainAt_m303I hrE hwE Value.toBC_adtFolded_m307A hmc
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])) hh ha
     (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hS =>
-      hcr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ (.inr (.inr (.inl hS))))
+      hcr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂
+        (hS.elim (fun h1 => .inr (.inr (.inl h1)))
+          fun h2 => .inr (.inr (.inr (.inr (.inr h2))))))
 
 /-- **F‴ₕ across the rewrite of the field `k` of a walk anchor along `Pw`** (the common part of
     kinds (C), (R), (A) and ARL-LIFT): `anchorAt_m307A` with the correspondence of the field
@@ -357,7 +433,9 @@ theorem Env.PostWalkStepB.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → 
   exact hfv.wrapAt_m303I hk hrE hwE hrc hwP
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])) hh ha
     (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hS =>
-      htr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ (.inr (.inr (.inl hS))))
+      htr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂
+        (hS.elim (fun h1 => .inr (.inr (.inl h1)))
+          fun h2 => .inr (.inr (.inr (.inr (.inr h2))))))
 
 /-- **F‴ₕ across a VML leaf in a field of the anchor** (kind (V); `vmlAt_m303I`). -/
 theorem Env.PostWalkStepV.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env}
@@ -374,7 +452,9 @@ theorem Env.PostWalkStepV.fvh_m307A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → 
   exact hfv.vmlAt_m303I hk hrE hwE hrN hwP
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])) hh ha
     (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hS =>
-      htr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ (.inr (.inr (.inl hS))))
+      htr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂
+        (hS.elim (fun h1 => .inr (.inr (.inl h1)))
+          fun h2 => .inr (.inr (.inr (.inr (.inr h2))))))
 
 /-- **F‴ₕ across a chain** (kind (C); `fieldAt_m307A` with the raise's correspondence,
     `Value.RaiseWrap.mbCorr`, written at the loan-spine path `R` of the field). -/
@@ -468,7 +548,9 @@ theorem Env.PostWalkStepRD_m385I.fvh_m391A {Γ : BC.LftCtx} {Tr : Nat → Lifeti
   exact hfv.chainAtG_m428B (.base hl hrK) hrw.ends.1 (.base hl hwK rfl) hto hrw.mbCorr
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])) hh ha
     (fun P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hS =>
-      hcr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ (.inr (.inr (.inl hS))))
+      hcr P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂
+        (hS.elim (fun h1 => .inr (.inr (.inl h1)))
+          fun h2 => .inr (.inr (.inr (.inr (.inr h2))))))
 
 /-! ### The walk -/
 

@@ -35,14 +35,11 @@ theorem Env.RCarryF_m297A.of_folds_m297A {L : Finset Lifetime} {Ξ : LftCtx} {Ω
   intro k F _ h x
   have hanc : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors :=
     Env.anchors_mem_of_folds fun f hf' => (hf f).mp hf'
-  have hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden :=
-    Env.hidden_mem_of_folds fun f hf' => (hf f).mp hf'
   rw [hK]
   exact (hstep k _ _ (h x)).mono
     (fun α₀ a hP => by
       cases x with
-      | none => exact ⟨Env.reach_mono_of_anchors subset_rfl hanc hP.1,
-          List.mem_toFinset.mpr (hhid a (List.mem_toFinset.mp hP.2))⟩
+      | none => exact Env.reach_mono_of_anchors subset_rfl hanc hP
       | some y => exact ⟨hP.1, Env.reach_mono_of_anchors subset_rfl hanc hP.2⟩)
     (BC.Ctx.Le.refl _)
 

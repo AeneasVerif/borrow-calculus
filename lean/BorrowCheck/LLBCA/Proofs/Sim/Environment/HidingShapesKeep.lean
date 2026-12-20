@@ -42,7 +42,8 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (hrest : ∀ j, j ≠ i → Ω'.bindings[j]? = Ω.bindings[j]?)
     (hi : i < Ω.curFrame.bindings.length)
     (hLL : Env.LoansLandedHS_m65D D Γ Ω') (hPL : Env.PromiseLandedInvHS_m65D D Γ Ω')
-    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω')
+    (hpin2V : Env.CurHiddenPinned2V Γ Ω') :
     Env.SimInvariantEC_m68D D Δ Γ [] Ω' := by
   have hc : ∀ E : Env, Env.consAnonList [] E = E := Env.consAnonList_nil
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := hf.curLen
@@ -50,13 +51,14 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     ⟨hI.core, hI.closedCycles, hI.borrowDepAcyclic, hI.hiddenWf, hI.hiddenPinned, hI.pinnedLinks,
       hI.frozenKillSteps, hI.outerRevealedCovered, hI.anchorsContained, hI.varFrozen,
       hI.hiddenPinned2, hI.anchorsAcyclic, hI.frozenKillSteps2, hI.pmbAnchorsHidden,
-      hI.phiFoldExists, hI.outerProtForms, hI.frozenKillStepsRef, hI.hiddenWfHeld⟩
+      hI.phiFoldExists, hI.outerProtForms, hI.frozenKillStepsRef, hI.hiddenWfHeld,
+      hI.upWf, hI.curHiddenPinned2V, hI.heldHiddenPinned2V⟩
   have hno' := hf.simInvariantKeptNoP3 hno hrest (fun _ => False)
     (fun π' ℓ α₀ α τ_p_0 τ_p w' hpos _ hout _ _ => by
       have h1 : Ω'.curFrame.bindings.length ≤ π'.pos := hout
       rw [hlen, hpos] at h1
       exact absurd h1 (by omega))
-    (fun hle => absurd hi (by omega))
+    (fun hle => absurd hi (by omega)) (fun _ => hpin2V)
   have hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]? :=
     fun j hj => hrest j (by omega)
   have hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
@@ -65,23 +67,27 @@ theorem Env.RetargetFacts.keepsEC_cur_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   have hk2 : Env.FksViewKillProt D Δ Γ Ω := by simpa only [hc] using hI.fksViewKillProt
   have hk3 : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
     simpa only [hc] using hI.outerProtKillFormsH
+  have hU : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨_, _, rfl⟩ := hf.upd
+    rfl
   refine ⟨hno'.core, hno'.closedCycles, hno'.borrowDepAcyclic, hno'.hiddenWf,
     hno'.hiddenPinned, hno'.pinnedLinks, hno'.frozenKillSteps, hno'.outerRevealedCovered,
     hno'.anchorsContained, hno'.varFrozen, hno'.hiddenPinned2, hno'.anchorsAcyclic,
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_,
+    hno'.upWf, hno'.curHiddenPinned2V, Env.HeldHiddenPinned2V.nil Γ _⟩
   · rw [hc]
     exact hPL
   · rw [hc]
     exact hLL
   · rw [hc]
-    exact hk1.of_outerSame hlen hout hH hA
+    exact hk1.of_outerSame hlen hout hH hA hU
   · rw [hc]
-    exact hk2.of_outerSame hlen hout hH hA
+    exact hk2.of_outerSame hlen hout hH hA hU
   · rw [hc]
-    exact hk3.of_outerSame hlen hout hH hA
+    exact hk3.of_outerSame hlen hout hH hA hU
   · rw [hc]
     exact hfva
   · /- round m252B: `outer_unexposed` (a current-frame step: the outer bindings and the anchor
@@ -119,7 +125,11 @@ theorem Env.FoldDeadRightStep.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   have hre := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
   obtain ⟨ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, h⟩ := h
   obtain ⟨hr, hI', hrel⟩ := h.keepsEC_of_reorg_m75D hI hre
-    (fun r hr' => by simpa [Value.resFalseLoans] using hr') hfva
+    (fun r hr' => by simpa [Value.resFalseLoans] using hr')
+    (fun R ℓ' α₀' a τ_p_0' τ_p' w' hr => by
+      obtain ⟨R', hR', -⟩ := Value.MbFoldBack_m119D.dmbWrap_m119D.1 R ℓ' α₀' a τ_p_0' τ_p' w' hr
+      exact ⟨R', w', hR'⟩)
+    hfva
   exact ⟨hr, hI', hrel, hlt⟩
 
 /-! ## `wrapEC`, `wrapV`: WRAP-V-F -/
@@ -149,7 +159,14 @@ theorem Env.FoldWrapVStepEC_m72D.keepsEC_m77B {Mb : Value → Prop} {Δ : TyVarC
   have hrest : ∀ j, j ≠ i → (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => by
     rw [Env.bindings_update Ω i out hget]
     exact List.getElem?_set_ne (Ne.symm hj)
-  exact ⟨hr, hf.keepsEC_cur_m77B hI hrest hcur hs'.2.2.2.2.2.1 hs'.2.2.2.2.2.2 hfva, hrel⟩
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.virtualMutLoan ρ ρ N τ_N []) (Ω.update i out) :=
+    .base hl hwAll rfl
+  exact ⟨hr, hf.keepsEC_cur_m77B hI hrest hcur hs'.2.2.2.2.2.1 hs'.2.2.2.2.2.2.1 hfva
+    ((show Env.CurHiddenPinned2V Γ Ω by
+        simpa only [Env.consAnonList_nil] using hI.curHiddenPinned2V).writeBlocker hew
+      (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+      (fun a => by rw [hhid]) (fun p => by rw [hb.anchors_eq])), hrel⟩
 
 /-- **WRAP-V-F (with the scope conjunct) keeps the EC `sim_inv`, given `fks_view_all` of the
     target** (class `wrapV`, `Env.FoldWrapVStep₀`; any side condition). -/

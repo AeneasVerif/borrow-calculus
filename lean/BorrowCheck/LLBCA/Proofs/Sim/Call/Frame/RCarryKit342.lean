@@ -51,30 +51,41 @@ theorem Env.RCarryB_m342.trans_m342 {B : Finset Lifetime} {Ξ Ξ₁ Ξ₂ : LftC
 /-- **A step keeping the frames below the current one and the folds** (as a set), in the same
     context. -/
 theorem Env.RCarryF_m297A.of_folds_eq_m342 {L : Finset Lifetime} {Ξ : LftCtx} {Ω Ω' : Env}
-    (hout : Ω'.outFrames = Ω.outFrames) (hf : ∀ f, f ∈ Ω'.folds ↔ f ∈ Ω.folds) :
+    (hout : Ω'.outFrames = Ω.outFrames) (hf : ∀ f, f ∈ Ω'.folds ↔ f ∈ Ω.folds)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.RCarryF_m297A D Δ L Ξ Ω Ξ Ω' :=
   Env.RCarryF_m297A.of_outFrames hout
     (Call.Env.anchors_mem_of_folds fun f h => (hf f).mp h)
     (Call.Env.hidden_mem_of_folds fun f h => (hf f).mp h)
     (Env.hctx_le_of_anchors (Call.Env.hidden_mem_of_folds fun f h => (hf f).mp h)
-      (Call.Env.anchors_mem_of_folds fun f h => (hf f).mpr h))
+      (Call.Env.anchors_mem_of_folds fun f h => (hf f).mpr h)
+      (fun _ hc hsh hl hnh => .assum (Env.mem_hctx_constraints.mpr (.inr (.inr
+        ⟨hu.symm ▸ hc, Call.Env.hidden_mem_of_folds (fun f h => (hf f).mpr h) _ hsh, hl,
+          fun h => hnh (Call.Env.hidden_mem_of_folds (fun f h => (hf f).mp h) _ h)⟩)))))
 
 /-- **A step keeping the frames below the current one, the hidden lifetimes and the anchor pairs**
     (as sets), in the same context. -/
 theorem Env.RCarryF_m297A.of_hidAnc_m342 {L : Finset Lifetime} {Ξ : LftCtx} {Ω Ω' : Env}
     (hout : Ω'.outFrames = Ω.outFrames) (hh : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
-    (ha : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    (ha : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.RCarryF_m297A D Δ L Ξ Ω Ξ Ω' :=
   Env.RCarryF_m297A.of_outFrames hout (fun p hp => (ha p).mp hp) (fun a hx => (hh a).mp hx)
-    (Env.hctx_le_of_anchors (fun a hx => (hh a).mp hx) fun p hp => (ha p).mpr hp)
+    (Env.hctx_le_of_anchors (fun a hx => (hh a).mp hx) (fun p hp => (ha p).mpr hp)
+      (fun _ hc hsh hl hnh => .assum (Env.mem_hctx_constraints.mpr (.inr (.inr
+        ⟨hu.symm ▸ hc, (hh _).mpr hsh, hl, fun h => hnh ((hh _).mp h)⟩)))))
 
 /-- **A weaker context, the environment kept** (Reorg-Equiv, Reorg-AddConstraint,
     Reorg-FreshLifetime), the hidden lifetimes live in neither context. -/
 theorem Env.RCarryF_m297A.of_ctxLe_m342 {L : Finset Lifetime} {Ξ Ξ' : LftCtx} {Ω : Env}
     (hle : BC.Ctx.Le Ξ Ξ') (hX : ∀ x ∈ Ω.hidden, x ∉ Ξ.live)
-    (hX' : ∀ x ∈ Ω.hidden, x ∉ Ξ'.live) : Env.RCarryF_m297A D Δ L Ξ Ω Ξ' Ω :=
+    (hX' : ∀ x ∈ Ω.hidden, x ∉ Ξ'.live)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Ξ.live → c.longer ∈ Ξ'.live) :
+    Env.RCarryF_m297A D Δ L Ξ Ω Ξ' Ω :=
   Env.RCarryF_m297A.of_outFrames rfl (fun _ h => h) (fun _ h => h)
-    (Env.hctx_le (Call.BC.Ctx.Le.thaw_extend_mono hle (fun _ h => h) hX hX') fun _ _ h _ => .inl h)
+    (Env.hctx_le (Call.BC.Ctx.Le.thaw_extend_mono hle (fun _ h => h) hX hX') (fun _ _ h _ => .inl h)
+      (fun c hc hsh hl hnh => .assum (Env.mem_hctx_constraints.mpr (.inr (.inr
+        ⟨hc, hsh, hup_live c hc hl, hnh⟩)))))
 
 /-- **An injective renaming fixing the bound** (Reorg-SubstLifetimes, the reveal's
     normalization, the renaming of hidden lifetimes away). -/

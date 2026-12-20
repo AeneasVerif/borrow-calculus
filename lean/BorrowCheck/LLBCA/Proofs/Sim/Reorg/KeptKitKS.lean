@@ -107,9 +107,9 @@ theorem Env.OuterProtKillFormsH_m281I.form_of_keptFrom_m287A {Δ : TyVarCtx} {Γ
     (hA : Ω'.anchors = Ω.anchors) (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω'))
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     {π' : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
-    (hex : ¬ Ω'.InsideFoldedHidingChain π' α₀) (ho : Ω'.OutsideCurFrame π')
-    (hh : α₀ ∈ Ω'.hidden.toFinset) (hp : α₀ ∈ Env.prot Γ Ω')
-    (hfz : α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω') (ha : a ∈ Ω'.hidden.toFinset) (hne : a ≠ α₀)
+    (ho : Ω'.OutsideCurFrame π')
+    (ha : a ∈ Ω'.hidden.toFinset) (hp : a ∈ Env.prot Γ Ω')
+    (hfz : a ∉ Env.frz Γ Ω') (hne : a ≠ α₀)
     (hk : Env.KeptFrom Ω Ω' π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩) :
     HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p := by
   have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun p => by rw [hA]
@@ -118,10 +118,24 @@ theorem Env.OuterProtKillFormsH_m281I.form_of_keptFrom_m287A {Δ : TyVarCtx} {Γ
     exact Finset.Subset.antisymm
       (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [← hA]; exact hp)
       (Env.reach_mono_of_anchors subset_rfl fun p hp => by rw [hA]; exact hp)
-  obtain ⟨P, w, hread, hwP, hnvis, ho₀, hex₀⟩ := hk.srcGates_m193C hA hcur hex ho
-  have hform := hop ⟨π'.pos, P⟩ ℓ α₀ a τ_p_0 τ_p w hread hex₀ ho₀ hnvis
-    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp hh))) (hP ▸ hp) (hF ▸ hfz)
-    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp ha))) hne
+  obtain ⟨b, v, v', hsrc, _, P, w, hrP, hnP, hwP, -, -⟩ := hk
+  change w.toBC = w'.toBC at hwP
+  have hread : EnvRead Ω ⟨π'.pos, P⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
+    .base (by simp [Env.lookup, hsrc]) hrP
+  have hnvis : ¬ Ω.VisiblePath ⟨π'.pos, P⟩ := by
+    rintro ⟨x, u, hu, hvu⟩
+    change Ω.bindings[π'.pos]? = _ at hu
+    rw [hsrc] at hu
+    cases hu
+    rcases hnP with hn | hn
+    · cases hn
+    · exact hn hvu
+  have ho₀ : Ω.OutsideCurFrame ⟨π'.pos, P⟩ := by
+    unfold Env.OutsideCurFrame at ho ⊢
+    rw [← hcur]
+    exact ho
+  have hform := hop ⟨π'.pos, P⟩ ℓ α₀ a τ_p_0 τ_p w hread ho₀ hnvis
+    (List.mem_toFinset.mpr ((hH _).mp (List.mem_toFinset.mp ha))) (hP ▸ hp) (hF ▸ hfz) hne
   unfold HasType at hform ⊢
   rw [hwP] at hform
   exact hform.mono (hle.kill (some a))
@@ -172,13 +186,12 @@ def Env.PassRowsKS_m193C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω' 
   ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
     π'.pos = i → C π'.projs → Ω'.OutsideCurFrame π' →
     EnvRead Ω' π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') → ¬ Ω'.VisiblePath π' →
-    α₀ ∈ Ω'.hidden.toFinset →
-    (¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
+    (α₀ ∈ Ω'.hidden.toFinset → ¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Env.prot Γ Ω' →
+      α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w' τ_p) ∧
-    (a ∉ Ω'.hidden.toFinset → a ∉ Γ.frozen →
+    (α₀ ∈ Ω'.hidden.toFinset → a ∉ Ω'.hidden.toFinset → a ∉ Γ.frozen →
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p) ∧
-    (¬ Ω'.InsideFoldedHidingChain π' α₀ → α₀ ∈ Env.prot Γ Ω' → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω' →
-      a ∈ Ω'.hidden.toFinset → a ≠ α₀ →
+    (a ∈ Ω'.hidden.toFinset → a ∈ Env.prot Γ Ω' → a ∉ Env.frz Γ Ω' → a ≠ α₀ →
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some a)) ∅ w' τ_p)
 
 /-- **`Env.SimKitKS` across a rewrite of one binding `i`, the borrows of `i` off `C` kept**
@@ -235,20 +248,20 @@ theorem Env.SimKitKS.of_keptOne_m197A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · rw [Env.consAnonList_nil]
     intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz
     by_cases hC : π'.pos = i ∧ C π'.projs
-    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv hh).left hex hp hfz
+    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv).left hh hex hp hfz
     · exact hopK.form_of_keptFrom_m193C hH hA hle hcur hex ho hh hp hfz
         (hkeptAll π' ℓ α₀ (some a) τ_p_0 τ_p w' hC ho hr hnv)
   · rw [Env.consAnonList_nil]
     intro π' ℓ α₀ a τ_p_0 τ_p w' hr hnv ho hh hah haf
     by_cases hC : π'.pos = i ∧ C π'.projs
-    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv hh).2.1 hah haf
+    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv).2.1 hh hah haf
     · exact hfvK.form_of_keptFrom_m193C hH hle hcur ho hh hah haf
         (hkeptAll π' ℓ α₀ (some a) τ_p_0 τ_p w' hC ho hr hnv)
   · rw [Env.consAnonList_nil]
-    intro π' ℓ α₀ a τ_p_0 τ_p w' hr hex ho hnv hh hp hfz ha hne
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hr ho hnv ha hp hfz hne
     by_cases hC : π'.pos = i ∧ C π'.projs
-    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv hh).2.2 hex hp hfz ha hne
-    · exact hopH.form_of_keptFrom_m287A hH hA hle hcur hex ho hh hp hfz ha hne
+    · exact (hresK π' ℓ α₀ a τ_p_0 τ_p w' hC.left hC.right ho hr hnv).2.2 ha hp hfz hne
+    · exact hopH.form_of_keptFrom_m287A hH hA hle hcur ho ha hp hfz hne
         (hkeptAll π' ℓ α₀ (some a) τ_p_0 τ_p w' hC ho hr hnv)
 
 /-- A `⊥`-wrap is a spine-cutting node with no landing subject of its own. -/

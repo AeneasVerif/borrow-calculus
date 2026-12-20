@@ -677,12 +677,12 @@ theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω') (i : Nat) :
     Option.Rel (Value.EndLifetimes D (Γ.extend Ω.hidden [])) (Ω.lookup i) (Ω'.lookup i) := by
   have h := Env.EndLifetimes.iff_extend.mp h
-  have hlen := h.2.length_eq
+  have hlen := h.2.1.length_eq
   by_cases hi : i < Ω.bindings.length
   · have hi' : i < Ω'.bindings.length := by omega
     simp only [Env.lookup, List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi',
       Option.map_some]
-    exact .some (h.2.get hi hi').2
+    exact .some (h.2.1.get hi hi').2
   · have hi' : ¬ i < Ω'.bindings.length := by omega
     simp [Env.lookup, List.getElem?_eq_none (by omega : Ω.bindings.length ≤ i),
       List.getElem?_eq_none (by omega : Ω'.bindings.length ≤ i)]

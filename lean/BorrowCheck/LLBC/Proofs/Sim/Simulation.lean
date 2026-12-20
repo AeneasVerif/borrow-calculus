@@ -64,8 +64,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp hexp ih
   case «match» =>
     intros
-    rename_i hs hp hb hshared hfresh hρ hΓ_l hnil hreveal hr hbody hVV ih
-    exact CodeStatementCases.match_case hs hp hb hfresh hρ hΓ_l hnil hreveal hr ih
+    rename_i hs hp hb hshared hfresh hρ hU hΓ_l hnil hreveal hr hbody hVV ih
+    exact CodeStatementCases.match_case hs hp hb hfresh hρ hU hΓ_l hnil hreveal hr ih
   case matchVariants =>
     intros
     rename_i hs hp hb hr hbody hVV ih
@@ -89,8 +89,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hσ hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
-      hwDest hfinal ho hVV hVout ih
+      hbody hΓlive hΓfrz hΓmono hΓout hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest
+      hfDest hOverwriteDest hwDest hfinal ho hVV hVout ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -121,8 +121,12 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have hsDest : ExecutionState D Δ _ _ :=
-      ⟨hheld.1.popFrame.recontextualize hstate.1.tyVarsWf,
+    have hkf := Call.KeepsFrozen.of_callReturn (hΓ ▸ hΓfrz) (hΓ ▸ hΓmono)
+    have htyOut : TyVarCtx.WellFormed D Δ _ :=
+      hΓout ▸ hstate.1.tyVarsWf.of_keepsFrozen hkf
+        (Finset.Subset.antisymm Finset.inter_subset_right hkf.1)
+    have hsDest : ExecutionState D Δ _ (Env.consAnon _ (Env.popFrame _)) :=
+      ⟨hheld.1.popFrame.recontextualize htyOut,
         Env.ClosedCycles.popFrame hheld.2⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
     simp only [Capa.toLLBC] at hp_l
@@ -163,9 +167,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
   case callPtrBodyReturn =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl _ hσt hops hinputs hwfσ hcons hfresh hΓ hsub
-      hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
-      hOverwriteDest hwDest hfinal hr' ho hVV hVout ih
+    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+      hframe hbody hΓlive hΓfrz hΓmono hΓout hp hsubout hwout hoverFrame hmove hdrop hpop hpDest
+      hcDest hfDest hOverwriteDest hwDest hfinal hr' ho hVV hVout ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -200,8 +204,12 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hheld := (hmove.weak_preserves hstate_p).1
     subst hpop
     have hEnv_pop := hEnv_m.popFrame
-    have hsDest : ExecutionState D Δ _ _ :=
-      ⟨hheld.1.popFrame.recontextualize hstate₁.1.tyVarsWf,
+    have hkf := Call.KeepsFrozen.of_callReturn (hΓ ▸ hΓfrz) (hΓ ▸ hΓmono)
+    have htyOut : TyVarCtx.WellFormed D Δ _ :=
+      hΓout ▸ hstate₁.1.tyVarsWf.of_keepsFrozen hkf
+        (Finset.Subset.antisymm Finset.inter_subset_right hkf.1)
+    have hsDest : ExecutionState D Δ _ (Env.consAnon _ (Env.popFrame _)) :=
+      ⟨hheld.1.popFrame.recontextualize htyOut,
         Env.ClosedCycles.popFrame hheld.2⟩
     obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
     simp only [Capa.toLLBC] at hp_l
@@ -223,7 +231,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl hr'_l rfl
   case callPtrBodyStop =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl _ hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hstop hVV ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv

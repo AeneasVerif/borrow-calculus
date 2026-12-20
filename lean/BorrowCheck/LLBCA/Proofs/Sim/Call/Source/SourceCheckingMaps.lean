@@ -365,81 +365,78 @@ theorem layoutOrPending_trans {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
 /-- Fix an independently selected recursive checking map at the result
     boundary, without changing runtime data or its invariant. -/
 theorem SourceResult.recheck
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx} {Φ : Nat → Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l Ξ_bc Γ_rt : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved E : Env}
     {ν₀ ρ' : SymbolicId → SymbolicId} {imported S S' : Finset SymbolicId}
     {Out : Set BC.Outcome} {out : Outcome}
     (himport : sourceCallerSymbolicIds f_d σ saved ⊆ imported)
     (hρ' : PreparedCheckingMap (imported.image ν₀) S' ρ')
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported ∅ S Ξs E Out out) :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported ∅ S' Ξs E Out out := by
-  obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported ∅ S Ξ_bc Γ_rt E Out out) :
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported ∅ S' Ξ_bc Γ_rt E Out out := by
+  obtain ⟨ρ, hρ, hi, hf⟩ := h
   unfold SourceResult
-  simp only [Finset.image_empty, Finset.union_empty] at hρ hn ⊢
-  have hresult : Outcome.NamespaceResult ν₀ imported
-      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ'
-        (imported.image ν₀) ∅ Out o} out := by
-    cases out with
-    | outOfFuel => trivial
-    | abort => trivial
-    | state r Ξ E' =>
-        have hinv : Env.SimInvariant D Δ Ξ [] E' := hi.1
-        obtain ⟨μ, hμ, ha, o_s, hm, hr, hw⟩ := hn
-        cases o_s with
-        | state r_s Ξ_s Ω_s =>
-            obtain ⟨hr, hΞ, hΩ⟩ := hr
-            subst r_s
-            subst Ξ
-            obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
-            obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
-              hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbolicIds
-            have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
-                ((σ.applyTy a).substSymbolicIds ν₀).substSymbolicIds η =
-                  (σ.applyTy a).substSymbolicIds ν₀ := by
-              calc
-                _ = ((σ.applyTy a).substSymbolicIds ν₀).substSymbolicIds id := by
-                  apply BC.Ty.substSymbolicIds_congr
-                  intro s hs
-                  rw [BC.Ty.symbolicIds_substSymbolicIds] at hs
-                  obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
-                  apply hfixed
-                  apply Finset.mem_image.mpr
-                  refine ⟨t, himport (Finset.mem_union_right _ ?_), rfl⟩
-                  exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds)
-                    f_d.typeVars ∅ t).mpr (Or.inr ⟨a, ha, ht⟩)
-                _ = _ := BC.Ty.substSymbolicIds_id _
-            have hΩ' := layoutOrPending_substSymbolicIds hinv.core.wellFormedAndLive.declsWf
-              (actual_source_wellFormed hinv μ) hΩ η
-            rw [instantiate_source_env_checking_map σ ν₀ ν₀ ρ ρ' η
-              himages Ω_s hws hmap] at hΩ'
-            have hp' : PreparedSourceNamespace (imported.image ν₀) ∅
-                (Ω_s.substSymbolicIds ρ') := by
-              simp only [PreparedSourceNamespace, Finset.union_empty,
-                BC.Env.symbolicIds_substSymbolicIds]
-              apply Finset.disjoint_left.mpr
-              intro s hs hf
-              obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
-              exact hρ'.2.2 t hf
-            refine ⟨η ∘ μ, η.injective.comp hμ, ?_, .state r Ξ_s Ω_s,
-              hm, ⟨rfl, rfl, ?_⟩, ?_⟩
-            · intro s hs
-              change η (μ s) = ν₀ s
-              rw [ha s hs]
-              exact hfixed _ (Finset.mem_image.mpr ⟨s, hs, rfl⟩)
-            · simpa only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp] using hΩ'
-            · intro r' Ξ' Ω' he
-              cases he
-              exact ⟨hsig, hws, hp'⟩
-  refine ⟨ρ', hρ', ?_, hresult, hf⟩
+  simp only [Finset.image_empty, Finset.union_empty] at hρ hi ⊢
+  refine ⟨ρ', hρ', ?_, hf⟩
   cases out with
-    | outOfFuel => trivial
-    | abort => trivial
-    | state r Ξ E' =>
-        obtain ⟨μ, hm, ha, ho⟩ := hresult
-        exact ⟨hi.1, μ, hm, ho⟩
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Γ'_rt E' =>
+      obtain ⟨hinv, Γ'_bc, μ, hcons, hfep, hfrz, hfrz_sub, hiso, hval, hμ, ha,
+        o_s, hm, hr, hw⟩ := hi
+      cases o_s with
+      | state r_s Ξ_s Ω_s =>
+          obtain ⟨hr, hΞ, hΩ⟩ := hr
+          subst r_s
+          subst Γ'_bc
+          obtain ⟨hsig, hws, hp⟩ := hw r Ξ_s Ω_s rfl
+          obtain ⟨η, hmap, hfixed⟩ := checking_maps_permutation
+            hρ.1 hρ'.1 hρ.2.2 hρ'.2.2 Ω_s.symbolicIds
+          have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
+              ((σ.applyTy a).substSymbolicIds ν₀).substSymbolicIds η =
+                (σ.applyTy a).substSymbolicIds ν₀ := by
+            calc
+              _ = ((σ.applyTy a).substSymbolicIds ν₀).substSymbolicIds id := by
+                apply BC.Ty.substSymbolicIds_congr
+                intro s hs
+                rw [BC.Ty.symbolicIds_substSymbolicIds] at hs
+                obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+                apply hfixed
+                apply Finset.mem_image.mpr
+                refine ⟨t, himport (Finset.mem_union_right _ ?_), rfl⟩
+                exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds)
+                  f_d.typeVars ∅ t).mpr (Or.inr ⟨a, ha, ht⟩)
+              _ = _ := BC.Ty.substSymbolicIds_id _
+          have hΩ' := layoutOrPending_substSymbolicIds hinv.core.wellFormedAndLive.declsWf
+            (actual_source_wellFormed hinv μ) hΩ η
+          rw [instantiate_source_env_checking_map σ ν₀ ν₀ ρ ρ' η
+            himages Ω_s hws hmap] at hΩ'
+          have hp' : PreparedSourceNamespace (imported.image ν₀) ∅
+              (Ω_s.substSymbolicIds ρ') := by
+            simp only [PreparedSourceNamespace, Finset.union_empty,
+              BC.Env.symbolicIds_substSymbolicIds]
+            apply Finset.disjoint_left.mpr
+            intro s hs hf
+            obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
+            exact hρ'.2.2 t hf
+          have hval' : BC.Env.ValidLifetimes (liftContext Γ_bc Ξ_s σ.applyLft)
+              (E'.toBCWithSymbolicIds (η ∘ μ)) := by
+            simpa only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp] using
+              env_allValid_substSymbolicIds η hval
+          refine ⟨hinv, liftContext Γ_bc Ξ_s σ.applyLft, η ∘ μ, hcons, hfep, hfrz, hfrz_sub,
+            hiso, hval', η.injective.comp hμ, ?_, .state r Ξ_s Ω_s, hm, ⟨rfl, rfl, ?_⟩, ?_⟩
+          · intro s hs
+            change η (μ s) = ν₀ s
+            rw [ha s hs]
+            exact hfixed _ (Finset.mem_image.mpr ⟨s, hs, rfl⟩)
+          · simpa only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp] using hΩ'
+          · intro r' Ξ' Ω' he
+            cases he
+            exact ⟨hsig, hws, hp'⟩
 
 theorem SourceResult.of_checkingFamily
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx} {Φ : Nat → Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l Ξ_bc Γ_rt : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} (saved : Env) {E : Env}
     {ν₀ ρ₀ : SymbolicId → SymbolicId} {imported S : Finset SymbolicId}
     {Out C : Set BC.Outcome} {out : Outcome}
@@ -447,16 +444,16 @@ theorem SourceResult.of_checkingFamily
     (hν₀ : Function.Injective ν₀) (hρ₀ : Function.Injective ρ₀)
     (hC : ∀ o ∈ C, MappedSourceOutcome D f_d.tyVarCtx f_d id
       (fun Ω => Ω.substSymbolicIds ρ₀) Out o)
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported ∅ S Ξs E C out) :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported ∅ ∅ Ξs E Out out := by
-  obtain ⟨ρ, hρ, hi, hn, hf⟩ := h
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported ∅ S Ξ_bc Γ_rt E C out) :
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported ∅ ∅ Ξ_bc Γ_rt E Out out := by
+  obtain ⟨ρ, hρ, hi, hf⟩ := h
   have hcomp : PreparedCheckingMap (imported.image ν₀) ∅ (ρ ∘ ρ₀) := by
     refine ⟨hρ.1.comp hρ₀, ?_, fun s => hρ.2.2 (ρ₀ s)⟩
     intro s hs
     exact (Finset.notMem_empty s hs).elim
-  have hfamily : ∀ o, SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
+  have hfamily : ∀ o, SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ ρ
       (imported.image ν₀) ∅ C o →
-      SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ (ρ ∘ ρ₀)
+      SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ (ρ ∘ ρ₀)
         (imported.image ν₀) ∅ Out o := by
     intro o ho
     obtain ⟨q, hq, hactual, hqgood⟩ := ho
@@ -489,31 +486,26 @@ theorem SourceResult.of_checkingFamily
                 obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hs
                 exact hcomp.2.2 t hforbidden
   unfold SourceResult
-  simp only [Finset.image_empty, Finset.union_empty] at hi hn ⊢
-  refine ⟨ρ ∘ ρ₀, hcomp, outcome_sim_mono hi hfamily, ?_, hf⟩
-  cases out with
-  | outOfFuel => trivial
-  | abort => trivial
-  | state r Ξ E' =>
-      obtain ⟨μ, hm, ha, ho⟩ := hn
-      exact ⟨μ, hm, ha, hfamily _ ho⟩
+  simp only [Finset.image_empty, Finset.union_empty] at hi ⊢
+  exact ⟨ρ ∘ ρ₀, hcomp, hi.mono hfamily, hf⟩
 
 theorem SourceResult.sequence_exit
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx} {Φ : Nat → Finset Lifetime}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l Ξ_bc Γ_rt : BC.LftCtx}
+    {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {E : Env}
     {ν₀ : SymbolicId → SymbolicId} {imported K S : Finset SymbolicId}
     {Out : Set BC.Outcome} {cont : (o : BC.Outcome) → o ∈ Out → Set BC.Outcome}
     {out : Outcome}
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported K S Ξs E Out out)
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported K S Ξ_bc Γ_rt E Out out)
     (hn : ¬ out.isUnit)
     (hc : ∀ o (ho : o ∈ Out), (∀ Ξ Ω, o ≠ .state .unit Ξ Ω) → cont o ho = {o}) :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported K S Ξs E
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported K S Ξ_bc Γ_rt E
       (⋃ (p) (hp : p ∈ Out), cont p hp) out := by
-  obtain ⟨ρ, hρ, hi, hns, hf⟩ := h
+  obtain ⟨ρ, hρ, hi, hf⟩ := h
   have hmap (o : BC.Outcome) (hno : ∀ Ξ Ω, o ≠ .state .unit Ξ Ω)
-      (ho : SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
+      (ho : SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) Out o) :
-      SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
+      SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ ρ
         (imported.image ν₀) (K.image ν₀) (⋃ (p) (hp : p ∈ Out), cont p hp) o := by
     obtain ⟨p, hp, hr, hw⟩ := ho
     have hnp : ∀ Ξ Ω, p ≠ .state .unit Ξ Ω := by
@@ -527,24 +519,15 @@ theorem SourceResult.sequence_exit
     refine ⟨p, Set.mem_iUnion.mpr ⟨p, Set.mem_iUnion.mpr ⟨hp, ?_⟩⟩, hr, hw⟩
     rw [hc p hp hnp]
     exact Set.mem_singleton _
-  refine ⟨ρ, hρ, ?_, ?_, hf⟩
-  · cases out with
-    | outOfFuel => trivial
-    | abort => trivial
-    | state r Ξ E' =>
-        obtain ⟨hinv, μ, hm, ho⟩ := hi
-        refine ⟨hinv, μ, hm, hmap _ ?_ ho⟩
-        intro Ξ' Ω' he
-        cases he
-        exact hn ⟨Ξ, E', rfl⟩
-  · cases out with
-    | outOfFuel => trivial
-    | abort => trivial
-    | state r Ξ E' =>
-        obtain ⟨μ, hm, ha, ho⟩ := hns
-        refine ⟨μ, hm, ha, hmap _ ?_ ho⟩
-        intro Ξ' Ω' he
-        cases he
-        exact hn ⟨Ξ, E', rfl⟩
+  refine ⟨ρ, hρ, ?_, hf⟩
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Γ'_rt E' =>
+      obtain ⟨hinv, Γ'_bc, μ, hcons, hfep, hfrz, hfrz_sub, hiso, hval, hm, ha, ho⟩ := hi
+      refine ⟨hinv, Γ'_bc, μ, hcons, hfep, hfrz, hfrz_sub, hiso, hval, hm, ha, hmap _ ?_ ho⟩
+      intro Ξ' Ω' he
+      cases he
+      exact hn ⟨Γ'_rt, E', rfl⟩
 
 end BorrowCheck.LLBCA.Call

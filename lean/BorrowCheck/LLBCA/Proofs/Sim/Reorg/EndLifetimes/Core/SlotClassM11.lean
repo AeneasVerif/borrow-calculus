@@ -79,7 +79,7 @@ theorem ReorgEnd.KSClass.notFrozen_m11 {Γ : BC.LftCtx} {Ω t : Env} {π : Path}
   obtain ⟨hab, -⟩ := hc
   rcases hab with ha | ⟨-, ha⟩
   · exact absurd (List.mem_toFinset.mp (Finset.mem_sdiff.mp ha).1) hh
-  · exact fun hf => ha (Finset.mem_union_left _ hf)
+  · exact fun hf => ha.1 (Finset.mem_union_left _ hf)
 
 /-- **The cyclic-break row's residue for the class** (m11): at a step source of the phase, off a
     covered slot, for a class member whose initial lifetime is not hidden at the phase start,

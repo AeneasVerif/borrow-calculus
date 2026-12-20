@@ -789,10 +789,18 @@ inductive EnvElem where
   | frame : EnvElem
   deriving Inhabited
 
-/-- An LLBC^α environment: a list of bindings and frame delimiters. -/
+/-- An LLBC^α environment: a list of bindings and frame delimiters, together with
+    upward hidden constraints `Ω.up` (`η ≤ α` from hidden lifetimes to live lifetimes of `Γ`,
+    `doc/Proofs/llbca.typ`, § Environments). -/
 structure Env where
   elems : List EnvElem
+  upConstraints : Finset BC.LftConstraint := ∅
   deriving Inhabited
+
+/-- `Ω[up := U]`: replace the upward hidden constraints of `Ω` with `U`. -/
+@[typst "ewithup" [true, true] false]
+def Env.withUp (Ω : Env) (U : Finset BC.LftConstraint) : Env :=
+  { elems := Ω.elems, upConstraints := U }
 
 /-- `Ω.bindings`: the list of `(b, v)` pairs of `Ω`, frames dropped.
 
@@ -813,10 +821,12 @@ def Env.symbolicIds (Ω : Env) : Finset SymbolicId :=
 def Env.substSymbolicIds (σ : SymbolicId → SymbolicId) (Ω : Env) : Env :=
   ⟨Ω.elems.map fun
     | .binding binder v => .binding binder (v.substSymbolicIds σ)
-    | .frame => .frame⟩
+    | .frame => .frame,
+    Ω.upConstraints⟩
 
 /-- `Ω' = expand(s, b, Ω)`: symbolic value expansion lifted pointwise to the
-    bindings of an environment (`Value.Expand`); the frames are kept. -/
+    bindings of an environment (`Value.Expand`); the frames and upward hidden
+    constraints are kept. -/
 @[typst "jexpand" [true, true, true, true] false]
 def Env.Expand (s : SymbolicId) (b : Bool) (Ω Ω' : Env) : Prop :=
   List.Forall₂
@@ -824,18 +834,19 @@ def Env.Expand (s : SymbolicId) (b : Bool) (Ω Ω' : Env) : Prop :=
       (e = .frame ∧ e' = .frame) ∨
       ∃ binder v v', e = .binding binder v ∧ e' = .binding binder v' ∧
         Value.Expand s b v v')
-    Ω.elems Ω'.elems
+    Ω.elems Ω'.elems ∧
+  Ω'.upConstraints = Ω.upConstraints
 
 /-- `Ω_cur`: the prefix of `Ω` up to, and not including, its first `Frame` — the
     *current frame*. -/
 @[typst "ecurframe" [true] false]
 def Env.curFrame (Ω : Env) : Env :=
-  ⟨Ω.elems.takeWhile (fun e => match e with | .frame => false | _ => true)⟩
+  ⟨Ω.elems.takeWhile (fun e => match e with | .frame => false | _ => true), ∅⟩
 
 /-- `Ω_out`: the elements of `Ω` that follow its first `Frame`. -/
 @[typst "eoutframes" [true] false]
 def Env.outFrames (Ω : Env) : Env :=
-  ⟨(Ω.elems.dropWhile (fun e => match e with | .frame => false | _ => true)).drop 1⟩
+  ⟨(Ω.elems.dropWhile (fun e => match e with | .frame => false | _ => true)).drop 1, ∅⟩
 
 def Env.loans (Ω : Env) : List LoanId :=
   Ω.bindings.flatMap (fun (_, v) => v.loans)
@@ -895,25 +906,25 @@ def Env.updateElems : List EnvElem → Nat → Value → List EnvElem
 
 @[typst "eupdate" [true, true, true] false]
 def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
-  ⟨Env.updateElems env.elems i τ⟩
+  ⟨Env.updateElems env.elems i τ, env.upConstraints⟩
 
 /-- Prepend an anonymous binding `_ ↦ v` to the front of the environment. Used by the
     assignment rule, which moves the value being overwritten to a fresh anonymous binding. -/
 @[typst "epushanon" [true, true] false]
 def Env.pushAnon (env : Env) (v : Value) : Env :=
-  ⟨.binding .anon v :: env.elems⟩
+  ⟨.binding .anon v :: env.elems, env.upConstraints⟩
 
 /-- Prepend an anonymous binding `_ ↦ v` to the front of the environment.
     Used to *hold* intermediate operand results (e.g. tuple components) and by
     `WellFormedVal`. -/
 @[typst "econsanon" [true, true] false]
 def Env.consAnon (v : Value) (env : Env) : Env :=
-  ⟨.binding .anon v :: env.elems⟩
+  ⟨.binding .anon v :: env.elems, env.upConstraints⟩
 
 /-- Push a `Frame` on the environment: done when entering the body of a function. -/
 @[typst "epushframe" [true] false]
 def Env.pushFrame (env : Env) : Env :=
-  ⟨.frame :: env.elems⟩
+  ⟨.frame :: env.elems, env.upConstraints⟩
 
 /-- `Ω.popFrame`, on the element list: anonymize every binding of the current
     frame, then drop the `Frame` that closes it. -/
@@ -926,7 +937,7 @@ def Env.popFrameElems : List EnvElem → List EnvElem
     function. -/
 @[typst "epushcallframe" [true, true] false]
 def Env.pushCallFrame (Ω_c Ω : Env) : Env :=
-  ⟨Ω_c.elems ++ .frame :: Ω.elems⟩
+  ⟨Ω_c.elems ++ .frame :: Ω.elems, Ω_c.upConstraints ∪ Ω.upConstraints⟩
 
 /-- `Ω.popFrame`: leave the body of a function.
 
@@ -937,7 +948,7 @@ def Env.pushCallFrame (Ω_c Ω : Env) : Env :=
     evaluation). -/
 @[typst "epopframe" [true] false]
 def Env.popFrame (Ω : Env) : Env :=
-  ⟨Env.popFrameElems Ω.elems⟩
+  ⟨Env.popFrameElems Ω.elems, Ω.upConstraints⟩
 
 /-- Prepend a list of anonymous *held* bindings to the front of the environment (the head of the
     list ends up at position `0`). Used to thread the stack of intermediate operand results
@@ -949,8 +960,9 @@ def Env.consAnonList : List Value → Env → Env
 /-! ### DocGen annotations -/
 attribute [typst "eframe"] EnvElem.frame
 attribute [typst "ebinding" [true, true]] EnvElem.binding
-attribute [typst "llbcEnv" [true] false] Env.mk
+-- Note: `DocGen/ToTypst.lean` renders `Env.mk es _` directly as `es`.
 attribute [typst "llbcEnv" [true] false] Env.elems
+attribute [typst "eup" [false] false] Env.upConstraints
 attribute [typst "avlit" [true, true] true] Value.lit
 attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple

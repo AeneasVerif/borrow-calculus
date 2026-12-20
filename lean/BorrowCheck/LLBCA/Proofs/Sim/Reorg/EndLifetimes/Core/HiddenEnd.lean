@@ -315,6 +315,7 @@ structure Env.HiddenEndStep (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop where
   anchors : (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsDead Ξ) →
     (∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsContained Ξ) →
     ∀ b v, (b, v) ∈ Ω'.bindings → v.AnchorsDead Ξ
+  upEq : Ω'.upConstraints = Ω.upConstraints
 
 /-- A step keeps the contained fold anchors in `Ξ`. -/
 def Env.ContainedStep (Ξ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
@@ -340,6 +341,9 @@ theorem Env.HiddenEndStep.single {Ξ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {ol
     by_cases hb : PathElem.bot ∈ π.projs
     · exact .inl hb
     · exact .inr (hnd none (hr.anchorsDead_of_not_bot hb hall))) hall
+  upEq := by
+    cases hw with
+    | base _ _ hΩ => subst hΩ; rfl
 
 /-- A step writing one value in place keeps the contained fold anchors when the written value
     does. -/
@@ -392,6 +396,12 @@ theorem Env.HiddenEndStep.double {Ξ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π₀ 
     exact ⟨v, hp₀, hs₁.trans hs₀⟩
   anchors := fun hall hallC => hw₁.anchorsDead (.inr (hnew₁ hallC none))
     (hw₀.anchorsDead (.inr (hnew₀ hallC none)) hall)
+  upEq := by
+    cases hw₀ with
+    | base _ _ h₁ =>
+        subst h₁
+        cases hw₁ with
+        | base _ _ h₂ => subst h₂; rfl
 
 /-- A step writing two values keeps the contained fold anchors when both written values do. -/
 theorem Env.ContainedStep.double {Ξ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π₀ π₁ : Path}
@@ -485,6 +495,7 @@ theorem Env.HiddenEndStep.of_cyclicSetsEq {Ξ : BC.LftCtx} {Ω Ω' : Env}
     obtain ⟨v, hv, he⟩ := h.mem_bindings hp
     rw [← Value.anchorsDead_eraseCyclicSets, he, Value.anchorsDead_eraseCyclicSets]
     exact hall _ _ hv
+  upEq := h.upConstraints
 
 /-- An enlargement of the stored cyclic sets keeps the contained fold anchors. -/
 theorem Env.ContainedStep.of_cyclicSetsEq {Ξ : BC.LftCtx} {Ω Ω' : Env}
@@ -879,16 +890,52 @@ theorem Env.HiddenEndStep.hiddenWfEnd {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     obtain ⟨hah, hav⟩ := Finset.mem_inter.mp ha
     have h0 := hnamed x v hv
     exact Finset.notMem_empty a (h0 ▸ Finset.mem_inter.mpr ⟨hah, hsub hav⟩)
-  · rw [Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff)]
+  · rw [Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff) hs.upEq]
     exact hs.anchors hanc hcont
-  · rw [Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff)]
+  · rw [Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff) hs.upEq]
     exact hc hanc hcont
 
 /-- **P5.** A step keeping the hidden lifetimes and the anchor pairs up to permutation keeps
     `Γ^Ω`. -/
 theorem Env.HiddenEndStep.hctx_eq {Ξ Γ : BC.LftCtx} {Ω Ω' : Env} (hs : Env.HiddenEndStep Ξ Ω Ω') :
     Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-  Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff)
+  Env.hctx_congr (fun _ => hs.perm.mem_iff) (fun _ => hs.anchorsPerm.mem_iff) hs.upEq
+
+/-- A `HiddenEndStep` preserves `Env.UpWf`. -/
+theorem Env.HiddenEndStep.upWf {Ξ Γ : BC.LftCtx} {Ω Ω' : Env} (hs : Env.HiddenEndStep Ξ Ω Ω')
+    (h : Env.UpWf Γ Ω) : Env.UpWf Γ Ω' :=
+  h.congr (by rw [hs.upEq]) (fun _ hx => hs.perm.mem_iff.mpr hx)
+    (fun _ hp => hs.anchorsPerm.mem_iff.mp hp)
+    (fun x v' hb _ hβ => let ⟨v, hv, hsub⟩ := hs.named x v' hb; ⟨x, v, hv, hsub hβ⟩)
+
+/-- One `DirectReorgEnd` step preserves `Env.UpWf`. -/
+theorem DirectReorgEnd.upWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hstep : DirectReorgEnd D Δ Ξ Ω Ω') (h : Env.UpWf Γ Ω) : Env.UpWf Γ Ω' :=
+  (DirectReorgEnd.hiddenEndStep (K := Ξ) (fun _ => Iff.rfl) hstep).upWf h
+
+/-- One `DirectReorgEnd` step preserves `Env.UpWf Γ Ω ∧ ∀ c ∈ Ω.upConstraints, c.longer ∈ K.live`. -/
+theorem DirectReorgEnd.upWfPair {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ K : BC.LftCtx} {Ω Ω' : Env}
+    (hstep : DirectReorgEnd D Δ Ξ Ω Ω')
+    (h : Env.UpWf Γ Ω ∧ ∀ c ∈ Ω.upConstraints, c.longer ∈ K.live) :
+    Env.UpWf Γ Ω' ∧ ∀ c ∈ Ω'.upConstraints, c.longer ∈ K.live :=
+  have hs := DirectReorgEnd.hiddenEndStep (K := Ξ) (fun _ => Iff.rfl) hstep
+  ⟨hs.upWf h.1, fun c hc => h.2 c (hs.upEq ▸ hc)⟩
+
+/-- A `ReorgEnd` run preserves `Env.UpWf`. -/
+theorem ReorgEnd.upWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hstep : ReorgEnd D Δ Ξ Ω Ω') (h : Env.UpWf Γ Ω) : Env.UpWf Γ Ω' := by
+  induction hstep with
+  | refl => exact h
+  | tail _ hlast ih => exact hlast.upWf ih
+
+/-- A `ReorgEnd` run preserves `Env.UpWf Γ Ω ∧ ∀ c ∈ Ω.upConstraints, c.longer ∈ K.live`. -/
+theorem ReorgEnd.upWfPair {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ Γ K : BC.LftCtx} {Ω Ω' : Env}
+    (hstep : ReorgEnd D Δ Ξ Ω Ω')
+    (h : Env.UpWf Γ Ω ∧ ∀ c ∈ Ω.upConstraints, c.longer ∈ K.live) :
+    Env.UpWf Γ Ω' ∧ ∀ c ∈ Ω'.upConstraints, c.longer ∈ K.live := by
+  induction hstep with
+  | refl => exact h
+  | tail _ hlast ih => exact hlast.upWfPair ih
 
 /-- **P5 (`hidden` and `anchors` invariant along `jreorgend`).** The runtime steps of
     `Reorg-EndLifetimes` keep `Γ^Ω`, in every context `Ξ` and for every `Γ`. -/

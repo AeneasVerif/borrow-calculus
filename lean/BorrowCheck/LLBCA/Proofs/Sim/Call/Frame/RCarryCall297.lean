@@ -26,7 +26,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- **The reach-tracked carry of `Eval-Call-Body-Return`** (round m297A), from the body's, one
     frame deeper. -/
 theorem Env.RCarry_m297A.callBodyReturn_m297A {L L_b : Finset Lifetime}
-    {Γ Γ_e Γ_b : LftCtx} {Ω Ω_args Ω_e Ω_b₀ Ω_b Ω_r Ω'' : Env} {held : List Value}
+    {Γ Γ_out Γ_e Γ_b : LftCtx} {Ω Ω_args Ω_e Ω_b₀ Ω_b Ω_r Ω'' : Env} {held : List Value}
     (hargs_out : Ω_args.outFrames = Ω.outFrames)
     (hargs_hid : ∀ a ∈ (Env.consAnonList held Ω_args).hidden, a ∈ Ω.hidden)
     (he_out : Ω_e.outFrames = Ω_args)
@@ -40,23 +40,27 @@ theorem Env.RCarry_m297A.callBodyReturn_m297A {L L_b : Finset Lifetime}
       ∃ Φ_b : Nat → Finset Lifetime, (∀ k, Φ_b k ⊆ L_b) ∧
         Env.TrackedUnexposedR_m210C D (fun _ => L_b) Φ_b Ω_e ∧
         ∀ k a, a ∈ L → a ∉ Φ k → a ∈ L_b ∧ a ∉ Φ_b (k + 1))
-    (hreturn : BC.Ctx.Le Γ_b Γ)
+    (hreturn : BC.Ctx.Le Γ_b Γ_out)
     (hrest_out : Ω_b.outFrames.afterCurFrame = Ω_b₀.outFrames.afterCurFrame)
     (hrest_hid : Ω_b.hidden = Ω_b₀.hidden)
     (hr_out : Ω_r.outFrames = Ω_b.outFrames)
     (hfin_out : Ω''.outFrames = Ω_r.popFrame.outFrames)
     (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b.hidden)
-    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live)
-    (hfin_anc : ∀ p, p ∈ Ω''.anchors ↔ p ∈ Ω_b₀.anchors) :
-    Env.RCarry_m297A D Δ L Γ Ω Γ Ω'' := by
+    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ_out.live)
+    (hfin_anc : ∀ p, p ∈ Ω''.anchors ↔ p ∈ Ω_b₀.anchors)
+    (he_up : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Γ.thaw.live →
+      c.longer ∉ Ω.hidden → BC.LftLe (Env.hctx Γ_e.thaw Ω_e) (some c.shorter) (some c.longer))
+    (hfin_up : ∀ c ∈ Ω_b₀.upConstraints, c.shorter ∈ Ω_b₀.hidden → c.longer ∈ Γ_b.thaw.live →
+      c.longer ∉ Ω_b₀.hidden → BC.LftLe (Env.hctx Γ_out.thaw Ω'') (some c.shorter) (some c.longer)) :
+    Env.RCarry_m297A D Δ L Γ Ω Γ_out Ω'' := by
   have hfin : Ω''.outFrames = Ω_b₀.outFrames.outFrames := by
     rw [hfin_out, popFrame_outFrames, hr_out, Env.outFrames_eq_of_afterCurFrame hrest_out]
   have hle_e : BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ_e.thaw Ω_e) :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha)) he_live
-      he_live') fun ζ η h _ => .inl ((he_anc (ζ, η)).mpr h)
-  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω'') :=
+      he_live') (fun ζ η h _ => .inl ((he_anc (ζ, η)).mpr h)) he_up
+  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ_out.thaw Ω'') :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
-      hfin_live hfin_live') fun ζ η h _ => .inl ((hfin_anc (ζ, η)).mpr h)
+      hfin_live hfin_live') (fun ζ η h _ => .inl ((hfin_anc (ζ, η)).mpr h)) hfin_up
   intro Φ hΦ hRΦ k F hF h
   obtain ⟨Φ_b, hΦ_b, hR_b, hsh⟩ := hR Φ hΦ hRΦ
   have hF_b : F ⊆ L_b \ Φ_b (k + 1) := fun a ha => by

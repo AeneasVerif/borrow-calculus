@@ -81,7 +81,9 @@ theorem fold_pass_chainSFF_m533B {Γ : BC.LftCtx} {γs : List Lifetime} (hh : Hi
       ∀ {Ω : Env} {x : String} {root : Value} {P : PathElems} {T : String} {n : Nat}
         {αs : List (Option Lifetime)} {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
         {ηs : List Lifetime} {φ : Bool} {k : Nat} {T_d : BC.TypeDecl},
-      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → Env.DeadVisiblePinnedP A Ω →
+      Env.SimInvariant D Δ (hideBase Γ γs) [] Ω →
+      (∀ c ∈ Ω.upConstraints, c.longer ∉ γs) →
+      Env.DeadVisiblePinnedP A Ω →
       (∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) →
       (∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
         (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a) →
@@ -117,7 +119,7 @@ theorem fold_pass_chainSFF_m533B {Γ : BC.LftCtx} {γs : List Lifetime} (hh : Hi
   intro f τ rest hch
   induction hch with
   | @leaf f τ Q β τ'_p τ'_c hQ hst =>
-      intro Ω x root P T n αs θ τs vs ηs φ k T_d hinv hdvp _ _ _ hcur hget hrr hpa hpin hP hK
+      intro Ω x root P T n αs θ τs vs ηs φ k T_d hinv _ hdvp _ _ _ hcur hget hrr hpa hpin hP hK
         hf hT hk hτ hΑ hτok
       subst hτ
       have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
@@ -156,7 +158,7 @@ theorem fold_pass_chainSFF_m533B {Γ : BC.LftCtx} {γs : List Lifetime} (hh : Hi
         exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)
   | @step f τ R S k₁ T₁ n₁ αs₁ αs₁' θ₁ τs₁ τs₁' vs₁ ηs₁ φ₁ f₁ T_d₁ hR hK₁ hst' hf₁ hT₁ hns hk₁
       _ ih =>
-      intro Ω x root P T n αs θ τs vs ηs φ k T_d hinv hdvp hAh hAr hnp hcur hget hrr hpa hpin
+      intro Ω x root P T n αs θ τs vs ηs φ k T_d hinv hγ_up hdvp hAh hAr hnp hcur hget hrr hpa hpin
         hP hK hf hT hk hτ hΑ hτok
       subst hτ
       obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
@@ -238,10 +240,11 @@ theorem fold_pass_chainSFF_m533B {Γ : BC.LftCtx} {γs : List Lifetime} (hh : Hi
       have hupper : ∀ y ∈ (Value.adt T₁ n₁ false (some (αs₁', θ₁)) τs₁' vs₁ ηs₁ none φ₁).toBC.lifetimes,
           ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) :=
         fun y hy => hτok y (hst'.lifetimes_subset hy)
-      have hτok₁ := Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfoldsK hupper
-        hk₁
+      have hτok₁ := Env.foldPass_fieldType_not_normBad hh hhw (hcons ▸ hinv.upWf) hγ_up
+        (hAr α₀ hA) hnp haα hfoldsK hupper hk₁
       rw [← hΘ₁] at hτok₁ hΑ₁
-      rcases ih hstep₁.2.1 hstep₁.2.2.2.1 hAh₁ hAr₁ hnp₁ hcur₁ hget₁ hrr₁ hpa₁ hpin₁ hP₁ hrK₁ hf₁
+      rcases ih hstep₁.2.1 (by simpa only [Env.upConstraints_update] using hγ_up)
+          hstep₁.2.2.2.1 hAh₁ hAr₁ hnp₁ hcur₁ hget₁ hrr₁ hpa₁ hpin₁ hP₁ hrK₁ hf₁
           hT₁ hk₁ rfl hΑ₁ hτok₁ with
         ⟨Ω₂, hstep₂, hF₂, hrl₂, hmb₂, hrest⟩ | ⟨Ω₂, hstep₂, hF₂, hrl₂, hmb₂⟩
       · refine .inl ⟨Ω₂, (hstep₁.trans hstep₂).withFF_m503A fun h => hF₂ (hF₁ h),

@@ -5,6 +5,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UpIsolated
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbCallReadyDefs
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.SymbolicInterfaces
@@ -88,43 +90,77 @@ Counted borrow-dependency acyclicity is part of the simulation invariant at
 both endpoints, including intermediate states in mutual statement/block
 recursion. -/
 
-/-- What an LLBC^α outcome must satisfy to simulate a BC outcome set. -/
+/-- What an LLBC^α outcome must satisfy to simulate a BC outcome set: the runtime
+    lifetime context `Γ'_l` conservatively extends some BC outcome's context `Γ'_bc`
+    with matching frozen lifetimes, isolated upward hidden constraints, and valid BC lifetimes. -/
 def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
     Outcome → Prop
   | .outOfFuel => True
   | .abort => True
-  | .state r Γ' Ω' =>
-      Env.SimInvariant D Δ Γ' [] Ω' ∧
-      ∃ σ' : SymbolicId → SymbolicId, Function.Injective σ' ∧
-        BC.Outcome.state r Γ' (Ω'.toBCWithSymbolicIds σ') ∈ Out
+  | .state r Γ'_l Ω' =>
+      Env.SimInvariant D Δ Γ'_l [] Ω' ∧
+      ∃ (Γ'_bc : LftCtx) (σ' : SymbolicId → SymbolicId),
+        BC.LftCtx.ConservativeExt Γ'_bc Γ'_l ∧
+        Γ'_l.frozen = Γ'_bc.frozen ∧
+        Env.UpIsolated Γ'_bc Γ'_l Ω' ∧
+        BC.Env.ValidLifetimes Γ'_bc (Ω'.toBCWithSymbolicIds σ') ∧
+        Function.Injective σ' ∧
+        BC.Outcome.state r Γ'_bc (Ω'.toBCWithSymbolicIds σ') ∈ Out
 
-/-- Statement simulation at one injective input namespace and fuel `n`. -/
-def StmtSimWithSymbolicIds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+/-- Outcome simulation relative to an entry pair `(Γ_bc, Γ_l)`, additionally tracking
+    `BC.LftCtx.FrozenElimPreserved Γ_bc Γ_l Γ'_bc Γ'_l` (for nested callee returns where
+    `Γ_l.frozen` may include caller-eliminated lifetimes). -/
+def Outcome.SimFrom (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx)
+    (Out : Set BC.Outcome) : Outcome → Prop
+  | .outOfFuel => True
+  | .abort => True
+  | .state r Γ'_l Ω' =>
+      Env.SimInvariant D Δ Γ'_l [] Ω' ∧
+      ∃ (Γ'_bc : LftCtx) (σ' : SymbolicId → SymbolicId),
+        BC.LftCtx.ConservativeExt Γ'_bc Γ'_l ∧
+        BC.LftCtx.FrozenElimPreserved Γ_bc Γ_l Γ'_bc Γ'_l ∧
+        Env.UpIsolated Γ'_bc Γ'_l Ω' ∧
+        BC.Env.ValidLifetimes Γ'_bc (Ω'.toBCWithSymbolicIds σ') ∧
+        Function.Injective σ' ∧
+        BC.Outcome.state r Γ'_bc (Ω'.toBCWithSymbolicIds σ') ∈ Out
+
+/-- Statement simulation at one injective input namespace and fuel `n`, with decoupled
+    BC and runtime lifetime contexts `(Γ_bc, Γ_l)`. -/
+def StmtSimWithSymbolicIds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx) (n : Nat)
     (ν : SymbolicId → SymbolicId) (Ω : Env) (s : Statement) : Prop :=
   Function.Injective ν →
-  Env.SimInvariant D Δ Γ [] Ω →
+  BC.LftCtx.ConservativeExt Γ_bc Γ_l →
+  Γ_l.frozen = Γ_bc.frozen →
+  Env.UpIsolated Γ_bc Γ_l Ω →
+  BC.Env.ValidLifetimes Γ_bc (Ω.toBCWithSymbolicIds ν) →
+  Env.SimInvariant D Δ Γ_l [] Ω →
   ∀ Out : Set BC.Outcome,
-    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (statementWithSymbolicIds ν s) Out →
-    ∃ out : Outcome, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
+    BC.EvalStmt D Δ.toBC Γ_bc (Ω.toBCWithSymbolicIds ν) (statementWithSymbolicIds ν s) Out →
+    ∃ out : Outcome, EvalStmt D Δ Γ_l Ω n s out ∧ Outcome.Sim D Δ Out out
 
-/-- Block simulation at one injective input namespace and fuel `n`. -/
-def BlockSimWithSymbolicIds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+/-- Block simulation at one injective input namespace and fuel `n`, with decoupled
+    BC and runtime lifetime contexts `(Γ_bc, Γ_l)`. -/
+def BlockSimWithSymbolicIds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx) (n : Nat)
     (ν : SymbolicId → SymbolicId) (Ω : Env) (b : Block) : Prop :=
   Function.Injective ν →
-  Env.SimInvariant D Δ Γ [] Ω →
+  BC.LftCtx.ConservativeExt Γ_bc Γ_l →
+  Γ_l.frozen = Γ_bc.frozen →
+  Env.UpIsolated Γ_bc Γ_l Ω →
+  BC.Env.ValidLifetimes Γ_bc (Ω.toBCWithSymbolicIds ν) →
+  Env.SimInvariant D Δ Γ_l [] Ω →
   ∀ Out : Set BC.Outcome,
-    BC.EvalBlock D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (blockWithSymbolicIds ν b) Out →
-    ∃ out : Outcome, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out
+    BC.EvalBlock D Δ.toBC Γ_bc (Ω.toBCWithSymbolicIds ν) (blockWithSymbolicIds ν b) Out →
+    ∃ out : Outcome, EvalBlock D Δ Γ_l Ω n b out ∧ Outcome.Sim D Δ Out out
 
 /-- **Statement simulation** at fuel `n`, for every injective input namespace. -/
-def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx) (n : Nat)
     (Ω : Env) (s : Statement) : Prop :=
-  ∀ ν : SymbolicId → SymbolicId, StmtSimWithSymbolicIds D Δ Γ n ν Ω s
+  ∀ ν : SymbolicId → SymbolicId, StmtSimWithSymbolicIds D Δ Γ_bc Γ_l n ν Ω s
 
 /-- **Block simulation** at fuel `n`, for every injective input namespace. -/
-def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx) (n : Nat)
     (Ω : Env) (b : Block) : Prop :=
-  ∀ ν : SymbolicId → SymbolicId, BlockSimWithSymbolicIds D Δ Γ n ν Ω b
+  ∀ ν : SymbolicId → SymbolicId, BlockSimWithSymbolicIds D Δ Γ_bc Γ_l n ν Ω b
 
 /-- The statements whose simulation has no reorganization prefix (round m106I): neither a
     `match` (reveal, `reveal_sim`) nor a call (`call`, `callPtr`: the realization pass,
@@ -141,31 +177,36 @@ def StmtPrefixFree_m106I (s : Statement) : Prop :=
 def StmtNoPrefixAt_m106I (D : BC.DeclCtx) (Γ : LftCtx) (Ω : Env) (s : Statement) : Prop :=
   (∀ p bs, s ≠ .match p bs) ∧
     ((∃ p f αs τs ops, s = .call p f αs τs ops) ∨ (∃ p op αs ops, s = .callPtr p op αs ops) →
-      Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω)
+      Env.LoansLanded D Γ Ω ∧ Env.PromiseLandedInv D Γ Ω ∧ Env.CallReady D Γ Ω ∧
+        Env.RbCallReady Ω)
 
 /-- Statement simulation at one injective input namespace and fuel `n`, up to a reorganization
-    prefix that keeps the lifetime context: LLBCα's Eval-Match has no reorganization prefix of
-    its own, and a reveal (Eval-Match-Adt with existential lifetimes) first renames the hidden
-    lifetimes to BC's fresh names and prepares the fields (`reveal_sim`); before a call, the
-    realization pass establishes the caller's old landing clauses and its readiness for the
-    callee's entry (round m106I, `Env.SimInvariant.callRealize_m106I`). The prefix is the identity
-    unless the statement is a `match` or a call whose caller lacks the old clauses or is not ready
-    (`StmtNoPrefixAt_m106I`); `block_sim` absorbs it into the reorganization that precedes the
-    statement in its block (Eval-Block-Seq). -/
-def StmtSimPrefixWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    prefix: LLBCα's Eval-Match has no reorganization prefix of its own, and a reveal (Eval-Match-Adt
+    with existential lifetimes) first renames colliding eliminated/hidden lifetimes away and
+    prepares the fields (`reveal_sim`); before a call, the realization pass establishes the caller's
+    old landing clauses and its readiness for the callee's entry (round m106I,
+    `Env.SimInvariant.callRealize_m106I`). The prefix is the identity unless the statement is a
+    `match` or a call whose caller lacks the old clauses or is not ready (`StmtNoPrefixAt_m106I`);
+    `block_sim` absorbs it into the reorganization that precedes the statement in its block
+    (Eval-Block-Seq). -/
+def StmtSimPrefixWithSymbols (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx) (n : Nat)
     (ν : SymbolicId → SymbolicId) (Ω : Env) (s : Statement) : Prop :=
   Function.Injective ν →
-  Env.SimInvariant D Δ Γ [] Ω →
+  BC.LftCtx.ConservativeExt Γ_bc Γ_l →
+  Γ_l.frozen = Γ_bc.frozen →
+  Env.UpIsolated Γ_bc Γ_l Ω →
+  BC.Env.ValidLifetimes Γ_bc (Ω.toBCWithSymbolicIds ν) →
+  Env.SimInvariant D Δ Γ_l [] Ω →
   ∀ Out : Set BC.Outcome,
-    BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (statementWithSymbolicIds ν s) Out →
-    ∃ (Ω₀ : Env) (out : Outcome), Reorg D Δ Γ Ω Γ Ω₀ ∧
-      (StmtNoPrefixAt_m106I D Γ Ω s → Ω₀ = Ω) ∧
-      EvalStmt D Δ Γ Ω₀ n s out ∧ Outcome.Sim D Δ Out out
+    BC.EvalStmt D Δ.toBC Γ_bc (Ω.toBCWithSymbolicIds ν) (statementWithSymbolicIds ν s) Out →
+    ∃ (Γ_l₀ : LftCtx) (Ω₀ : Env) (out : Outcome), Reorg D Δ Γ_l Ω Γ_l₀ Ω₀ ∧
+      (StmtNoPrefixAt_m106I D Γ_l Ω s → Γ_l₀ = Γ_l ∧ Ω₀ = Ω) ∧
+      EvalStmt D Δ Γ_l₀ Ω₀ n s out ∧ Outcome.Sim D Δ Out out
 
 /-- `StmtSimPrefixWithSymbols` for every injective input namespace. -/
-def StmtSimPrefix (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+def StmtSimPrefix (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx) (n : Nat)
     (Ω : Env) (s : Statement) : Prop :=
-  ∀ ν : SymbolicId → SymbolicId, StmtSimPrefixWithSymbols D Δ Γ n ν Ω s
+  ∀ ν : SymbolicId → SymbolicId, StmtSimPrefixWithSymbols D Δ Γ_bc Γ_l n ν Ω s
 
 end BorrowCheck.LLBCA
 

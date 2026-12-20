@@ -48,21 +48,27 @@ theorem Env.rSel_of_not_mem_m297A {H : Finset Lifetime} {α₀ a : Lifetime} (h 
   simp [h]
 
 /-- Proof-only (round m297A): **the reach-tracked kill-step forms** of `E`: every live mutable
-    borrow outside the current frame of `E`, at a path BC does not see, whose initial lifetime is
-    in `S`, is typed at its promise in `Ξ` killed at `Env.rSel_m297A H α₀ a`. -/
-def Env.RFormsS_m297A (D : BC.DeclCtx) (Δ : TyVarCtx) (S H : Finset Lifetime) (Ξ : LftCtx)
+    borrow outside the current frame of `E`, at a path BC does not see, keeps its kill-step at
+    `α₀` when `α₀ ∈ S`, and keeps its kill-step at `a` when `α₀ ∈ H` and `a ∈ S`. -/
+def Env.RFormsS_m297A (D : BC.DeclCtx) (Δ : TyVarCtx) (S _H : Finset Lifetime) (Ξ : LftCtx)
     (E : Env) : Prop :=
-  ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
     E.OutsideCurFrame π_b → α₀ ∈ S →
-    HasType D Δ (Ξ.killOpt (some (Env.rSel_m297A H α₀ a))) ∅ w τ_p
+    HasType D Δ (Ξ.killOpt (some α₀)) ∅ w τ_p) ∧
+  (∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    EnvRead E π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ E.VisiblePath π_b →
+    E.OutsideCurFrame π_b → a ∈ S →
+    HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p)
 
 /-- Fewer subjects and a weaker typing context keep the forms. -/
 theorem Env.RFormsS_m297A.mono {S S' H : Finset Lifetime} {Ξ Ξ' : LftCtx} {E : Env}
     (h : Env.RFormsS_m297A D Δ S H Ξ E) (hS : S' ⊆ S) (hle : BC.Ctx.Le Ξ Ξ') :
     Env.RFormsS_m297A D Δ S' H Ξ' E :=
-  fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs =>
-    HasType.mono (hle.kill _) (h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout (hS hs))
+  ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs =>
+      HasType.mono (hle.kill _) (h.1 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout (hS hs)),
+    fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs =>
+      HasType.mono (hle.kill _) (h.2 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout (hS hs))⟩
 
 /-- A lifetime frozen-reached in `Γ` and not in `Γ'` is reached from `Γ.frozen \ Γ'.frozen`. -/
 theorem Env.mem_reach_sdiff_m297A {Γ Γ' : LftCtx} {E : Env} {α₀ : Lifetime}

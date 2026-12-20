@@ -262,9 +262,9 @@ def Env.UnexposedKillResH_m273A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
     Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω.VisiblePath π →
     (α₀ ∉ Γ.frozen ∨ a ∉ Γ.frozen) → ¬ root.ExposedMB D π.projs →
     ¬ root.InArlArbContent π.projs → ¬ root.SourceOnPath_m273A π.projs →
-    PathElem.var ∉ π.projs → α₀ ∈ Ω.hidden.toFinset →
-    ¬ (α₀ ∉ Env.prot Γ Ω ∧ a ≠ α₀ ∧ ¬ Ω.InsideFoldedHidingChain π α₀) →
-    ¬ (a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen) →
+    PathElem.var ∉ π.projs → (α₀ ∈ Ω.hidden.toFinset ∨ a ∈ Ω.hidden.toFinset) →
+    ¬ (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ a ≠ α₀ ∧ ¬ Ω.InsideFoldedHidingChain π α₀) →
+    ¬ (α₀ ∈ Ω.hidden.toFinset ∧ a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
 
 theorem Env.UnexposedKillRes_m273A.toH {Γ : BC.LftCtx} {Ω : Env}
@@ -329,15 +329,17 @@ theorem Env.UnexposedKillForm_m270I.of_sim_m273A {Γ : BC.LftCtx} {Ω : Env}
   intro π x root ℓ α₀ a τ_p_0 τ_p w hout hb hr hnv hfz hnx harl
   have hre : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
     EnvRead.iff_bindings.mpr ⟨_, _, hb, hr⟩
-  by_cases hh : α₀ ∈ Ω.hidden.toFinset
-  · by_cases h3 : α₀ ∉ Env.prot Γ Ω ∧ a ≠ α₀ ∧ ¬ Ω.InsideFoldedHidingChain π α₀
-    · exact hfv π ℓ α₀ a τ_p_0 τ_p w hre hnv hh h3.1 h3.2.1 h3.2.2
-    · by_cases h2 : a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen
-      · exact hp2k π ℓ α₀ a τ_p_0 τ_p w hre hnv hout hh h2.1 h2.2
+  by_cases hh : α₀ ∈ Ω.hidden.toFinset ∨ a ∈ Ω.hidden.toFinset
+  · by_cases h3 : α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ a ≠ α₀ ∧
+        ¬ Ω.InsideFoldedHidingChain π α₀
+    · exact hfv π ℓ α₀ a τ_p_0 τ_p w hre hnv h3.2.2.1 (.inl ⟨h3.1, h3.2.1, h3.2.2.2⟩)
+    · by_cases h2 : α₀ ∈ Ω.hidden.toFinset ∧ a ∉ Ω.hidden.toFinset ∧ a ∉ Γ.frozen
+      · exact hp2k π ℓ α₀ a τ_p_0 τ_p w hre hnv hout h2.1 h2.2.1 h2.2.2
       · exact Env.unexposedKill_split_m273A hwfl.toWellFormed hvf hb hr hfz
           fun hns hnvar => hres π x root ℓ α₀ a τ_p_0 τ_p w hout hb hr hnv hfz hnx harl hns hnvar
             hh h3 h2
-  · exact hfks.2 π ℓ α₀ a τ_p_0 τ_p w ⟨hre, hnv, hout, hh, hfz.symm⟩
+  · rw [not_or] at hh
+    exact hfks.2 π ℓ α₀ a τ_p_0 τ_p w ⟨hre, hnv, hout, hh.1, hh.2, hfz.symm⟩
 
 /-! ### The consequences of round m270I (ported from `Tests/M270IBridgeScratch.lean`,
 `M270IPromiseScratch.lean`, `M270ICallBodyScratch.lean`) -/
@@ -417,7 +419,7 @@ theorem Env.FksViewOuterN_m270I.of_bridge {Γ : BC.LftCtx} {Ω : Env}
           · exact hA π x root ℓ α₀ a τ_p_0 τ_p w hout hb hrd hnv hh hp harl
           · exact hB π x root ℓ α₀ a τ_p_0 τ_p w hout hb hrd hnv (.inl hα₀f) hnx harl
     · exact hp2k π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh hg hnf
-  · exact hfv π ℓ α₀ a τ_p_0 τ_p w hr hnv hh hp hne hex
+  · exact hfv π ℓ α₀ a τ_p_0 τ_p w hr hnv hne (.inl ⟨hh, hp, hex⟩)
 
 /-- **`Env.FksViewOuterN_m270I.of_bridge` with B and the anonymous case discharged** (round m273A):
     only B's hidden residue and its activated twin A are asked. -/
@@ -506,7 +508,7 @@ theorem Env.memberKill_m270I {Γ : BC.LftCtx} {Ω : Env}
     `outer_prot_kill_forms` (`α₀ ∈ prot \ (frozen ∪ frz)`), of P2-K-H (the same, round m287A) and of
     P2-K (view not hidden, not frozen) is a member. -/
 theorem Env.SimKitKS.of_bridge_m270I {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω ad)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅)
     (hmem : Env.MembersUnexposed_m210C D Γ Ω)
     (hB : Env.UnexposedKillForm_m270I D Δ Γ Ω) (hA : Env.ActContentKillFormM_m270I D Δ Γ Ω)
     (hAnon : Env.AnonOuterKillForm_m270I D Δ Γ Ω) :
@@ -531,23 +533,28 @@ theorem Env.SimKitKS.of_bridge_m270I {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
         · exact haf h
         · exact hah (Env.frz_subset_hidden Γ Ω h)
     exact Env.memberKill_m270I hmem hB hA hAnon hr hnv hout (.inr haf) (.inr hm)
-  · /- round m287A: P2-K-H — its `α₀` is a member, and the member kill-step is at the view -/
-    simp only [Env.consAnonList_nil]
-    intro π ℓ α₀ a τ_p_0 τ_p w hr _ hout hnv _ hp hfz _ _
-    have hα₀f : α₀ ∉ Γ.frozen := fun h => hfz (Finset.mem_union_left _ h)
-    have hm : α₀ ∈ Env.memLfts_m210C Γ Ω :=
-      Finset.mem_sdiff.mpr ⟨Finset.mem_union_right _ hp, hfz⟩
-    exact Env.memberKill_m270I hmem hB hA hAnon hr hnv hout (.inl hα₀f) (.inl hm)
+  · simp only [Env.consAnonList_nil]
+    intro π ℓ α₀ a τ_p_0 τ_p w hr hout hnv hah hp hfz _
+    have haf : a ∉ Γ.frozen := fun h => by
+      have hx : a ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+        Finset.mem_inter.mpr ⟨hah, BC.LftCtx.live_sub_lifetimes _ a (Γ.frozenLive h)⟩
+      rw [hhw] at hx
+      exact Finset.notMem_empty a hx
+    have hm : a ∈ Env.memLfts_m210C Γ Ω :=
+      Finset.mem_sdiff.mpr ⟨Finset.mem_union_right _ hp, fun h =>
+        (Finset.mem_union.mp h).elim haf hfz⟩
+    exact Env.memberKill_m270I hmem hB hA hAnon hr hnv hout (.inr haf) (.inr hm)
 
 /-- **`Env.SimKitKS.of_bridge_m270I` with B and the anonymous case discharged** (round m273A):
     from well-formedness, the member fact, `var_frozen`, anonymous droppability, B's residue and
     the activated twin A. -/
 theorem Env.SimKitKS.of_res_m273A {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) (hmem : Env.MembersUnexposed_m210C D Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅)
+    (hmem : Env.MembersUnexposed_m210C D Γ Ω)
     (hvf : Env.VarPayloadsFrozen Γ Ω) (hanon : Env.AnonDroppable D Δ (Env.hctx Γ Ω) Ω)
     (hres : Env.UnexposedKillRes_m273A D Δ Γ Ω) (hA : Env.ActContentKillFormM_m270I D Δ Γ Ω) :
     Env.SimKitKS D Δ Γ [] Ω :=
-  Env.SimKitKS.of_bridge_m270I hwf hmem
+  Env.SimKitKS.of_bridge_m270I hwf hhw hmem
     (Env.UnexposedKillForm_m270I.of_res_m273A hwf.toWellFormed hvf hres) hA
     (Env.AnonOuterKillForm_m270I.of_wf_m273A hwf.toWellFormed hanon)
 

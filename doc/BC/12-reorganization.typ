@@ -428,6 +428,16 @@ to every type in the environment.
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-EliminateLifetime],
+      $alpha in.not Gamma.#kw("frozen")
+        quad alpha in.not #plfts($Omega$)
+        quad Gamma' = #lremove($Gamma$, $alpha$)$,
+      $forall beta thin gamma, thin beta != alpha arrow.r.double gamma != alpha arrow.r.double
+        #jlftle($Gamma$, $beta$, $gamma$) arrow.r.double #jlftle($Gamma'$, $beta$, $gamma$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega$)$,
+    ) $),
     $ #nrule(
       name: [Reorg-SubstLifetimes],
       $sigma : #kw("Lifetime") arrow #kw("Lifetime")
@@ -543,6 +553,8 @@ Reorg-Unfold unfolds a structure type, revealing its existential lifetimes as fr
 We use Reorg-Forget-MutableBorrow to forget a mutable borrow: this is the most powerful
 operation, as it allows folding existential lifetimes below the mutable borrow
 _while assuming they outlive the borrow's lifetime_.
+
+#info[Rule Reorg-EliminateLifetime should be subsumed by Reorg-CollapseLifetimes if we add lifetime intersection.]
 
 #info[
 The two rules that consume lifetimes (Reorg-Fold and Reorg-Forget-MutableBorrow) require the

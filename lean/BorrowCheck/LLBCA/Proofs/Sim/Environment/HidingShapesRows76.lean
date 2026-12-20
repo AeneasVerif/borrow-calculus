@@ -562,7 +562,8 @@ theorem SpineTo_m62D.seesOrDropIn_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- **Every unrealized hidden subject lies below an innermost fold drop** (proved; round m70D's
     `Env.unrealized_foldDrop_m70D` with the innermost selection). -/
 theorem Env.unrealized_innerDrop_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {i : Nat} {x : String}
     {root : Value} {P : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
     (ha : a ∈ Ω.hidden) (hnl : ¬ root.LandedAt D Ω P a) :
@@ -580,7 +581,7 @@ theorem Env.unrealized_innerDrop_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
   rcases hπ.seesOrDropIn_m76D hwf.declsWf hn (hwf.bindingsWf _ hmem) hah (BC.Ctx.Le.refl _) with
     ⟨hs, -⟩ | hdrop
   · exact absurd (.inr (.inr (.inr
-      (Env.seesHiddenLanded_m67D (D := D) hhw i x root u P π a hb hπ hn ha hs)))) hnl
+      (Env.seesHiddenLanded_m67D (D := D) hhw hup i x root u P π a hb hπ hn ha hs)))) hnl
   · exact hdrop
 
 /-! ## The selection on innermost drops, and the hidden phase -/
@@ -618,8 +619,8 @@ theorem Env.realCover_of_dropSelect_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀
       by_contra hla
       exact hno ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩
   obtain ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩ := hex
-  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_innerDrop_m76D hs.1.toWellFormed hs.2.1 hb hl ha
-    hla
+  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_innerDrop_m76D hs.1.toWellFormed hs.2.1
+    hs.2.2.2.2.2.2.2 hb hl ha hla
   exact (hsel Ω hI hrel hn i x root P a u hb hi hl ha hla hun hsp hdrop).step hs
 
 /-- **The hidden phase of REAL from the selection on innermost drops** (proved; the open parts

@@ -122,7 +122,9 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hsim.outerRevealedCovered
   obtain ⟨horcB, -, -, -⟩ := ShrEnvEnd.outerRevealedCoveredAt hinv.group
     (Env.endHardShrBorrows_shr (fun _ h => .dead rfl h) Ω) houter.stored hclosed.outerCycleFree
-    (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed)
+    (fun _ => Iff.rfl)
+    ((h0.killSet hinv.group hhw.not_live (by simpa [Env.consAnonList] using hsim.upWf)
+      hinv.upWf.2).at hclosed)
     (by simpa only [Env.consAnonList_nil] using hsim.core.wellFormedAndLive.toWellFormed.variantsWf)
     hsb (hfl := hfl)
   obtain ⟨Pd', hq, hch⟩ := Env.KillCarry.reorgEndChecked (L := L)

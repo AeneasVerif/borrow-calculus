@@ -89,7 +89,7 @@ def Value.expandFn (s : SymbolicId) (b : Bool) : Value → Value
 def Env.expandFn (s : SymbolicId) (b : Bool) (Ω : Env) : Env :=
   ⟨Ω.elems.map fun
     | .binding binder v => .binding binder (v.expandFn s b)
-    | .frame => .frame⟩
+    | .frame => .frame, Ω.upConstraints⟩
 
 end BorrowCheck.LLBCA
 

@@ -85,7 +85,7 @@ theorem ReorgEnd.entryViewFormsHD_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime
   rcases hc.1 with hc₁ | ⟨-, hnf⟩
   · exact absurd hd (hinv.view_unprot_not_dead_m99B Alpha hr (List.mem_toFinset.mp hh)
       (Finset.mem_sdiff.mp hc₁).2)
-  · exact absurd (Finset.mem_union_right _ hh) hnf
+  · exact absurd (Finset.mem_union_right _ hh) hnf.1
 
 /-- Proof-only (round m99B): **the FKS-subject class at the views a MutableBorrow-Keep step
     reads**: `ReorgEnd.KSClass` at a view `∅`, at the initial lifetime, or at a view dead in the
@@ -100,7 +100,8 @@ def ReorgEnd.KSClassD_m99B (Γ Ξ : BC.LftCtx) (Ω₀ : Env) :
     conjunct for an initial lifetime that is not hidden, and never for a hidden one
     (`Env.SimInvariant.view_unprot_not_dead_m99B`). -/
 theorem ReorgEnd.ksClassD_entryH_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSHidM17 Γ Ω)
       (ReorgEnd.KSClassD_m99B Γ (Env.hctx (Γ.kill Alpha) Ω) Ω) Ω := by
   classical
@@ -111,6 +112,7 @@ theorem ReorgEnd.ksClassD_entryH_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
   by_cases hv : Ω.VisiblePath π
   · exfalso
@@ -124,7 +126,8 @@ theorem ReorgEnd.ksClassD_entryH_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     exact (Finset.mem_sdiff.mp hH).2 (hpin x v hmem
       (Finset.mem_inter.mpr ⟨(Finset.mem_sdiff.mp hH).1, hva.initLfts_mb_m17 hrv⟩))
   · obtain ⟨hk, hview⟩ := hc
-    have hm := hfks2.1 π ℓ α₀ α τ_p_0 τ_p w ⟨hr, hv, hk.1, (Env.not_ifhChain_m231B hk.2)⟩
+    have hm := hfks2.1 π ℓ α₀ α τ_p_0 τ_p w
+      ⟨hr, hv, hk.1.imp id (fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩), (Env.not_ifhChain_m231B hk.2)⟩
     cases α with
     | none =>
         have h := hm.1 (.inl rfl)
@@ -145,11 +148,11 @@ theorem ReorgEnd.ksClassD_entryH_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
           · rcases hk.1 with hc₁ | ⟨-, hnf⟩
             · exact absurd hd (hinv.view_unprot_not_dead_m99B Alpha hr (List.mem_toFinset.mp hh)
                 (Finset.mem_sdiff.mp hc₁).2)
-            · exact absurd (Finset.mem_union_right _ hh) hnf
+            · exact absurd (Finset.mem_union_right _ hh) hnf.1
           · rcases hk.1 with hc₁ | ⟨hout, hnf⟩
             · exact absurd (Finset.mem_sdiff.mp hc₁).1 hh
             · have hf := hfks2.2 π ℓ α₀ a τ_p_0 τ_p w
-                ⟨hr, hv, hout, hh, .inr fun hfr => hnf (Finset.mem_union_left _ hfr)⟩
+                ⟨hr, hv, hout, hh, hnf.2 a rfl, .inr fun hfr => hnf.1 (Finset.mem_union_left _ hfr)⟩
               unfold HasType at hf ⊢
               exact hf.mono (hle.kill (some a))
 
@@ -158,6 +161,7 @@ theorem ReorgEnd.ksClassD_entryH_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     class's moving rest; no `fks_view_all` and no entry hypothesis. -/
 theorem ReorgEnd.ksClassD_run_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_b s : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
     (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
@@ -174,9 +178,12 @@ theorem ReorgEnd.ksClassD_run_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {�
         Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) s)) :
     Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.KSHidM17 Γ Ω)
       (fun _ π α₀ α => ReorgEnd.KSClassD_m99B Γ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω π α₀ α) s :=
-  ReorgEnd.startClassFormsRestD_run_m99B hinv hgroup hbatch hsteps hF
+  ReorgEnd.startClassFormsRestD_run_m99B hinv hgroup hup_live hbatch hsteps hF
     (C := fun π α₀ α => ReorgEnd.KSClassD_m99B Γ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω π α₀ α)
-    (fun _ _ _ hd h => ⟨h.1, .inr (.inr hd)⟩) (ReorgEnd.ksClassD_entryH_m99B hinv) hSl hrest
+    (fun _ _ _ hd h => ⟨⟨h.1.1.imp id (fun ⟨ho, hnf, _⟩ => ⟨ho, hnf, fun a ha hm =>
+      (ha ▸ hd).not_live ((Env.hctx_live_mem_iff _ Ω a).mpr
+        (.inr (List.mem_toFinset.mp hm)))⟩), h.1.2⟩, .inr (.inr hd)⟩)
+    (ReorgEnd.ksClassD_entryH_m99B hinv hup_live) hSl hrest
 
 /-- **What a dying view of a borrow with a hidden initial lifetime is**: a live, non-frozen,
     non-hidden lifetime of `Γ`, and the initial lifetime is protected at the phase start. -/
@@ -253,7 +260,9 @@ def ReorgEnd.EntryOuterDyingTC_m99B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lf
     context (its var-payload residue is empty, `Env.SimInvariant.varPayload_initNotHidden_m99B`),
     OC1 (`ReorgEnd.EntryOuterDyingTC_m99B`) elsewhere. -/
 theorem ReorgEnd.outerDying_killStep_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hTC : ReorgEnd.EntryOuterDyingTC_m99B D Δ Γ Alpha Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
+    (hTC : ReorgEnd.EntryOuterDyingTC_m99B D Δ Γ Alpha Ω)
     {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hnv : ¬ Ω.VisiblePath π)
     (hout : Ω.OutsideCurFrame π) (hh : α₀ ∈ Ω.hidden) (hp : α₀ ∈ Env.prot Γ Ω) (ha : a ≠ α₀)
@@ -265,6 +274,7 @@ theorem ReorgEnd.outerDying_killStep_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifet
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   obtain ⟨b, v, hb, hrv⟩ := EnvRead.iff_bindings.mp hr
   by_cases hctx : Value.ForgetContextAlong_m93B b v π.projs
   · rcases hinv.killStep_forgetContext_m93B hb hrv hctx with hk | hres
@@ -282,7 +292,9 @@ theorem ReorgEnd.outerDying_killStep_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifet
     unprotected initial lifetime (`Env.SimInvariant.view_unprot_not_dead_m99B`), and
     `ReorgEnd.outerDying_killStep_m99B` for a protected one. -/
 theorem ReorgEnd.ksClassM41D_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hIF : ReorgEnd.EntryIFHCM41 D Δ Γ Alpha Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
+    (hIF : ReorgEnd.EntryIFHCM41 D Δ Γ Alpha Ω)
     (hTC : ReorgEnd.EntryOuterDyingTC_m99B D Δ Γ Alpha Ω) :
     Env.ClassKillFormsH D Δ (Env.hctx (Γ.kill Alpha) Ω) (fun _ => False)
       (fun _ π α₀ α => ReorgEnd.KSClassM41D_m99B (Env.hctx (Γ.kill Alpha) Ω) Ω π α₀ α) Ω := by
@@ -293,7 +305,7 @@ theorem ReorgEnd.ksClassM41D_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetim
   by_cases hex : Ω.InsideFoldedHidingChain π α₀
   · exact hIF π ℓ α₀ a τ_p_0 τ_p w hr hnv' hout hh ha hex
   · by_cases hp : α₀ ∈ Env.prot Γ Ω
-    · exact ReorgEnd.outerDying_killStep_m99B hinv hTC hr hnv' hout hh hp ha hd hex
+    · exact ReorgEnd.outerDying_killStep_m99B hinv hup_live hTC hr hnv' hout hh hp ha hd hex
     · exact absurd hd (hinv.view_unprot_not_dead_m99B Alpha hr hh hp)
 
 /-- Proof-only (round m99B): **the outer protected class at the views a MutableBorrow-Keep step
@@ -309,6 +321,7 @@ def ReorgEnd.KSClassAD_m99B (Γ Ξ : BC.LftCtx) (Ω₀ : Env) :
     view. -/
 theorem ReorgEnd.ksClassAD_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hTC : ReorgEnd.EntryOuterDyingTC_m99B D Δ Γ Alpha Ω) :
     Env.ClassKillForms D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (ReorgEnd.KSClassAD_m99B Γ (Env.hctx (Γ.kill Alpha) Ω) Ω) Ω := by
@@ -321,6 +334,7 @@ theorem ReorgEnd.ksClassAD_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc
   obtain ⟨⟨hout, hh, hp, hfz, hex⟩, hview⟩ := hc
   have hnv' : ¬ Ω.VisiblePath π := hnv.resolve_right id
@@ -340,8 +354,8 @@ theorem ReorgEnd.ksClassAD_entry_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
           · cases h
           · exact absurd (Option.some.inj h) ha
           · exact h
-        exact ReorgEnd.outerDying_killStep_m99B hinv hTC hr hnv' hout (List.mem_toFinset.mp hh)
-          hp ha hd (Env.not_ifhChain_m231B hex)
+        exact ReorgEnd.outerDying_killStep_m99B hinv hup_live hTC hr hnv' hout
+          (List.mem_toFinset.mp hh) hp ha hd (Env.not_ifhChain_m231B hex)
 
 /-! ### The replacement proposed for the conjunct (`reports/bc3-wB-m99.md`, alternative F′) -/
 
@@ -361,12 +375,14 @@ theorem Env.FksViewUnseen_m99B.not_subject_m99B {Γ : BC.LftCtx} {Ω : Env}
     `Γ` (`ReorgEnd.dying_view_facts_m99B`), so an outer member with such a view is a subject. -/
 theorem Env.FksViewUnseen_m99B.entryOuterDyingTC_m99B {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (h : Env.FksViewUnseen_m99B D Δ Γ Ω) : ReorgEnd.EntryOuterDyingTC_m99B D Δ Γ Alpha Ω := by
   classical
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π b v ℓ α₀ a τ_p_0 τ_p w hb hrv hnv hout hh _ ha hd hex _
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) :=
     EnvRead.iff_bindings.mpr ⟨b, v, hb, hrv⟩

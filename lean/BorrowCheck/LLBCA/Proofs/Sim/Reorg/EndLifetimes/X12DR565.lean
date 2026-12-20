@@ -108,18 +108,21 @@ theorem x12Ok_iff_filter {Γ : BC.LftCtx} {Ω : Env} {a : Lifetime} {Α : BC.Lft
       show γ ∈ (Env.hctx Γ Ω).live from (Env.hctx_live_mem_iff Γ Ω γ).mpr (.inr hγ)
     exact h γ hγ (BC.LftSet.mem_filterLe.mpr ⟨hlv, hle, μ, hμ, hγμ⟩)
 
-/-- **FILTER-KILL** (m562I, the LOCAL index): below ANY mutable borrow / reservation whose filter
-    lifetime `c` is not a hidden lifetime (dead, `∅`, or a non-hidden live lifetime), the filtered
-    index satisfies X12's conjunct, whatever the index above — above a hidden lifetime `Γ^Ω` orders
-    only hidden ones. -/
+/-- **FILTER-KILL** (m562I, the LOCAL index): below a mutable borrow / reservation whose filter
+    lifetime `c` is neither hidden nor above an upward hidden constraint target, the filtered index
+    satisfies X12's conjunct. -/
 theorem x12Ok_filter_kill {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    {c : Option Lifetime} (hc : ∀ y, c = some y → y ∉ Ω.hidden) (a : Lifetime) (Α : BC.LftSet) :
+    (hup : Env.UpWf Γ Ω)
+    {c : Option Lifetime}
+    (hc : ∀ y, c = some y → y ∉ Ω.hidden ∧ ∀ cu ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some cu.longer) (some y))
+    (a : Lifetime) (Α : BC.LftSet) :
     X12Ok Γ Ω a (BC.LftSet.filterLe (Env.hctx Γ Ω) c Α) := by
   intro μ hμ γ hγ _ hγμ
   obtain ⟨-, hμc, -, -, -⟩ := BC.LftSet.mem_filterLe.mp hμ
-  obtain ⟨y, rfl, hy⟩ := Env.hctx_lftLe_hidden hnl hγμ γ rfl hγ
-  obtain ⟨z, hz, hzh⟩ := Env.hctx_lftLe_hidden hnl hμc y rfl hy
-  exact hc z hz hzh
+  rcases Env.hctx_lftLe_hidden hnl hup (hγμ.trans hμc) γ rfl hγ with
+    ⟨z, hz, hzh⟩ | ⟨cu, hcu, z, hz, hcz⟩
+  · exact (hc z hz).1 hzh
+  · exact (hc z hz).2 cu hcu hcz
 
 /-- **W-DR is index-free (1)** (m562I): LLBCα forgettability of a mutable-borrow VALUE does not
     depend on the index (its premises are the kill-form and the content's forgettability INSIDE,
@@ -292,15 +295,19 @@ theorem Env.HbvNFTr_m565B.not_of_cross_m575A {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     source mutable borrow whose region is not hidden (dead, `∅`, or a non-hidden live lifetime) —
     above a hidden lifetime `Γ^Ω` orders only hidden ones (`Env.hctx_lftLe_hidden`). -/
 theorem Env.HbvNFTr_m565B.not_of_crossVis_m575A {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {Α : BC.LftSet} {σ τ : BC.Ty}
+    {Γ : BC.LftCtx} {Ω : Env} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
+    {Α : BC.LftSet} {σ τ : BC.Ty}
     {P : BC.PathElems} {u : BC.Ty} {a : Lifetime}
     (h : Env.HbvNFTr_m565B D Δ (Env.hctx Γ Ω) (· ∈ Ω.hidden) Α σ τ P u a)
     {P₁ P₂ : BC.PathElems} {c : Option Lifetime} {τ_p τ_c : BC.Ty} (hP : P = P₁ ++ .deref :: P₂)
     (hn : BC.Ty.LoanAtFP σ P₁ (.mutBorrow (BC.LftVar.ofOpt c) τ_p τ_c))
-    (hc : ∀ y, c = some y → y ∉ Ω.hidden) : False := by
+    (hc : ∀ y, c = some y → y ∉ Ω.hidden ∧ ∀ cu ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some cu.longer) (some y)) :
+    False := by
   refine h.not_of_cross_m575A hP hn fun γ hγ _ hγc => ?_
-  obtain ⟨y, rfl, hy⟩ := Env.hctx_lftLe_hidden hnl hγc γ rfl hγ
-  exact hc y rfl hy
+  rcases Env.hctx_lftLe_hidden hnl hup hγc γ rfl hγ with
+    ⟨y, rfl, hy⟩ | ⟨cu, hcu, y, rfl, hcy⟩
+  · exact (hc y rfl).1 hy
+  · exact (hc y rfl).2 cu hcu hcy
 
 /-- **A live `γ ≤ a` below a member of a descent index bounded by `Α` (or by `τ`'s lifetimes) is
     below a member of `Α`** (round m584A): the `τ` alternative is refuted by `hGF` (through
@@ -532,23 +539,24 @@ theorem Env.HbvNFTr_m565B.crossV_m575A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γh 
     (above which, in `Γ^Ω`, a hidden `γ ≤ a` sits); a non-hidden-view borrow there (dead, `∅`, or a
     non-hidden live region) refutes (L5). -/
 theorem Env.ActHbvNF_m565B.crossHidden_m575A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {root : Value} {π : Path} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    {Ω : Env} {root : Value} {π : Path} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
     (h : Env.ActHbvNF_m565B D Δ Γ (· ∈ Ω.hidden) Ω root π) :
     ∃ (Q S : PathElems) (u c : Value) (τ_s : BC.Ty), π.projs = Q ++ .loan :: S ∧
       Read root Q u ∧ root.PinAlong Q ∧ u.actStored = some τ_s ∧ u.childAt .loan = some c ∧
       ∀ (S₁ S₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
         (τ₀ τ' : BC.Ty) (w' : Value), S = S₁ ++ .deref :: S₂ →
-        Read c S₁ (.mutBorrow ℓ' α₀' α' τ₀ τ' w') → ∃ y, α' = some y ∧ y ∈ Ω.hidden := by
+        Read c S₁ (.mutBorrow ℓ' α₀' α' τ₀ τ' w') →
+        ∃ y, α' = some y ∧ (y ∈ Ω.hidden ∨ ∃ cu ∈ Ω.upConstraints, BC.LftLe Γ (some cu.longer) (some y)) := by
   obtain ⟨Q, S, S', u, c, τ_s, _, _, _, _, _, _, hπ, hrQ, hpQ, hs, hc, hsS, -, -, hnf⟩ := h
   refine ⟨Q, S, u, c, τ_s, hπ, hrQ, hpQ, hs, hc, fun S₁ S₂ ℓ' α₀' α' τ₀ τ' w' hS hr => ?_⟩
   obtain ⟨γ, hγ, -, hγc⟩ := hnf.crossV_m575A hsS hS hr
-  obtain ⟨y, rfl, hy⟩ := Env.hctx_lftLe_hidden hnl hγc γ rfl hγ
-  exact ⟨y, rfl, hy⟩
+  rcases Env.hctx_lftLe_hidden hnl hup hγc γ rfl hγ with ⟨y, rfl, hy⟩ | ⟨cu, hcu, y, rfl, hcy⟩
+  · exact ⟨y, rfl, .inl hy⟩
+  · exact ⟨y, rfl, .inr ⟨cu, hcu, hcy⟩⟩
 
-/-- **FILTER-KILL at the fold leftover (L6), exit form** (round m575A): every mutable borrow crossed
-    in the fold's field between the fold and `M` has a HIDDEN view region. -/
+/-- **FILTER-KILL at the fold leftover (L6), exit form** (round m575A). -/
 theorem Env.FoldHbvNF_m565B.crossHidden_m575A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {root : Value} {π : Path} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    {Ω : Env} {root : Value} {π : Path} (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
     (h : Env.FoldHbvNF_m565B D Δ Γ (· ∈ Ω.hidden) Ω root π) :
     ∃ (Q₁ Q : PathElems) (k : Nat) (f : Value), π.projs = Q₁ ++ .field k :: Q ∧
       root.PinAlong Q₁ ∧
@@ -557,14 +565,16 @@ theorem Env.FoldHbvNF_m565B.crossHidden_m575A {D : BC.DeclCtx} {Δ : TyVarCtx} {
         Read root Q₁ (.adt T n false (some (αs, θ)) τs vs ηs none φ) ∧ vs[k]? = some f) ∧
       ∀ (S₁ S₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime) (α' : Option Lifetime)
         (τ₀ τ' : BC.Ty) (w' : Value), Q = S₁ ++ .deref :: S₂ →
-        Read f S₁ (.mutBorrow ℓ' α₀' α' τ₀ τ' w') → ∃ y, α' = some y ∧ y ∈ Ω.hidden := by
+        Read f S₁ (.mutBorrow ℓ' α₀' α' τ₀ τ' w') →
+        ∃ y, α' = some y ∧ (y ∈ Ω.hidden ∨ ∃ cu ∈ Ω.upConstraints, BC.LftLe Γ (some cu.longer) (some y)) := by
   obtain ⟨Q₁, Q, Q', k, T, n, αs, θ, τs, vs, ηs, φ, f, _, _, _, _, _, _, _, hπ, hrK, hpQ, hf,
     hsQ, -, -, -, F, -, hnf⟩ := h
   refine ⟨Q₁, Q, k, f, hπ, hpQ, ⟨T, n, αs, θ, τs, vs, ηs, φ, hrK, hf⟩,
     fun S₁ S₂ ℓ' α₀' α' τ₀ τ' w' hS hr => ?_⟩
   obtain ⟨γ, hγ, -, hγc⟩ := hnf.crossV_m575A hsQ hS hr
-  obtain ⟨y, rfl, hy⟩ := Env.hctx_lftLe_hidden hnl hγc γ rfl hγ
-  exact ⟨y, rfl, hy⟩
+  rcases Env.hctx_lftLe_hidden hnl hup hγc γ rfl hγ with ⟨y, rfl, hy⟩ | ⟨cu, hcu, y, rfl, hcy⟩
+  · exact ⟨y, rfl, .inl hy⟩
+  · exact ⟨y, rfl, .inr ⟨cu, hcu, hcy⟩⟩
 
 end BorrowCheck.LLBCA
 

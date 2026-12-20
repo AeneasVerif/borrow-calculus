@@ -1248,17 +1248,17 @@ theorem _root_.BorrowCheck.LLBCA.Env.MovingLanded.of_rest_m34 {Δ : TyVarCtx} {K
       hdead hseq hRE hrE
   refine { hR with mutBorrowKill := ?_, pinnedMutBorrowKill := ?_ }
   · intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v_f Α_l hc hf hrb hrl hdisj
-      hα₀ hα' hw₁ hseq hw₂ S ℓ' β₀ a σ_0 σ w hrS hvis hout hX hfz
+      hα₀ hα' hw₁ hseq hw₂ S ℓ' β₀ a σ_0 σ w hrS hvis hout hX ha hfz
     by_cases hP : Env.K4Slice D Δ s π_l vis_l α₀ v_f S
     · exact hk4 hc hrl hα₀ hseq hP hrS
     · exact hR.mutBorrowKill hc hf hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ S ℓ' β₀ a σ_0 σ w hP hrS
-        hvis hout hX hfz
+        hvis hout hX ha hfz
   · intro s Ω₁ t π_b π_l vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f Α_l hc hf hrb hrl
-      hdisj hα₀ hα' hw₁ hseq hw₂ S ℓ' β₀ a σ_0 σ w hrS hvis hout hX hfz
+      hdisj hα₀ hα' hw₁ hseq hw₂ S ℓ' β₀ a σ_0 σ w hrS hvis hout hX ha hfz
     by_cases hP : Env.K4Slice D Δ s π_l vis_l α₀ v_f S
     · exact hk4 hc hrl hα₀ hseq hP hrS
     · exact hR.pinnedMutBorrowKill hc hf hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂ S ℓ' β₀ a σ_0 σ w hP
-        hrS hvis hout hX hfz
+        hrS hvis hout hX ha hfz
 
 /-- A write strictly below a node keeps its head: typed containers and anchored folds stay so,
     read back (round m31). -/
@@ -1606,11 +1606,19 @@ theorem _root_.BorrowCheck.LLBCA.ReorgEnd.KSClassAF_m107B.gbSlice_m221I {Γ : BC
     (hr : Read nv S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
     (hc : ReorgEnd.KSClassAF_m107B Γ Ω₀ t (π_w ++ S) α₀ (some a)) :
     Env.GBSliceM44 D Δ (Env.hctx (Γ.kill Alpha) Ω₀) s t π_w nv S := by
-  obtain ⟨⟨-, -, -, hnf, -⟩, -⟩ := hc
-  refine ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr, .inl fun hm => hnf ?_⟩
-  rcases _root_.BorrowCheck.LLBCA.Env.phaseFrozen_m221I hm with h | h
-  · exact Finset.mem_union_left _ h
-  · exact Finset.mem_union_right _ h
+  obtain ⟨-, -, -, -, hview⟩ := hc
+  refine ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr, ?_⟩
+  rcases hview with ⟨hc', -⟩ | ⟨hα, hnf⟩ | ⟨a', ha', -, hnf, hnfz, -⟩
+  · cases hc'
+  · exact .inl fun hm => hnf (by
+      rcases _root_.BorrowCheck.LLBCA.Env.phaseFrozen_m221I hm with h | h
+      · exact Finset.mem_union_left _ h
+      · exact Finset.mem_union_right _ h)
+  · cases ha'
+    exact .inr ⟨a, rfl, fun hm => by
+      rcases _root_.BorrowCheck.LLBCA.Env.phaseFrozen_m221I hm with h | h
+      · exact hnf h
+      · exact hnfz h⟩
 
 /-- **`hRK`'s class** (`ReorgEnd.KSClass`): every member with a view at an OUTER written position
     is in the give-back slice (both disjuncts of the class: `α₀` hidden and unprotected, or outer
@@ -1627,7 +1635,7 @@ theorem _root_.BorrowCheck.LLBCA.ReorgEnd.KSClass.gbSlice_m221I {Γ : BC.LftCtx}
     Env.GBSliceM44 D Δ (Env.hctx (Γ.kill Alpha) Ω₀) s t π_w nv S := by
   obtain ⟨hcl, -⟩ := hc
   refine ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr, .inl fun hm => ?_⟩
-  rcases hcl with hh | ⟨-, hn⟩
+  rcases hcl with hh | ⟨-, hn, -⟩
   · obtain ⟨hhid, hnp⟩ := Finset.mem_sdiff.mp hh
     rcases _root_.BorrowCheck.LLBCA.Env.phaseFrozen_m221I hm with h | h
     · have hx : α₀ ∈ Ω₀.hidden.toFinset ∩ Γ.lifetimes :=
@@ -1652,7 +1660,7 @@ theorem _root_.BorrowCheck.LLBCA.ReorgEnd.KSClassO1M35.gbSlice_m221I {Γ : BC.Lf
     (hc : ReorgEnd.KSClassO1M35 Γ Ω₀ (π_w ++ S) α₀ (some a))
     (hcase : α₀ ∉ Γ.frozen ∨ a ∉ Ω₀.hidden.toFinset) :
     Env.GBSliceM44 D Δ (Env.hctx (Γ.kill Alpha) Ω₀) s t π_w nv S := by
-  obtain ⟨-, hα₀, a', ha', hnf⟩ := hc
+  obtain ⟨-, hα₀, a', ha', -, hnf⟩ := hc
   cases ha'
   refine ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr, ?_⟩
   rcases hcase with h₀ | ha

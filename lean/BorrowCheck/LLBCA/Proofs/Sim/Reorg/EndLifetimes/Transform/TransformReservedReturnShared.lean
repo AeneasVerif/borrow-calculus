@@ -252,7 +252,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv
 
-private def returnValueEnv (v : Value) : Env := ⟨[.binding (.named "value") v]⟩
+private def returnValueEnv (v : Value) : Env := ⟨[.binding (.named "value") v], ∅⟩
 
 private theorem returnValueEnv_bindings {D Δ Γ v} {Α : BC.LftSet}
     (hw : v.WellFormed D Δ Γ Α true) :

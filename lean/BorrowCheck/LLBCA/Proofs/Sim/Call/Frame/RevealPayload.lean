@@ -197,12 +197,15 @@ theorem Env.hidden_mem_of_folds {Ω Ω' : Env} (h : ∀ f ∈ Ω.folds, f ∈ Ω
   exact ⟨f, h f hf, ha⟩
 
 /-- **The carry across a step keeping the context and the outer frames**, not adding hidden
-    lifetimes and keeping the anchor pairs (`Env.hctx_le_of_anchors`). -/
+    lifetimes, keeping the anchor pairs, and preserving upward hidden constraints
+    (`Env.hctx_le_of_anchors`). -/
 theorem Env.RevealCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
+    (hu : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Ξ.live → c.longer ∉ Ω.hidden →
+      BC.LftLe (Env.hctx Ξ.thaw Ω') (some c.shorter) (some c.longer)) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
-  Env.RevealCarry.of_outFrames_ctx hout (Env.hctx_le_of_anchors hhid hanc)
+  Env.RevealCarry.of_outFrames_ctx hout (Env.hctx_le_of_anchors hhid hanc hu)
 
 /-- **The carry across a write keeping the hidden lifetimes**, given the step on the frames at
     the depth of the write. -/

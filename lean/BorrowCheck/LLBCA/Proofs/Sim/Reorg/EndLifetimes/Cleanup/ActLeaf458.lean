@@ -238,7 +238,8 @@ theorem Value.slrW_readR_m531A {L : List (LoanId × Option Lifetime)} {ℓ : Loa
 theorem Env.hctx_eq_of_folds_perm_nil2_m531A {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env}
     {L₁ L₂ : List (List Lifetime × Option Lifetime)}
     (h : (Ω₁.folds ++ L₁).Perm (Ω₂.folds ++ L₂)) (hL₁ : ∀ f ∈ L₁, f.1 = [])
-    (hL₂ : ∀ f ∈ L₂, f.1 = []) : Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ := by
+    (hL₂ : ∀ f ∈ L₂, f.1 = [])
+    (hu : Ω₁.upConstraints = Ω₂.upConstraints := by rfl) : Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ := by
   have hm : ∀ f, f.1 ≠ [] → (f ∈ Ω₁.folds ↔ f ∈ Ω₂.folds) := by
     intro f hf
     constructor
@@ -262,7 +263,7 @@ theorem Env.hctx_eq_of_folds_perm_nil2_m531A {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env
     (fun p => by
       simp only [Env.anchors, List.mem_flatMap]
       exact ⟨fun ⟨f, hf, hx⟩ => ⟨f, (hm f (hna f p hx)).mp hf, hx⟩,
-        fun ⟨f, hf, hx⟩ => ⟨f, (hm f (hna f p hx)).mpr hf, hx⟩⟩)
+        fun ⟨f, hf, hx⟩ => ⟨f, (hm f (hna f p hx)).mpr hf, hx⟩⟩) hu
 
 /-- `EnvWrite.hctx_eq` with the folds of the new node those of the old one up to folds hiding
     nothing (round m531A). -/

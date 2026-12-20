@@ -1840,7 +1840,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
               (by rw [hk0]; exact hcmbFrozen), (by rw [hk0]; exact hcmbSub)⟩
             (by rw [hk0]; exact hinv.pinnedLinks.at_hctx)
           rw [hk0, ← hctx₁] at h
-          exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic⟩,
+          exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic, hstep.upWfPair hinv.upWf⟩,
       hnosb₁⟩
   refine ⟨fun _ => ?_, fun hn => (hn hdisj).elim⟩
   by_cases hα_l : BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some α_l)
@@ -2522,7 +2522,7 @@ theorem Env.ReorgInvariant.end_pinnedMutBorrow_cyclic_checked {Δ : TyVarCtx}
             (by rw [hk0]; exact hcmbFrozen), (by rw [hk0]; exact hcmbSub)⟩
           (by rw [hk0]; exact hinv.pinnedLinks.at_hctx)
         rw [hk0, ← hctx₁] at h
-        exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic⟩,
+        exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic, hstep.upWfPair hinv.upWf⟩,
     hnosb₁⟩
 
 end BorrowCheck.LLBCA

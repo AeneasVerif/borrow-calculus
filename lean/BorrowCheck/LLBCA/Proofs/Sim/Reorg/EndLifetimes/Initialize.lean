@@ -71,10 +71,13 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
         BC.Forgettable D BC.TyVarCtx.empty
           Γ'.frozenOnly ∅ false τ)
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ'.live)
     (h : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.WellFormed D Δ Γ' Ω allowDead := by
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) :=
-    Env.hctx_le (BC.Ctx.Le.extend_nil_mono hΓΓ' hX hX') fun ζ η h _ => .inl h
+    Env.hctx_le (BC.Ctx.Le.extend_nil_mono hΓΓ' hX hX') (fun _ _ h _ => .inl h)
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun _ hx => .inl hx)
+        fun c hc _ hnh => ⟨hup_live c hc, hnh⟩)
   have hfrozen : (Env.hctx Γ Ω).frozen ⊆ (Env.hctx Γ' Ω).frozen :=
     Env.hctx_frozen_mono_left hFrozenSubset
   have hdead : allowDead = false → ∀ α : Option Lifetime,
@@ -192,7 +195,8 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
       (Env.hctx (Γ.kill Alpha) Ω) Ω)
-    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
@@ -276,11 +280,17 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
         obtain ⟨τ, hlookup, hforget⟩ :=
           hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
-      hX (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)
+      hX (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1) hup_live
       hwf.toWellFormed.mono_allowDead
+  have hupΩ : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hhwEnd : Env.HiddenWfEnd Γ Alpha Ω :=
     (by simpa [Env.consAnonList] using hinv.hiddenWf : Env.HiddenWf Γ Ω).toEnd Alpha
-      (hinv.anchorsContained_end hX Alpha)
+      (hinv.anchorsContained_end hX hupΩ Alpha hup_live)
+  have hleK : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
+    Env.hctx_le (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
+        (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)) (fun _ _ h _ => .inl h)
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun _ hx => .inl hx)
+        fun c hc _ hnh => ⟨hup_live c hc, hnh⟩)
   exact ⟨hgroup,
     Env.EndableOrNoHard.lift_hctx hwf.declsWf hhwEnd hwfK.bindingsWf hendable,
     hwf.allLive,
@@ -294,21 +304,18 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
        is anti-monotone in the context — does not survive the weakening, while
        at the permissive mode it is vacuous. -/
     hwfK,
-    Env.AnonDroppable.mono
-      (Env.hctx_le (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
-        (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)) fun _ _ h _ => .inl h)
+    Env.AnonDroppable.mono hleK
       hinv.core.anonDroppable (fun η hη => (Env.hctx_live_mem_iff _ _ η).2 (Or.inr hη)),
     hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic,
     hhwEnd,
     by
       have hlinks : Env.PinnedLinks D Δ Γ Ω := by simpa [Env.consAnonList] using hinv.pinnedLinks
-      have hle := Env.hctx_le (BC.Ctx.Le.extend_nil_mono (BC.Ctx.Le.killSet_self Γ Alpha) hX
-        (fun x hx hl => hX x hx (Finset.mem_filter.mp hl).1)) fun _ _ h _ => .inl h
       intro π_b ℓ α₀ β_c τ_p_0 τ_p τ_c v_c hr
       obtain ⟨π_l, vis, α_l, τ_f, τs, hl, hs, ht⟩ := hlinks _ _ _ _ _ _ _ _ hr
-      exact ⟨π_l, vis, α_l, τ_f, τs, hl, hs.mono hle, ht.mono hle⟩, hinv.varFrozen,
-      by simpa [Env.consAnonList] using hinv.anchorsAcyclic⟩
+      exact ⟨π_l, vis, α_l, τ_f, τs, hl, hs.mono hleK, ht.mono hleK⟩, hinv.varFrozen,
+      by simpa [Env.consAnonList] using hinv.anchorsAcyclic,
+      ⟨hupΩ, hup_live⟩⟩
 
 /-- The phase-start endability in `kill(Γ, Α)`, from BC's `endable(kill(Γ, Α), Ω)`. -/
 theorem Env.SimInvariant.endableOrNoHard_of_toBC {Δ : TyVarCtx}
@@ -326,9 +333,10 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
-    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω :=
-  hinv.toReorgInvariantOf hgroup (hinv.endableOrNoHard_of_toBC hgroup hall) hend
+  hinv.toReorgInvariantOf hgroup (hinv.endableOrNoHard_of_toBC hgroup hall) hend hup_live
 
 end BorrowCheck.LLBCA
 

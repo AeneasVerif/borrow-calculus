@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbHiddenEqInv418
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Entry
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.RbCallReadyDefs
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.AnonForms
@@ -33,8 +34,8 @@ theorem Env.OuterProtKillForms.freeze (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.
     nothing. -/
 theorem Env.OuterProtKillFormsH_m281I.freeze (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) : Env.OuterProtKillFormsH_m281I D Δ Γ.freeze Ω :=
-  fun _ _ _ _ _ _ _ _ _ _ _ _ hp hn _ _ =>
-    absurd (Finset.mem_union_right _ (Env.prot_freeze_subset_frz Γ Ω hp)) hn
+  fun _ _ _ _ _ _ _ _ _ _ _ hp hn _ =>
+    absurd (Env.prot_freeze_subset_frz Γ Ω hp) hn
 
 /-- **The FKS gate G₂ is vacuous at `Γ.freeze`** in a well-formed state: the view of a mutable
     borrow is live in `Γ^Ω`, so it is hidden or live, hence frozen in `Γ.freeze` (P2-K-W since
@@ -278,6 +279,7 @@ theorem entry_curFrame_length_m90I {f_d : BC.FunDecl} {σ : BC.Subst} {values : 
     ((FunDecl.envCall f_d σ values).pushCallFrame Ω).curFrame.bindings.length =
       (FunDecl.envCall f_d σ values).bindings.length := by
   rw [Env.curFrame_pushCallFrame _ _ (FunDecl.envCall_noFrame f_d σ values)]
+  rfl
 
 /-- **The stored `loans_landed` at the entry of a call body** (round m90I, LL-HS/EC): the frames
     below the callee's are the caller's, whose named bindings are landed by the caller's `loans_landed`
@@ -376,18 +378,23 @@ theorem Env.OuterNFSyn_m349I.callEntry_m411A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hinv : Env.SimInvariant D Δ Γ ((List.range f_d.inputs.length).map values).reverse Ω)
     (hS : Env.CallReadySyn_m411A Γ
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
-    (hR : Env.RbHiddenEqCur_m411A
+    (hR : Env.RbCallReady
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)) :
     Env.OuterNFSyn_m349I Γ.freeze ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   have hC : Env.ChainSubTuD
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
     Env.ChainSubTuD.of_folds_mem entry_folds_mem
+  have hA : ∀ p,
+      p ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).anchors →
+      p ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).anchors := fun p hp => by
+    obtain ⟨f, hf, hpf⟩ := List.mem_flatMap.mp hp
+    exact List.mem_flatMap.mpr ⟨f, entry_folds_mem f hf, hpf⟩
   have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
       (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
     simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
   have hwfE := hinv.core.wellFormedAndLive
-  intro j x root P a hj hb hsub hfr
+  intro j x root P a hj hb hsub
   rw [entry_curFrame_length_m90I] at hj
   rw [hbs, List.getElem?_append_right hj] at hb
   have hbE : (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).bindings[
@@ -401,28 +408,40 @@ theorem Env.OuterNFSyn_m349I.callEntry_m411A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     unfold Env.lookup
     rw [hbE]
     rfl
-  have hfr₀ : a ∉ Γ.frozen := fun h => hfr (Finset.mem_union_right _ h)
-  have hhid : a ∈ Γ.live ∨
-      a ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden →
-      a ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden :=
-    fun h => h.resolve_left fun hl => hfr (Finset.mem_union_left _ hl)
   by_cases hk : j - (FunDecl.envCall f_d σ values).bindings.length +
       ((List.range f_d.inputs.length).map values).reverse.length <
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).curFrame.bindings.length
-  · rcases hsub with hl | ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hrb, hne⟩
-    · obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
+  · rcases hsub with ⟨hl, hfr⟩ | ⟨hrb, hfr, -⟩
+    · have hfr₀ : a ∉ Γ.frozen := fun h => hfr (Finset.mem_union_right _ h)
+      obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
       have hv := hwfE.allLive_read_hctx (π := ⟨_, P⟩) (.base hlE hrn)
-      have ha := hhid ((Env.hctx_live_mem_iff _ _ a).mp (Value.LandSubjectAt.live_tuD hn hv))
+      have ha : a ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden :=
+        ((Env.hctx_live_mem_iff _ _ a).mp (Value.LandSubjectAt.live_tuD hn hv)).resolve_left
+          fun hl' => hfr (Finset.mem_union_left _ hl')
       rcases hS _ x root P a hk hbE hl ha hfr₀ with h1 | h2
       · exact .inl h1
       · exact .inr (h2.of_chain_m354A hC)
-    · have hv := hwfE.allLive_read_hctx (π := ⟨_, P⟩) (.base hlE hrb)
+    · obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hrb_r, hne⟩ := hrb
+      have hv := hwfE.allLive_read_hctx (π := ⟨_, P⟩) (.base hlE hrb_r)
       simp only [Value.AllValidLifetimes] at hv
-      have ha := hhid ((Env.hctx_live_mem_iff _ _ a).mp hv.1)
-      exact absurd (hR _ x root P res ℓ a α τ_p τs β₀ β τ_f_0 τ_f hk hbE hrb ha) hne
-  · rcases hinv.outerNFSyn _ x root P a (Nat.le_of_not_lt hk) hbE hsub hfr₀ with h1 | h2
-    · exact .inl h1
-    · exact .inr (h2.of_chain_m354A hC)
+      have ha : a ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).hidden :=
+        ((Env.hctx_live_mem_iff _ _ a).mp hv.1).resolve_left
+          fun hl' => hfr (Finset.mem_union_left _ hl')
+      rcases hR _ x root P a hk hbE ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hrb_r, hne⟩ ha with h1 | h2
+      · exact .inl h1
+      · exact .inr (h2.of_chain_m354A hC)
+  · rcases hsub with ⟨hl, hfr⟩ | ⟨hrb, hfr, hfrz⟩
+    · have hfr₀ : a ∉ Γ.frozen := fun h => hfr (Finset.mem_union_right _ h)
+      rcases hinv.outerNFSyn.land (Nat.le_of_not_lt hk) hbE hl hfr₀ with h1 | h2
+      · exact .inl h1
+      · exact .inr (h2.of_chain_m354A hC)
+    · have hfr₀ : a ∉ Γ.frozen := fun h => hfr (Finset.mem_union_right _ h)
+      have hfrz₀ : a ∉ Env.frz Γ
+          (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω) := fun h =>
+        hfrz (Env.frz_mono_of_anchors (fun _ hm => Finset.mem_union_right _ hm) hA h)
+      rcases hinv.outerNFSyn.rbNe (Nat.le_of_not_lt hk) hbE hrb hfr₀ hfrz₀ with h1 | h2
+      · exact .inl h1
+      · exact .inr (h2.of_chain_m354A hC)
 
 /-- Direct callee framing from the full held-argument invariant (`callee_entry_parts`), with the
     whole invariant kit of the target and no bridge (`dead_forms` is derived; its derivation,
@@ -443,15 +462,19 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
     (hS : Env.CallReadySyn_m411A Γ
       (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
+    (hR : Env.RbCallReady
+      (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω))
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC)
     (hargsBC : ∀ k < f_d.inputs.length, (values k).toBC.ValidLifetimes Γ)
+    (hargsUp : ∀ c ∈ Ω.upConstraints, ∀ β : Lifetime, BC.LftLe Γ (some c.longer) (some β) →
+      ∀ k < f_d.inputs.length, β ∉ (values k).toBC.lifetimes)
     (hheld : Env.HeldPinned Γ ((List.range f_d.inputs.length).map values).reverse Ω)
     (hheld2 : Env.HeldPinned2 Γ ((List.range f_d.inputs.length).map values).reverse Ω) :
     Env.SimInvariant D Δ Γ.freeze []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   obtain ⟨hpre, hvf, hk, ho, hfvh⟩ :=
-    callee_entry_parts hinv htypes hargsBC hheld hheld2 hinv.deadFormsAnon
+    callee_entry_parts hinv htypes hargsBC hargsUp hheld hheld2 hinv.deadFormsAnon
       fun hb hr hh hnifhc => hinv.hiddenUnprot_deadSource hb hr hh hnifhc
   exact hpre.toSimBO_m90I hvf hk ⟨hk.pmbAnchorsHidden, hk.phiFoldExists, .of_deadFormsOuter ho⟩
     (Env.HeldHiddenWf.nil _)
@@ -470,7 +493,7 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
        `Env.RbHiddenEq.toCur`; the temporary row `outerNFSyn_m352A` is deleted) -/
     (hnf := by
       rw [Env.consAnonList_nil]
-      exact Env.OuterNFSyn_m349I.callEntry_m411A hinv hS hinv.rbHiddenEq.toCur)
+      exact Env.OuterNFSyn_m349I.callEntry_m411A hinv hS hR)
     /- round m367B (round B2 entry of `reports/bc3-wI-m353.md`, D1; `reports/bc3-wB-m367.md`):
        `outer_mb_syn` at the callee's entry, with NO realization step: every binding of the caller
        (its current frame and the frames below it) becomes a binding below the callee's frame; a
@@ -497,6 +520,52 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact List.mem_append_left _ (List.mem_map.mpr ⟨values k, List.mem_reverse.mpr
               (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩), rfl⟩))
       · exact hR.value (by rw [Env.bindings_consAnonList]; exact List.mem_append_right _ hp))
+    (hpin2V := by
+      rw [Env.consAnonList_nil]
+      have hH := hinv.heldHiddenPinned2V
+      have hC : Env.ChainSubTuD
+          (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω)
+          ((FunDecl.envCall f_d σ values).pushCallFrame Ω) :=
+        Env.ChainSubTuD.of_folds_mem entry_folds_mem
+      have hA : ∀ p,
+          p ∈ (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).anchors →
+          p ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).anchors := fun p hp => by
+        obtain ⟨f, hf, hpf⟩ := List.mem_flatMap.mp hp
+        exact List.mem_flatMap.mpr ⟨f, entry_folds_mem f hf, hpf⟩
+      have hbs : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings =
+          (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
+        simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
+      have hcurLen : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).curFrame.bindings.length =
+          (FunDecl.envCall f_d σ values).bindings.length :=
+        entry_curFrame_length_m90I
+      intro π ℓ α₀ a τ_p_0 τ_p w hr hnotcur ⟨x, root, hb, hpin⟩ ha
+      have hlt : π.pos < (FunDecl.envCall f_d σ values).bindings.length := by
+        unfold Env.OutsideCurFrame at hnotcur
+        omega
+      have hbc : (FunDecl.envCall f_d σ values).bindings[π.pos]? = some (.named x, root) := by
+        rw [hbs, List.getElem?_append_left hlt] at hb
+        exact hb
+      have hrd : Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+        cases hr with
+        | base hl hrd =>
+            have hlk : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).lookup π.pos = some root := by
+              simp [Env.lookup, hb]
+            rw [Option.some.inj (hl.symm.trans hlk)] at hrd
+            exact hrd
+      rcases FunDecl.envCall_value_m418B (List.mem_of_getElem? hbc) with ⟨τ, he⟩ | ⟨k, hk, he⟩
+      · simp only at he
+        rw [he] at hrd
+        exact absurd hrd Read.bot_none_not_mutBorrow_pk
+      · simp only at he
+        subst he
+        have hmem : values k ∈ ((List.range f_d.inputs.length).map values).reverse :=
+          List.mem_reverse.mpr (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)
+        have hprot : a ∈ Env.prot Γ
+            (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω) :=
+          hH (values k) hmem π.projs ℓ α₀ a τ_p_0 τ_p w hrd
+            (Value.PinnableAlong.mono (fun η hη => hη.imp id fun hch => hC a hch) hpin)
+            (entry_hidden_sub_pk ha)
+        exact Env.prot_mono_of_anchors (by simp [BC.LftCtx.freeze]) hA hprot)
     (hmb := by
       rw [Env.consAnonList_nil]
       have hwfE := hinv.core.wellFormedAndLive
@@ -504,12 +573,15 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (FunDecl.envCall f_d σ values).bindings ++ Ω.bindings := by
         simp [Env.pushCallFrame, Env.bindings, List.filterMap_append]
       refine Env.OuterMbSyn_m353I.entry_m367B hinv.hiddenPinned2.real
+        hinv.curHiddenPinned2V hinv.outerMbSyn
         (fun k x root P ℓ α₀ α τ_p_0 τ_p w hb hr => by
           have hl : (Env.consAnonList ((List.range f_d.inputs.length).map values).reverse Ω).lookup
               k = some root := by unfold Env.lookup; rw [hb]; rfl
           have hv := hwfE.allLive_read_hctx (π := ⟨k, P⟩) (.base hl hr)
           simp only [Value.AllValidLifetimes] at hv
-          exact (Env.hctx_live_mem_iff _ _ α₀).mp hv.1)
+          exact ⟨(Env.hctx_live_mem_iff _ _ α₀).mp hv.1, fun a ha => by
+            subst ha
+            exact (Env.hctx_live_mem_iff _ _ a).mp (BC.LftValid_some.mp hv.2.1)⟩)
         (fun k x root P T n αs τs vs ηs ζ φ hb hr => by
           obtain ⟨_, hr'⟩ := (hwfE.toWellFormed.bindingsWf _ (List.mem_of_getElem? hb)).read hr
             hwfE.declsWf

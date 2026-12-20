@@ -204,8 +204,11 @@ theorem Env.FrozenKillStepsHeld2.slrWriteW_m561A {Δ : TyVarCtx} {Γ : BC.LftCtx
         (¬ Ω.OutsideCurFrame q ∧ Ω.InsideFoldedHidingChain q α₀)) :
     Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hu
   have hM := hf.main
   have hO := hf.outer
   have hnvb : ∀ T : PathElems, ¬ Ω.VisiblePath (π ++ T) := by
@@ -224,7 +227,7 @@ theorem Env.FrozenKillStepsHeld2.slrWriteW_m561A {Δ : TyVarCtx} {Γ : BC.LftCtx
     rw [← hlen]
     exact h
   refine .of_parts (fun q ℓ' α₀ α τ0 τp w hx hnv hc hhc => ?_)
-    (fun q ℓ' α₀ a' τ0 τp w ⟨hx, hnv, ho, hh', hfz⟩ => ?_)
+    (fun q ℓ' α₀ a' τ0 τp w ⟨hx, hnv, ho, hh', hha', hfz⟩ => ?_)
   · rcases EnvWrite.insertSlrW_back_m561A hh hr hw hx with ⟨R', rfl, w₀, hx₀, htr⟩ |
       ⟨hq, w₀, hx₀, hw₀⟩
     · have hc₀ := Env.wrapAt_subject (q' := π ++ (PathElem.loan :: R')) hhid hP' hlen rfl hc
@@ -265,9 +268,11 @@ theorem Env.FrozenKillStepsHeld2.slrWriteW_m561A {Δ : TyVarCtx} {Γ : BC.LftCtx
       ⟨hq, w₀, hx₀, hw₀⟩
     · rw [hK]
       exact (htr (some a') τp).2
-        (hO _ ℓ' α₀ a' τ0 τp w₀ ⟨hx₀, hnvb _, hout' _ ho, by rwa [hhid] at hh', hfz⟩)
+        (hO _ ℓ' α₀ a' τ0 τp w₀
+          ⟨hx₀, hnvb _, hout' _ ho, by rwa [hhid] at hh', by rwa [hhid] at hha', hfz⟩)
     · obtain ⟨hpi, -, -, -⟩ := Env.posKept_of_write hw q hq
-      have hO₀ := hO q ℓ' α₀ a' τ0 τp w₀ ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', hfz⟩
+      have hO₀ := hO q ℓ' α₀ a' τ0 τp w₀
+        ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', by rwa [hhid] at hha', hfz⟩
       rw [hK]
       rcases hw₀ with rfl | ⟨P₂, hπ, hwr⟩
       · exact hO₀
@@ -384,7 +389,9 @@ theorem Env.SlrWriteW_m561A.factsCore {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' :
     fun S hS => hS.of_write2_m453B hEr hew (Value.slrW_pin_m561A L)
       (Value.slrW_ne_mutBorrow_m561A (L := L)) (Value.slrW_ne_arl_m561A (L := L)) hK hh hP',
     fun L Φ _ => Call.Env.KillCarry.of_outFrames_eq hout (fun a h => by rwa [hh] at h)
-      (fun p hp => by rwa [ha]),
+      (fun p hp => by rwa [ha])
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩)),
     fun L Φ hP3 => hP3.update_cur_m453B hget hi⟩
 
 /-- **SLR-W in a fold field is a `Reorg-Subtype`** keeping the structural invariants and the BC view

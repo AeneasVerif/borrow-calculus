@@ -177,7 +177,7 @@ theorem Env.SimInvariant.foldPass_cur_m402A {D : BC.DeclCtx} {Δ : TyVarCtx}
   unfold Env.memLfts_m210C at hmem
   have hnfz : α₀ ∉ (hideBase Γ γs).frozen ∪ Env.frz (hideBase Γ γs) Ω :=
     (Finset.mem_sdiff.mp hmem).2
-  rcases hmb π_b.pos x root π_b.projs ℓ α₀ α τ_p_0 τ_p w hout hget hrr
+  rcases (hmb π_b.pos x root π_b.projs ℓ α₀ α τ_p_0 τ_p w hout hget hrr).1
       (fun h => hnfz (Finset.mem_union_left _ h)) (fun h => hnfz (Finset.mem_union_right _ h))
     with h | h
   · exact h (Value.PinAlong.foldedSpine _ hpa)
@@ -189,6 +189,43 @@ theorem Env.SimInvariant.foldPass_cur_m402A {D : BC.DeclCtx} {Δ : TyVarCtx}
     simp only [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
     rcases hη with hη | ⟨η, hη, hc⟩
     · exact ⟨α₀, hη, .inl rfl⟩
+    · exact ⟨η, hη, .inr hc⟩
+
+/-- View-lifetime twin of `foldPass_cur_m402A`: a borrow `MB(ℓ, α₀, some a, ...)` whose current
+    lifetime `a ∈ A` is unprotected after the hide and pinnable along `π_b` is in the current
+    frame (from `Env.OuterMbSyn_m353I`'s second conjunct). -/
+theorem Env.SimInvariant.foldPass_cur_view {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {γs : List Lifetime} (hh : HideCtx Γ γs) {Ω : Env}
+    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) {A : Lifetime → Prop}
+    (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
+    (hAr : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+      (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a)
+    {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
+    (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
+    (hA : A a) (hnp : ¬ Ω.ProtAfterHide Γ γs a) (hpin : Ω.PinnablePath a π_b) :
+    π_b.pos < Ω.curFrame.bindings.length := by
+  refine Nat.lt_of_not_le fun hout => ?_
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+  have hmb : Env.OuterMbSyn_m353I (hideBase Γ γs) Ω := hcons ▸ hinv.outerMbSyn
+  have hmem := Env.foldPass_subject_memLfts_m246C hh hhw hAh hAr hA hnp
+  unfold Env.memLfts_m210C at hmem
+  have hnfz : a ∉ (hideBase Γ γs).frozen ∪ Env.frz (hideBase Γ γs) Ω :=
+    (Finset.mem_sdiff.mp hmem).2
+  rcases (hmb π_b.pos x root π_b.projs ℓ α₀ (some a) τ_p_0 τ_p w hout hget hrr).2 a rfl
+      (fun h => hnfz (Finset.mem_union_left _ h)) (fun h => hnfz (Finset.mem_union_right _ h))
+    with h | h
+  · exact h (Value.PinAlong.foldedSpine _ hpa)
+  · obtain ⟨x', root', hget', hal⟩ := hpin
+    rw [hget] at hget'
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hget')
+    obtain ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩ := h
+    apply hal Q e S _ hP hr
+    simp only [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+    rcases hη with hη | ⟨η, hη, hc⟩
+    · exact ⟨a, hη, .inl rfl⟩
     · exact ⟨η, hη, .inr hc⟩
 
 /-- A landing witness of minimal depth: no strict prefix of the position of its `⊥` is deep below

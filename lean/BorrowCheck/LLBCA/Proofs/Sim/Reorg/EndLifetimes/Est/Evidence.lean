@@ -799,7 +799,7 @@ theorem Env.ReorgInvariant.killSet_hidden {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω) :
     (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) =
       Env.hctx (Γ.kill Alpha) Ω :=
-  Env.hctx_killSet_filter (Env.HiddenWfEnd.not_live hinv.hiddenWf) hinv.group
+  Env.hctx_killSet_filter (Env.HiddenWfEnd.not_live hinv.hiddenWf) hinv.group hinv.upWf.1 hinv.upWf.2
 
 /-- An environment well formed in `Γ` is so in its own `Env.hctx Γ Ω` (body-independent). -/
 theorem Env.WellFormed.hctx_self' {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

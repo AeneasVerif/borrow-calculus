@@ -1076,14 +1076,15 @@ theorem form_live_fromVisible_link {Γ' : LftCtx} {ad : Bool}
     {x₀ : String} {root : Value} (hb : Ω.bindings[π.pos]? = some (BC.Binder.named x₀, root))
     (hcur : ¬ Ω.OutsideCurFrame π) {Q S : PathElems} {e : PathElem} {x c : Value}
     (hπ : π.projs = Q ++ e :: S) (hvis : root.VisibleAlong Q) (hx : Read root Q x)
-    (hc : x.childAt e = some c) {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hc : x.childAt e = some c) {ℓ : LoanId} {α₀ a t : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hrc : Read c S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
-    (hle : BC.LftLe (Env.hctx Γ' Ω) (some a) (some α₀))
     (hhf : Ω.hidden.toFinset ∩ root.toBC.lifetimes = ∅) (hnv : ∀ e' ∈ π.projs, e' ≠ .var)
     (hnfs : ∀ P₁ e₁ P₂ y d, π.projs = P₁ ++ e₁ :: P₂ → Read root P₁ y →
-      y.forgetSourceAt e₁ ≠ some d) :
+      y.forgetSourceAt e₁ ≠ some d)
+    (hchain : ∀ r ∈ Ω.hidden, BC.LftLe (Env.hctx Γ' Ω) (some r) (some a) →
+      r = t ∨ r ∈ Ω.chain t) :
     HasType D Δ ((Env.hctx Γ' Ω).killOpt (some a)) ∅ w τ_p ∨
-      LiveRegion (Env.hctx Γ' Ω) x.toBC.lifetimes a ∨ Ω.InsideFoldedHidingChain π α₀ := by
+      LiveRegion (Env.hctx Γ' Ω) x.toBC.lifetimes a ∨ Ω.InsideFoldedHidingChain π t := by
   have hD := hwf.declsWf
   have hm : (BC.Binder.named x₀, root) ∈ Ω.bindings := List.mem_of_getElem? hb
   have hwx := (hwf.bindingsWf _ hm).read_at hx hD
@@ -1110,7 +1111,7 @@ theorem form_live_fromVisible_link {Γ' : LftCtx} {ad : Bool}
       List.mem_flatMap.mpr ⟨_, hm, hrf.hidden_subset r (by simp [Value.hidden, hr])⟩
     have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hb]
     have hπ' : π.projs = Pf ++ e' :: S' := hπ.trans hP
-    rcases Env.hctx_lftLe_hidden_chain hhw.2.1 (hra.trans hle) hrh with rfl | hch
+    rcases hchain r hrh hra with rfl | hch
     · exact .inr (.inr ⟨⟨π.pos, Pf⟩, e', S', T, m, hdr, τs, vs, ηs, ζ, φ, rfl, hπ',
         EnvRead.base hl hrf, .inl hr⟩)
     · exact .inr (.inr ⟨⟨π.pos, Pf⟩, e', S', T, m, hdr, τs, vs, ηs, ζ, φ, rfl, hπ',

@@ -741,7 +741,9 @@ theorem fold_pass_drRunFG_m585 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     type's NormBad-freeness derived from the header's (`Env.foldPass_fieldType_not_normBad`). -/
 theorem fold_pass_drRunFHG_m585 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) (hdvp : Env.DeadVisiblePinnedP A Ω)
+    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hdvp : Env.DeadVisiblePinnedP A Ω)
     {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value}
     (hAr : α₀ ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
@@ -770,7 +772,8 @@ theorem fold_pass_drRunFHG_m585 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀) :=
     hwf.toWellFormed.view_le_init (.base hl hrr)
   exact fold_pass_drRunFG_m585 hinv hdvp hcur hget hrr hpa hπ hrK hf hS hrV
-    fun _ _ hk' => Env.foldPass_fieldType_not_normBad hh hhw hAr hnp haα hfolds hK hk'
+    fun _ _ hk' => Env.foldPass_fieldType_not_normBad hh hhw (hcons ▸ hinv.upWf) hγ_up hAr hnp haα
+      hfolds hK hk'
 
 end BorrowCheck.LLBCA
 

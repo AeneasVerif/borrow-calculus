@@ -228,7 +228,9 @@ theorem Write.pinnableAlong_header_foldPass {H : Lifetime → Prop} {root out K 
     is a header lifetime, a type-argument lifetime (both BC lifetimes of the header) or an
     existential (`Env.foldPass_existential_not_normBad`). -/
 theorem Env.foldPass_fieldType_not_normBad {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
-    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω) {α₀ a : Lifetime}
+    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    {α₀ a : Lifetime}
     (hAr : α₀ ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
@@ -250,7 +252,7 @@ theorem Env.foldPass_fieldType_not_normBad {Γ : BC.LftCtx} {γs : List Lifetime
       by simp [BC.LftVar.toFree?]⟩
   · obtain ⟨y', hy', he⟩ := List.mem_map.mp hηs
     cases he
-    exact Env.foldPass_existential_not_normBad hh hhw hAr hnp haα hfolds hy'
+    exact Env.foldPass_existential_not_normBad hh hhw hup hγ_up hAr hnp haα hfolds hy'
   · refine hK y ?_
     simp only [Value.toBC, BC.Ty.lifetimes]
     exact Finset.mem_union_right _ (BC.List.mem_foldl_union_lifetimes hv _ hyv)
@@ -315,6 +317,9 @@ def Env.FoldPassInvisibleFold (D : BC.DeclCtx) (Ω : Env) (π : BC.Path) (x : St
 theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Ω : Env}
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
     (hAr : ∀ a, A a → a ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
       (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ a)
@@ -517,31 +522,41 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   refine .inl ⟨π_b.pos, _, hcur, hrelax, hgood, x, out, hget₁, hrr₁, hpa₁, hnv₁, hpin₁, ?_⟩
   rw [hKeq]
   -- NORM at `K'`'s own index
+  have hup : Env.UpWf (hideBase Γ γs) Ω := hcons ▸ hinv.upWf
   have hα₀ : Env.FoldHidden γs Ω α₀ := hAh α₀ hA
   have haα : BC.LftLe Γh (some a) (some α₀) := hwf.toWellFormed.view_le_init (.base hl hrr)
-  have hlive : ∀ y ∈ (Γ.kill γs.toFinset).live, ¬ BC.NormBad Γh a (some y) := by
-    intro y hy
-    obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp hy
-    refine Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα ⟨some y, .reflOld rfl, ?_⟩
-    rintro y' hy' (hγ' | hh')
-    · cases hy'
-      exact hyγ hγ'
-    · cases hy'
-      exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
   have hroot : ∀ y ∈ root.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live := by
     have hmem : (BC.Binder.named x, root) ∈ Ω.curFrame.bindings :=
       List.mem_of_getElem? (by rw [Env.curFrame_bindings_getElem? hcur]; exact hget)
     exact fun y hy => BC.Ty.ValidLifetimes.live_of_mem _
       (hval.allValid_of_mem (Env.mem_toBC_of_mem_curFrame hmem) hnw) hy
+  let Ξ_root : BC.LftCtx :=
+    { live := root.toBC.lifetimes, frozen := ∅, constraints := ∅,
+      frozenLive := fun _ h => (Finset.notMem_empty _ h).elim,
+      liveValid := fun _ h => (Finset.notMem_empty _ h).elim }
+  have hlive : ∀ y ∈ Ξ_root.live, ¬ BC.NormBad Γh a (some y) := by
+    intro y hy
+    obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp (hroot y hy)
+    refine Env.foldPass_not_normBad_of_le hh hhw hup hγ_up hα₀ hnp haα
+      ⟨some y, .reflOld rfl, ?_⟩
+    rintro y' hy' (hγ' | hh' | ⟨c, hc, hle⟩)
+    · cases hy'
+      exact hyγ hγ'
+    · cases hy'
+      exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
+    · cases hy'
+      rcases Finset.mem_union.mp hc with hc | hc
+      · exact hup.2.1 c hc y hle x root hmemΩ hy
+      · exact hU_vis c hc y hle x root hmemΩ hy
   have hfolds₀ : (ηs₀, none) ∈ Ω.folds := EnvRead.mem_folds (π := ⟨π_b.pos, Q₀⟩) (.base hl hK₀)
   have hfoldsK : (ηs, none) ∈ Ω.folds :=
     EnvRead.mem_folds (π := ⟨π_b.pos, Q₀ ++ .field k₀ :: R⟩) (.base hl hrK)
   have hK₀lf : ∀ y ∈ (Value.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀).toBC.lifetimes,
       ¬ BC.NormBad Γh a (some y) := fun y hy =>
-    hlive y (hroot y (Read.toBC_lifetimes_subset hK₀ hvQ₀ hy))
+    hlive y (Read.toBC_lifetimes_subset hK₀ hvQ₀ hy)
   have hupper : ∀ y ∈ (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC.lifetimes,
       ¬ BC.NormBad Γh a (some y) := fun y hy =>
-    Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfolds₀ hK₀lf hk₀'
+    Env.foldPass_fieldType_not_normBad hh hhw hup hγ_up (hAr α₀ hA) hnp haα hfolds₀ hK₀lf hk₀'
       y (BC.Ty.StructAt.lifetimes_subset hst' hy)
   have hΑ : BC.NormIdxOK Γh a (Value.alphaAt Γh ∅ out (Q₀ ++ .field k₀ :: R)) := by
     rw [Value.alphaAt_append hrK₀₁]
@@ -552,7 +567,8 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       simp only [List.length_append, List.length_cons] at this
       omega
     rw [Value.alphaAt_write hwAll hnp']
-    exact Value.alphaAt_normIdxOK_visible hlive Q₀ hvQ₀ hroot BC.NormIdxOK.empty
+    exact Value.alphaAt_normIdxOK_visible (Ξ := Ξ_root) hlive Q₀ hvQ₀ (fun _ h => h)
+      BC.NormIdxOK.empty
   have hwfR₁ : out.WellFormed D Δ Γh ∅ := by
     have h := hwf₁.bindingsWf _ (List.mem_of_getElem? hget₁)
     rw [hKeq] at h
@@ -585,7 +601,7 @@ theorem fold_pass_invisibleFold_relax {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   obtain ⟨β, τ'_p, τ'_c, hstβ⟩ := hτQ' T_d' hT' hk'
   refine ⟨β, τ'_p, τ'_c, hstβ, fun y hy => ?_⟩
   subst hy
-  refine Env.foldPass_fieldType_not_normBad hh hhw (hAr α₀ hA) hnp haα hfoldsK hupper hk' y ?_
+  refine Env.foldPass_fieldType_not_normBad hh hhw hup hγ_up (hAr α₀ hA) hnp haα hfoldsK hupper hk' y ?_
   refine BC.Ty.StructAt.lifetimes_subset hstβ ?_
   simp only [BC.Ty.lifetimes]
   exact Finset.mem_union_left _ (Finset.mem_union_left _ BC.mem_freeLifetimes_some)

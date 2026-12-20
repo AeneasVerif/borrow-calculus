@@ -27,14 +27,14 @@ discharge the frame component, and what
 `Env.forall₂_outFrames_bindings` uses to restrict a pointwise lifting to the
 outer frames. -/
 
-@[simp] theorem Env.frames_nil : (Env.mk []).frames = [] := rfl
+@[simp] theorem Env.frames_nil (U : Finset BC.LftConstraint) : (Env.mk [] U).frames = [] := rfl
 
 @[simp] theorem Env.frames_cons_binding (b : Binder) (v : Value)
-    (rest : List EnvElem) :
-    (Env.mk (.binding b v :: rest)).frames = false :: (Env.mk rest).frames := rfl
+    (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.binding b v :: rest) U).frames = false :: (Env.mk rest U).frames := rfl
 
-@[simp] theorem Env.frames_cons_frame (rest : List EnvElem) :
-    (Env.mk (.frame :: rest)).frames = true :: (Env.mk rest).frames := rfl
+@[simp] theorem Env.frames_cons_frame (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.frame :: rest) U).frames = true :: (Env.mk rest U).frames := rfl
 
 @[simp] theorem Env.frames_pushFrame (Ω : Env) :
     Ω.pushFrame.frames = true :: Ω.frames := rfl
@@ -49,12 +49,12 @@ outer frames. -/
     element, so it leaves the frame shape alone. -/
 @[simp] theorem Env.frames_update : ∀ (Ω : Env) (i : Nat) (v : Value),
     (Ω.update i v).frames = Ω.frames
-  | ⟨[]⟩, _, _ => rfl
-  | ⟨.frame :: rest⟩, i, v =>
-      congrArg (fun l => true :: l) (Env.frames_update ⟨rest⟩ i v)
-  | ⟨.binding _ _ :: _⟩, 0, _ => rfl
-  | ⟨.binding _ _ :: rest⟩, i + 1, v =>
-      congrArg (fun l => false :: l) (Env.frames_update ⟨rest⟩ i v)
+  | ⟨[], _⟩, _, _ => rfl
+  | ⟨.frame :: rest, U⟩, i, v =>
+      congrArg (fun l => true :: l) (Env.frames_update ⟨rest, U⟩ i v)
+  | ⟨.binding _ _ :: _, _⟩, 0, _ => rfl
+  | ⟨.binding _ _ :: rest, U⟩, i + 1, v =>
+      congrArg (fun l => false :: l) (Env.frames_update ⟨rest, U⟩ i v)
 
 /-- Mapping the elements with a function that sends a binding to a binding and a
     `Frame` to a `Frame` preserves the frame shape. Every pointwise
@@ -63,22 +63,22 @@ outer frames. -/
 theorem Env.frames_map (f : EnvElem → EnvElem)
     (hbinding : ∀ (b : Binder) (v : Value),
       ∃ b' v', f (.binding b v) = .binding b' v')
-    (hframe : f .frame = .frame) (Ω : Env) :
-    (Env.mk (Ω.elems.map f)).frames = Ω.frames := by
+    (hframe : f .frame = .frame) (Ω : Env) (U : Finset BC.LftConstraint) :
+    (Env.mk (Ω.elems.map f) U).frames = Ω.frames := by
   cases Ω with
-  | mk elems =>
+  | mk elems U₀ =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame =>
-              show (Env.mk (f .frame :: rest.map f)).frames =
-                true :: (Env.mk rest).frames
+              show (Env.mk (f .frame :: rest.map f) U).frames =
+                true :: (Env.mk rest U₀).frames
               rw [hframe, Env.frames_cons_frame, ih]
           | binding b v =>
               obtain ⟨b', v', hf⟩ := hbinding b v
-              show (Env.mk (f (.binding b v) :: rest.map f)).frames =
-                false :: (Env.mk rest).frames
+              show (Env.mk (f (.binding b v) :: rest.map f) U).frames =
+                false :: (Env.mk rest U₀).frames
               rw [hf, Env.frames_cons_binding, ih]
 
 /-- The current frame holds no `Frame` of its own, so its shape is determined by
@@ -86,15 +86,15 @@ theorem Env.frames_map (f : EnvElem → EnvElem)
 theorem Env.frames_curFrame (Ω : Env) :
     Ω.curFrame.frames = List.replicate Ω.curFrame.bindings.length false := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame => rfl
           | binding b v =>
-              show false :: (Env.mk rest).curFrame.frames =
-                List.replicate ((b, v) :: (Env.mk rest).curFrame.bindings).length
+              show false :: (Env.mk rest U).curFrame.frames =
+                List.replicate ((b, v) :: (Env.mk rest U).curFrame.bindings).length
                   false
               rw [ih]
               rfl
@@ -103,16 +103,16 @@ theorem Env.frames_curFrame (Ω : Env) :
 theorem Env.frames_curFrame_append (Ω : Env) :
     Ω.curFrame.frames ++ Ω.afterCurFrame.frames = Ω.frames := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame => rfl
           | binding b v =>
-              show (false :: (Env.mk rest).curFrame.frames) ++
-                (Env.mk rest).afterCurFrame.frames =
-                  false :: (Env.mk rest).frames
+              show (false :: (Env.mk rest U).curFrame.frames) ++
+                (Env.mk rest U).afterCurFrame.frames =
+                  false :: (Env.mk rest U).frames
               rw [List.cons_append, ih]
 
 /-- Replacing the current frame by a list of the same length keeps the frame
@@ -135,24 +135,25 @@ theorem Env.mem_bindings_of_mem_outFrames {Ω : Env} {p : Binder × Value}
   rw [Ω.outFrames_bindings] at hp
   exact List.mem_append_right _ hp
 
-@[simp] theorem Env.outFrames_cons_frame (rest : List EnvElem) :
-    (Env.mk (.frame :: rest)).outFrames = Env.mk rest := rfl
+@[simp] theorem Env.outFrames_cons_frame (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.frame :: rest) U).outFrames = Env.mk rest ∅ := rfl
 
 @[simp] theorem Env.outFrames_cons_binding (b : Binder) (v : Value)
-    (rest : List EnvElem) :
-    (Env.mk (.binding b v :: rest)).outFrames = (Env.mk rest).outFrames := rfl
+    (rest : List EnvElem) (U : Finset BC.LftConstraint) :
+    (Env.mk (.binding b v :: rest) U).outFrames = (Env.mk rest U).outFrames := rfl
 
 /-- The frame shape decides where the outer frames begin, so a pointwise
     relation between two environments of the same shape restricts to their outer
     frames. This is what lets an element-by-element lifting — `EnvSubtype`,
     `Env.EndLifetimes` — transport the *outer frames are frozen* invariant. -/
 theorem Env.forall₂_outFrames_bindings
-    {P : Binder × Value → Binder × Value → Prop} :
+    {P : Binder × Value → Binder × Value → Prop}
+    {U U' : Finset BC.LftConstraint} :
     ∀ (el el' : List EnvElem),
-      (Env.mk el).frames = (Env.mk el').frames →
-      List.Forall₂ P (Env.mk el).bindings (Env.mk el').bindings →
-      List.Forall₂ P (Env.mk el).outFrames.bindings
-        (Env.mk el').outFrames.bindings := by
+      (Env.mk el U).frames = (Env.mk el' U').frames →
+      List.Forall₂ P (Env.mk el U).bindings (Env.mk el' U').bindings →
+      List.Forall₂ P (Env.mk el U).outFrames.bindings
+        (Env.mk el' U').outFrames.bindings := by
   intro el
   induction el with
   | nil =>
@@ -250,10 +251,11 @@ theorem EnvSubtypeAux.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 
 /-- The recursion of `EnvSubtypeAux` matches a binding with a binding and a
     `Frame` with a `Frame`, so it forces the same frame shape. -/
-theorem EnvSubtypeAux.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {U U' : Finset BC.LftConstraint} :
     ∀ (el el' : List EnvElem) (Λ : Finset LoanId),
       EnvSubtypeAux D Δ Γ Λ el el' →
-      (Env.mk el).frames = (Env.mk el').frames := by
+      (Env.mk el U).frames = (Env.mk el' U').frames := by
   intro el
   induction el with
   | nil =>
@@ -287,12 +289,13 @@ theorem EnvSubtypeAux.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 /-- The pointwise relation at a *fixed* loan set, recovered from the accumulated
     form: the threaded set only grows, so `Subtype.narrowLoans` applies at every
     binding. -/
-theorem EnvSubtypeAux.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {U U' : Finset BC.LftConstraint} :
     ∀ (el el' : List EnvElem) (Λ₀ Λ : Finset LoanId),
       EnvSubtypeAux D Δ Γ Λ el el' → Λ₀ ⊆ Λ →
       List.Forall₂
         (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Λ₀ p.2 p'.2)
-        (Env.mk el).bindings (Env.mk el').bindings := by
+        (Env.mk el U).bindings (Env.mk el' U').bindings := by
   intro el
   induction el with
   | nil =>
@@ -341,12 +344,13 @@ theorem EnvSubtypeAux.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     `EnvSubtypeAux` *at the seed*: every binding the recursion passes before
     reaching position `i` keeps its source value, whose loans are already in the
     seed, so the accumulated loan set collapses back to the seed. -/
-theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {U : Finset BC.LftConstraint} :
     ∀ (el : List EnvElem) (Λ : Finset LoanId) (i : Nat) (b : Binder)
       (v out : Value),
-      (Env.mk el).bindings[i]? = some (b, v) →
+      (Env.mk el U).bindings[i]? = some (b, v) →
       Subtype D Δ Γ ∅ Λ v out →
-      (∀ p ∈ (Env.mk el).bindings, p.2.loanSet ⊆ Λ) →
+      (∀ p ∈ (Env.mk el U).bindings, p.2.loanSet ⊆ Λ) →
       EnvSubtypeAux D Δ Γ Λ el (Env.updateElems el i out) := by
   intro el
   induction el with
@@ -366,7 +370,7 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           rw [Env.bindings_cons_binding] at hget hloans
           have hv₀ : v₀.loanSet ⊆ Λ :=
             hloans (b₀, v₀) (List.mem_cons_self ..)
-          have htail : ∀ p ∈ (Env.mk rest).bindings, p.2.loanSet ⊆ Λ :=
+          have htail : ∀ p ∈ (Env.mk rest U).bindings, p.2.loanSet ⊆ Λ :=
             fun p hp => hloans p (List.mem_cons_of_mem _ hp)
           cases i with
           | zero =>
@@ -393,13 +397,14 @@ theorem EnvSubtype.forall₂_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     List.Forall₂
       (fun p p' => p.1 = p'.1 ∧ Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet p.2 p'.2)
       Ω.bindings Ω'.bindings :=
-  EnvSubtypeAux.forall₂ Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h
-    Finset.Subset.rfl
+  EnvSubtypeAux.forall₂ (U := Ω.upConstraints) (U' := Ω'.upConstraints)
+    Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h.1 Finset.Subset.rfl
 
 /-- Environment subtyping forces the same frame shape. -/
 theorem EnvSubtype.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Ω.frames = Ω'.frames :=
-  EnvSubtypeAux.frames Ω.elems Ω'.elems Ω.loanSet h
+  EnvSubtypeAux.frames (U := Ω.upConstraints) (U' := Ω'.upConstraints)
+    Ω.elems Ω'.elems Ω.loanSet h.1
 
 namespace ReorgEnd
 
@@ -527,38 +532,45 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-Fold: fold the constructor application at a place reached with `mut`,
-      hiding the lifetimes `γ⃗`, which are removed from `Γ`. -/
-  | fold : ∀ {p : BC.Place} {π : Path} {v v' : Value} {γs : List Lifetime},
+      hiding the lifetimes `γs`, which are removed from `Γ` with outgoing constraints
+      moved to `Ω'.up`. -/
+  | fold : ∀ {p : BC.Place} {π : Path} {v v' : Value} {γs : List Lifetime}
+      {Ω_w : Env} {U : Finset BC.LftConstraint},
       Place Γ Ω p .mut v π →
       FoldValue D Δ Γ none γs v v' →
       γs.toFinset ⊆ Γ.live →
       γs.toFinset ∩ Γ.frozen = ∅ →
-      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
-        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
-      EnvWrite Ω π v' Ω' →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ γs.toFinset) →
+      (∀ c ∈ Ω.upConstraints, c.longer ∉ γs.toFinset) →
+      EnvWrite Ω π v' Ω_w →
+      U = Γ.constraints.filter (fun c => c.shorter ∈ γs.toFinset ∧ c.longer ≠ c.shorter) →
+      Ω' = Ω_w.withUp (Ω.upConstraints ∪ U) →
       Γ' = Γ.kill γs.toFinset →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-Unfold: unfold a structure at a place reached with `mut`, revealing its
-      hidden lifetimes under the fresh names `γ⃗`, renamed in all of `Ω`. -/
+      hidden lifetimes under the fresh names `γs`, renamed in all of `Ω` and restoring
+      their upward hidden constraints into `Γ'`. -/
   | unfold : ∀ {p : BC.Place} {π : Path} {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
       {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-      {ρ : Lifetime → Lifetime},
+      {ρ : Lifetime → Lifetime} {Ω_w : Env} {U : Finset BC.LftConstraint},
       Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) π →
       LftDead (Env.hctx Γ Ω) ζ →
       D.HasTypeDecl T T_d →
       T_d.constructors.length = 1 →
       BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
       ρ = renameMap ηs γs →
-      Γ' = Γ.extend γs [] →
+      U = (Ω.rename ρ).upConstraints.filter (fun c => c.shorter ∈ γs.toFinset) →
+      Γ' = extendUp Γ γs U →
       EnvWrite (Ω.rename ρ) π
-        (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω' →
+        (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω_w →
+      Ω' = Ω_w.withUp ((Ω.rename ρ).upConstraints \ U) →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-Forget-MutableBorrow (see `Reorg.forgetMutBorrow`). -/
   | forgetMutBorrow : ∀ {p : BC.Place} {π : Path} {ℓ : LoanId} {β₀ β : Lifetime}
       {τ_p_0 τ_p : BC.Ty} {v₀ : Value} {n : Nat}
       {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
-      {H : Finset Lifetime},
+      {H : Finset Lifetime} {Ω_w : Env} {U : Finset BC.LftConstraint},
       Place Γ Ω p .mut (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p v₀) π →
       (hlenPi : Pis.length = γss.length) →
       (hlenγ : γss.length = n) →
@@ -577,11 +589,14 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       H ⊆ Γ.live →
       H ∩ Γ.frozen = ∅ →
       β ∉ H →
-      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ H) →
+      (∀ c ∈ Ω.upConstraints, c.longer ∉ H) →
       EnvWrite Ω π
         (.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n]))
-          (.mutBorrow (some β) τ_p v₀.toBC)) Ω' →
-      Γ' = Γ.kill H →
+          (.mutBorrow (some β) τ_p v₀.toBC)) Ω_w →
+      U = Γ.constraints.filter (fun c => c.shorter ∈ H ∧ c.longer ≠ c.shorter) →
+      Ω' = Ω_w.withUp (Ω.upConstraints ∪ U) →
+      Γ' = (Γ.kill H).extendConstraints (U.image (fun c => (⟨β, c.longer⟩ : BC.LftConstraint))) →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-RenameHidden -/
   | renameHidden : ∀ {ρ : Lifetime → Lifetime},
@@ -644,12 +659,12 @@ theorem DirectReorg.toReorg {Γ Γ' : LftCtx} {Ω Ω' : Env}
   | addIfThenElseFalse hp hp' hc hv hw hW hΓ =>
       subst hΓ
       exact .addIfThenElseFalse hp hp' hc hv hw hW
-  | fold hp hf hl hfr hc hw hΓ => exact .fold hp hf hl hfr hc hw hΓ
-  | unfold hp hd hT h1 hfr hρ hΓ hw => exact .unfold hp hd hT h1 hfr hρ hΓ hw
-  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ hc hw
-      hΓ =>
+  | fold hp hf hl hfr hc hup hw hU hΩ hΓ => exact .fold hp hf hl hfr hc hup hw hU hΩ hΓ
+  | unfold hp hd hT h1 hfr hρ hU hΓ hw hΩ => exact .unfold hp hd hT h1 hfr hρ hU hΓ hw hΩ
+  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ hc hup hw
+      hU hΩ hΓ =>
       exact .forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ
-        hc hw hΓ
+        hc hup hw hU hΩ hΓ
   | renameHidden hinj hfix hnamed hΓ hΩ =>
       subst hΓ
       exact .renameHidden hinj hfix hnamed hΩ
@@ -687,12 +702,12 @@ theorem Reorg.toRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
       exact .single (.addIfThenElseTrue hp hp' hc hv hw hW rfl)
   | addIfThenElseFalse hp hp' hc hv hw hW =>
       exact .single (.addIfThenElseFalse hp hp' hc hv hw hW rfl)
-  | fold hp hf hl hfr hc hw hΓ => exact .single (.fold hp hf hl hfr hc hw hΓ)
-  | unfold hp hd hT h1 hfr hρ hΓ hw => exact .single (.unfold hp hd hT h1 hfr hρ hΓ hw)
-  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ hc hw
-      hΓ =>
+  | fold hp hf hl hfr hc hup hw hU hΩ hΓ => exact .single (.fold hp hf hl hfr hc hup hw hU hΩ hΓ)
+  | unfold hp hd hT h1 hfr hρ hU hΓ hw hΩ => exact .single (.unfold hp hd hT h1 hfr hρ hU hΓ hw hΩ)
+  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ hc hup hw
+      hU hΩ hΓ =>
       exact .single (.forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd
-        hl hfr hβ hc hw hΓ)
+        hl hfr hβ hc hup hw hU hΩ hΓ)
   | renameHidden hinj hfix hnamed hΩ => exact .single (.renameHidden hinj hfix hnamed rfl hΩ)
   | endDeadShrBorrow hr hw => exact .single (.endDeadShrBorrow hr hw rfl)
   | pinDeadMutBorrow hr hs hw => exact .single (.pinDeadMutBorrow hr hs hw rfl)

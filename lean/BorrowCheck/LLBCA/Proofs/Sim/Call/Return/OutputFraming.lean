@@ -18,7 +18,9 @@ theorem widen_move_named_root_framed
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
-    (hvalid : τ'.ValidLifetimes Γ) (hmv : τ'.Moveable D Δ.toBC) :
+    (hvalid : τ'.ValidLifetimes Γ) (hmv : τ'.Moveable D Δ.toBC)
+    (hup_τ' : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) →
+      β ∉ τ'.lifetimes) :
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
@@ -34,7 +36,7 @@ theorem widen_move_named_root_framed
       Env.HeldPinned2 Γ [out] Ω_r := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
     hto, hs, ht, hwrite, himage, hinv_w⟩ :=
-    widen_named_root_resolved hinv hlookup hsub hvalid
+    widen_named_root_resolved hinv hlookup hsub hvalid hup_τ'
   have he : Ω_w = Ω.update i out :=
     EnvWrite.det hwrite (.base hlook (.base rfl rfl) rfl)
   subst Ω_w

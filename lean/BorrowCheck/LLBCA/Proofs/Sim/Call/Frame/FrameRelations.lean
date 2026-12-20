@@ -14,17 +14,17 @@ theorem related_outFrames {R : (Binder × Value) → (Binder × Value) → Prop}
     Ω.outFrames.frames = Ω'.outFrames.frames ∧
       List.Forall₂ R Ω.outFrames.bindings Ω'.outFrames.bindings := by
   cases Ω with
-  | mk es =>
+  | mk es _ =>
       induction es generalizing Ω' with
       | nil =>
           cases Ω' with
-          | mk es' =>
+          | mk es' _ =>
               cases es' with
               | nil => exact ⟨rfl, .nil⟩
               | cons e es => simp [Env.frames] at hf
       | cons e es ih =>
           cases Ω' with
-          | mk es' =>
+          | mk es' _ =>
               cases es' with
               | nil => simp [Env.frames] at hf
               | cons e' es' =>
@@ -40,7 +40,7 @@ theorem related_outFrames {R : (Binder × Value) → (Binder × Value) → Prop}
                       | binding b' v' =>
                           cases hr with
                           | cons hhead htail =>
-                              exact ih (Ω' := ⟨es'⟩) (by simpa [Env.frames] using hf) htail
+                              exact ih (Ω' := ⟨es', ∅⟩) (by simpa [Env.frames] using hf) htail
 
 private theorem related_forall {A : Type} {P : A → Prop} {xs ys : List A}
     (h : List.Forall₂ (fun x y => P x → P y) xs ys)

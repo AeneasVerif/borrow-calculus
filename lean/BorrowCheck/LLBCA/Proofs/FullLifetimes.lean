@@ -93,10 +93,11 @@ def Value.fullLifetimes : Value → Finset Lifetime
         τ_fn_0.fullLifetimes
   | .ifThenElse _ _ v τ_i_0 τ => v.fullLifetimes ∪ τ_i_0.fullLifetimes ∪ τ.fullLifetimes
 
-/-- Every lifetime occurring in the bound values of an environment, including
-    the lifetimes of their layout annotations. Proof-only. -/
+/-- Every lifetime occurring in the bound values and upward constraints of an environment,
+    including the lifetimes of their layout annotations. Proof-only. -/
 def Env.fullLifetimeSet (Ω : Env) : Finset Lifetime :=
-  Ω.bindings.foldl (fun acc bv => acc ∪ bv.2.fullLifetimes) ∅
+  Ω.bindings.foldl (fun acc bv => acc ∪ bv.2.fullLifetimes) ∅ ∪
+    Ω.upConstraints.biUnion (fun c => {c.shorter, c.longer})
 
 /-- The off-signature images of the instantiation `σ` of a call avoid the full
     lifetimes of the type arguments `τs` and of the environment `Ω`. This is the

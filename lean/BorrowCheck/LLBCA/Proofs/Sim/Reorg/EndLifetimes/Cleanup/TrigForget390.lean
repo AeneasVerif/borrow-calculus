@@ -40,8 +40,8 @@ theorem Env.trigKillView_m396B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {π :
   by_cases ha : a = α₀
   · subst ha
     exact (hfks π ℓ a (some a) τ_p_0 τ_p w ⟨hr, hnv, .inl hα, hch⟩).2 (by simp)
-  · exact hfv π ℓ α₀ a τ_p_0 τ_p w hr hnv (Finset.mem_sdiff.mp hα).1 (Finset.mem_sdiff.mp hα).2
-      ha hch
+  · exact hfv π ℓ α₀ a τ_p_0 τ_p w hr hnv ha
+      (.inl ⟨(Finset.mem_sdiff.mp hα).1, (Finset.mem_sdiff.mp hα).2, hch⟩)
 
 /-- **A trigger is LLBCα-forgettable outside once its content is forgettable inside** (DP-CH
     closed; what remains of DP-FG is the inside premise, FORG-INV). Port of m390I's

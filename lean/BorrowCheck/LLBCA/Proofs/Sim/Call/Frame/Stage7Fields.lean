@@ -31,57 +31,12 @@ theorem Env.AnchorsAcyclicW.of_anchors {Ω Ω' : Env} (h : Env.AnchorsAcyclicW �
     (hsub : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) : Env.AnchorsAcyclicW Ω' :=
   .ofReal (Env.AnchorsAcyclic.of_anchors h.real hsub)
 
-/-- Blocking pinning is monotone in the pinning lifetimes. -/
-theorem Value.PinBlocks.mono {H H' : Lifetime → Prop} {w : Value} (hb : w.PinBlocks H)
-    (hH : ∀ η, H η → H' η) : w.PinBlocks H' := by
-  have hmono : ∀ {s : List Lifetime}, (∃ η ∈ s, H η) → ∃ η ∈ s, H' η :=
-    fun ⟨η, hη, hη'⟩ => ⟨η, hη, hH η hη'⟩
-  cases w with
-  | resLoan res =>
-      cases res with
-      | false => simp only [Value.PinBlocks]
-      | true =>
-          simp only [Value.PinBlocks] at hb ⊢
-          exact hmono hb
-  | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan | deadMutBorrow
-  | deadShrBorrow =>
-      simp only [Value.PinBlocks]
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
-  | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | box | adt | variants | fnPtr | ifThenElse =>
-      simp only [Value.PinBlocks] at hb ⊢
-      exact hmono hb
-
 /-- A reserved loan blocks pinning exactly when it is no longer reserved. -/
 @[simp] theorem Value.PinBlocks.resLoan_iff {H : Lifetime → Prop} {res : Bool} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {v_c : Value} {vis : Bool}
     {β₀ : Lifetime} {β : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} :
     (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).PinBlocks H ↔ res = false := by
   cases res with | false | true => simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
-
-/-- Pinnability for fewer lifetimes: a path pinnable for `H'` is pinnable for every `H ⊆ H'`. -/
-theorem Value.PinnableAlong.mono {H H' : Lifetime → Prop} {v : Value} {P : PathElems}
-    (h : v.PinnableAlong H' P) (hH : ∀ η, H η → H' η) : v.PinnableAlong H P := by
-  have hmono : ∀ {s : List Lifetime}, (∃ η ∈ s, H η) → ∃ η ∈ s, H' η :=
-    fun ⟨η, hη, hη'⟩ => ⟨η, hη, hH η hη'⟩
-  have key : ∀ w : Value, w.PinBlocks H → w.PinBlocks H' := by
-    intro w hb
-    cases w with
-    | resLoan res =>
-        cases res with
-        | false => simp only [Value.PinBlocks]
-        | true =>
-            simp only [Value.PinBlocks] at hb ⊢
-            exact hmono hb
-    | bot | pinnedMutBorrow | cyclicMutBorrow | cyclicResLoan | virtualMutLoan | deadMutBorrow
-    | deadShrBorrow =>
-        simp only [Value.PinBlocks]
-    | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
-    | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | activatedResLoan | box | adt | variants | fnPtr | ifThenElse =>
-        simp only [Value.PinBlocks] at hb ⊢
-        exact hmono hb
-  exact fun P₁ e P₂ w hP hr hb => h P₁ e P₂ w hP hr (key w hb)
 
 /-- **L7.2 for an environment whose named bindings are named bindings of a source satisfying it**,
     with no more hidden lifetimes, at least the anchor pairs, and a context with at least the

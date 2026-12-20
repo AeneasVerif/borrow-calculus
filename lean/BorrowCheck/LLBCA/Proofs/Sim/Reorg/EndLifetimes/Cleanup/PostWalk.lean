@@ -640,7 +640,8 @@ def Env.DrMemberSel_m294A (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (α₀ : Lifetim
     (α : Option Lifetime) : Prop :=
   Ω.curFrame.bindings.length ≤ i ∧
     ((α₀ ∈ Env.memLfts_m210C Γ Ω ∨ ∃ a, α = some a ∧ a ∈ Env.memLfts_m210C Γ Ω) ∨
-      (α₀ ∈ Ω.hidden ∧ α₀ ∈ Env.frz Γ Ω))
+      (α₀ ∈ Ω.hidden ∧ α₀ ∈ Env.frz Γ Ω) ∨
+      ∃ a, α = some a ∧ a ∈ Ω.hidden ∧ a ∈ Env.frz Γ Ω)
 
 /-- Proof-only (round m20, w3, option (A) of `reports/bc3-inv-drcross-m18.md` §3): **a DEAD-RIGHT-F
     step of the walk in the binding `i` is gated**: for its write (any decomposition `Ω' =
@@ -776,7 +777,8 @@ def Env.CrossFactW_m419I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
   ∀ (q : Path) (S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime)
     (σ_0 σ : BC.Ty) (u₀ u₀' : Value), π = q ++ S → S ≠ [] →
     EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ u₀) → EnvRead Ω' q (.mutBorrow ℓ β₀ β' σ_0 σ u₀') →
-    β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω → ¬ Ω.InsideFoldedHidingChain q β₀ →
+    ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q β₀) ∨
+     (∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q a)) →
     ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ u₀ σ → HasType D Δ G ∅ u₀' σ
 
 /-- Proof-only (round m456A, `reports/bc3-wA-m456.md`, item (a)): **the position `π` lies on a

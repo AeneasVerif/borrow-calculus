@@ -26,9 +26,9 @@ namespace BorrowCheck.LLBCA.Call
 
 /-! ### Step A: the two rooted forms at an invariant state -/
 
-theorem Env.outFrames_pushFrame_m201I (Ω : Env) : Ω.pushFrame.outFrames = Ω := by
+theorem Env.outFrames_pushFrame_m201I (Ω : Env) : Ω.pushFrame.outFrames.bindings = Ω.bindings := by
   cases Ω
-  simp [Env.pushFrame, Env.outFrames]
+  simp [Env.pushFrame, Env.outFrames, Env.bindings]
 
 theorem Env.hidden_pushFrame_m201I (Ω : Env) : Ω.pushFrame.hidden = Ω.hidden := by
   simp [Env.hidden]
@@ -50,7 +50,8 @@ theorem Env.namedAnchRooted_of_inv_m201I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     simpa only [Env.consAnonList] using hi.core.outerAnch
   have hZ : Γ.live ∪ Γ.frozen ⊆ Γ.live :=
     Finset.union_subset subset_rfl (fun _ ha => Γ.frozenLive ha)
-  have h := Env.outerAnch_entry_m151D (target := Ω.pushFrame) hwf.declsWf hwf hhw hcc hp2 hst
+  have hup : Env.UpWf Γ Ω := by simpa only [Env.consAnonList] using hi.upWf
+  have h := Env.outerAnch_entry_m151D (target := Ω.pushFrame) hwf.declsWf hwf hhw hup hcc hp2 hst
     (fun x root hm => by rwa [Env.outFrames_pushFrame_m201I] at hm)
     (fun a ha => Finset.mem_union_left _ (Finset.mem_union_left _ ha))
     (fun a ha => Finset.mem_union_right _ (Env.reach_mono_of_anchors

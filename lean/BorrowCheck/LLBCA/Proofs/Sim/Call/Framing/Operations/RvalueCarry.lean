@@ -238,13 +238,70 @@ theorem EvalRv.folds_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω �
       rw [Env.folds_consAnon]
       exact List.mem_append_right _ hf
 
+private theorem evalOp_upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') :
+    Ω'.upConstraints = Ω.upConstraints := by
+  induction h with
+  | move _ _ _ _ hw =>
+      cases hw with | base _ _ hΩ => subst hΩ; rfl
+  | copy _ _ _ hΩ | lit _ _ hΩ | literalValue _ _ hΩ =>
+      exact congrArg Env.upConstraints hΩ
+  | @tuple _ _ _ _ ops vs Ωs _ _ henvs h0 hlast _ _ ih =>
+      subst h0 hlast
+      have aux : ∀ k (hk : k < Ωs.length), Ωs[k].upConstraints = Ωs[0].upConstraints := by
+        intro k
+        induction k with
+        | zero => intro _; rfl
+        | succ k ihk =>
+            intro hk
+            have hs := ih k (by omega)
+            simp only [Env.upConstraints_consAnonList] at hs
+            exact hs.trans (ihk (by omega))
+      exact aux ops.length (by omega)
+  | @cons _ _ _ _ _ _ _ ops _ Ωs _ _ _ _ henvs h0 _ _ _ _ _ _ _ _ _ hlast ih =>
+      subst h0 hlast
+      have aux : ∀ k (hk : k < Ωs.length), Ωs[k].upConstraints = Ωs[0].upConstraints := by
+        intro k
+        induction k with
+        | zero => intro _; rfl
+        | succ k ihk =>
+            intro hk
+            have hs := ih k (by omega)
+            simp only [Env.upConstraints_consAnonList] at hs
+            exact hs.trans (ihk (by omega))
+      exact aux ops.length (by omega)
+
+private theorem evalRv_upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} (h : EvalRv D Δ Γ Ω rv v Ω') :
+    Ω'.upConstraints = Ω.upConstraints := by
+  cases h with
+  | op _ hop | boolNot _ hop _ _ | intNot _ hop _ _ | intNeg _ hop _ _ _
+  | intCast _ hop _ _ | boolCast _ hop _ _ | new _ hop _ =>
+      exact evalOp_upConstraints_eq hop
+  | binOpArith _ h1 _ h2 _ _ _ | binOpCmp _ h1 _ h2 _ _ | binOpBoolCmp _ h1 _ h2 _ _
+  | binOpBit _ h1 _ h2 _ _ | binOpBoolBit _ h1 _ h2 _ _ | binOpShift _ h1 _ h2 _ _ =>
+      exact (evalOp_upConstraints_eq h2).trans (evalOp_upConstraints_eq h1)
+  | mutBorrow _ _ _ _ _ _ _ hw _ | resBorrow _ _ _ _ _ _ _ _ _ _ hw _
+  | shrBorrowFresh _ _ _ _ _ _ _ hw _ =>
+      cases hw with | base _ _ hΩ => subst hΩ; rfl
+  | shrBorrowBorrow _ hc _ _ _ _ _ _ _ _ hw _ | shrBorrowLoan _ hc _ _ _ _ _ _ _ hw _ =>
+      have h1 : _ = _ := hc.cyclicSetsEq.upConstraints
+      cases hw with | base _ _ hΩ => subst hΩ; exact h1
+  | fnPtr =>
+      rename_i hΩ
+      exact congrArg Env.upConstraints hΩ
+
 /-- The carry of an rvalue keeping the outer frames. -/
 theorem EvalRv.killCarry_of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} (hw : Env.WellFormed D Δ Γ Ω)
     (hc : Ω.ClosedCycles) (h : EvalRv D Δ Γ Ω rv v Ω') (hout : Ω'.outFrames = Ω.outFrames) :
     ∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω') :=
-  fun _ _ _ => Env.KillCarry.of_outFrames_eq hout (EvalRv.hidden_mem hw hc h)
+  fun _ _ _ => Env.KillCarry.of_outFrames_eq ((Env.outFrames_consAnonList [v] Ω').trans hout)
+    (EvalRv.hidden_mem hw hc h)
     (Env.anchors_mem_of_folds (EvalRv.folds_mem hw hc h))
+    (Env.hctx_up_of_sub (by simp [evalRv_upConstraints_eq h])
+      (fun x hx => .inl (Env.hidden_mem_of_folds (EvalRv.folds_mem hw hc h) x hx))
+      (fun _ _ hl hnh => ⟨hl, fun hm => hnh (EvalRv.hidden_mem hw hc h _ hm)⟩))
 
 /-- **The carry of a shared borrow**: the fresh loan is written in the current frame, a reborrow
     wraps the reached value in a hidden shared loan, in any frame. -/
@@ -254,12 +311,16 @@ theorem EvalRv.killCarry_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     ∀ L Φ Ξ, Env.KillCarry D Δ L Φ Ξ Ω Ξ (Env.consAnon v Ω') := by
   intro L Φ Ξ
   have hhid := EvalRv.hidden_mem hw hc h
+  have hup := evalRv_upConstraints_eq h
   cases h with
   | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
       have hout := write_outFrames_current (noShrDeref_place_current hw hc hp) hwrite
-      exact Env.KillCarry.of_outFrames_eq hout hhid
-        (Env.anchors_mem_of_folds (EvalRv.folds_mem hw hc (.shrBorrowFresh he hp hl hge hsub hav hf
-          hwrite hv)))
+      have hfolds := EvalRv.folds_mem hw hc (.shrBorrowFresh he hp hl hge hsub hav hf hwrite hv)
+      exact Env.KillCarry.of_outFrames_eq ((Env.outFrames_consAnonList [v] Ω').trans hout) hhid
+        (Env.anchors_mem_of_folds hfolds)
+        (Env.hctx_up_of_sub (by simp [hup])
+          (fun x hx => .inl (Env.hidden_mem_of_folds hfolds x hx))
+          (fun _ _ hl' hnh => ⟨hl', fun hm => hnh (hhid _ hm)⟩))
   | shrBorrowBorrow he hen hp hl hβ hge hpe hss hal hf hwrite hv =>
       subst hv
       have hk₁ : Env.KillCarry D Δ L Φ Ξ Ω Ξ _ :=

@@ -101,8 +101,44 @@ theorem fold_pass_slrW_m570B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
   obtain ⟨hkeptN, hancN, hrider, -, hrlN⟩ := Value.ActContentKept_m121D.node (ℓ := ℓ')
     (α₀ := a₀) (α := a') (β₀ := b₀) (β := b) (τ_p := σ_p) (τ_f := σ_f) (vis := vis) (τs := σs)
     L hkeep
+  have hnoPin : ∀ (H : Lifetime → Prop) (U : PathElems) (ℓ'' : LoanId) (α₀' b' : Lifetime)
+      (τ0 τp : BC.Ty) (w : Value),
+      Read (Value.shrWrap_m117C L (.resLoan false ℓ' a₀ none σ_p v_c' vis b₀ b σ_f σs)) U
+        (.mutBorrow ℓ'' α₀' (some b') τ0 τp w) →
+      ¬ (Value.shrWrap_m117C L (.resLoan false ℓ' a₀ none σ_p v_c' vis b₀ b σ_f σs)).PinnableAlong
+        H U := by
+    have key : ∀ (Ls : List (LoanId × Option Lifetime)) (H : Lifetime → Prop) (U : PathElems)
+        (ℓ'' : LoanId) (α₀' b' : Lifetime) (τ0 τp : BC.Ty) (w : Value),
+        Read (Value.shrWrap_m117C Ls (.resLoan false ℓ' a₀ none σ_p v_c' vis b₀ b σ_f σs)) U
+          (.mutBorrow ℓ'' α₀' (some b') τ0 τp w) →
+        ¬ (Value.shrWrap_m117C Ls (.resLoan false ℓ' a₀ none σ_p v_c' vis b₀ b σ_f σs)).PinnableAlong
+          H U := by
+      intro Ls
+      induction Ls with
+      | nil =>
+          intro H U ℓ'' α₀' b' τ0 τp w hrU hpal
+          cases U with
+          | nil => cases Read.det (.base rfl rfl) hrU
+          | cons e U' =>
+              exact hpal [] e U' (.resLoan false ℓ' a₀ none σ_p v_c' vis b₀ b σ_f σs) rfl
+                (.base rfl rfl) (by simp [Value.PinBlocks])
+      | cons p L' ih =>
+          intro H U ℓ'' α₀' b' τ0 τp w hrU hpal
+          cases U with
+          | nil => cases Read.det (.base rfl rfl) hrU
+          | cons e U' =>
+              obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hrU
+              cases e with
+              | loan =>
+                  simp only [Value.shrWrap_m117C, Value.childAt, Option.some.injEq] at hd
+                  subst hd
+                  exact ih H U' ℓ'' α₀' b' τ0 τp w hdU (Value.PinnableAlong.suffix_of_read
+                    (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩) hpal)
+              | var | deref | cycle | bot | field _ | ifThenElse =>
+                  simp [Value.shrWrap_m117C, Value.childAt] at hd
+    exact key L
   generalize Value.shrWrap_m117C L (.resLoan false ℓ' a₀ none σ_p v_c' vis b₀ b σ_f σs) = n'
-    at hleaf hwwf hwal hXw hkeptN hancN hrider hrlN
+    at hleaf hwwf hwal hXw hkeptN hancN hrider hrlN hnoPin
   have hXt : BC.SubtypeTF D Δ.toBC (Env.hctx Γ₀ Ω) Α' n'.toBC t := hcl _ hXw
   /- the writes and the Reorg-Subtype of the field -/
   obtain ⟨f', hwP⟩ := read_write_exists hrN n'
@@ -145,13 +181,21 @@ theorem fold_pass_slrW_m570B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD hwfRoot) hget
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD hwfRoot) hcur hget
       (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       hrider
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeOfSub_m216A hget hrAll hwAll hhid
+        (fun p => by rw [hancE])
+        fun U ℓ'' α₀' b' τ0 τp w hmU hal _ _ =>
+          absurd (Value.PinnableAlong.suffix_of_read hwAll.readback hal)
+            (hnoPin _ U ℓ'' α₀' b' τ0 τp w hmU))
   /- the visible dead pins: nothing below the fold is visible -/
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
       (Ω.update i out) := .base hl hwK rfl

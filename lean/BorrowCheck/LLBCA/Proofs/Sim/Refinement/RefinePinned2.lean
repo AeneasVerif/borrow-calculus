@@ -177,6 +177,52 @@ theorem Env.HiddenPinned2W.update_of_back {Γ : BC.LftCtx} {Ω : Env} {i : Nat} 
     Env.HiddenPinned2W Γ (Ω.update i v') :=
   .ofReal (Env.HiddenPinned2.update_of_back h.real hlook hhid hanc hback)
 
+/-- `CurHiddenPinned2V` across a one-binding update with a pinnable back-map. -/
+theorem Env.CurHiddenPinned2V.update_of_back {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {v v' : Value}
+    (h : Env.CurHiddenPinned2V Γ Ω) (hlook : Ω.lookup i = some v)
+    (hhid : (Ω.update i v').hidden = Ω.hidden)
+    (hanc : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors)
+    (hback : ∀ (H : Lifetime → Prop) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
+      (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (c' : Value),
+      Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c') → v'.PinnableAlong H P →
+      ∃ c, Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p c) ∧ v.PinnableAlong H P) :
+    Env.CurHiddenPinned2V Γ (Ω.update i v') := by
+  obtain ⟨⟨b, v₀⟩, hget, hv₀⟩ := Option.map_eq_some_iff.mp hlook
+  simp only at hv₀
+  subst hv₀
+  have hch : ∀ a, (Ω.update i v').chain a = Ω.chain a :=
+    Env.chain_congr_perm (fun x => by rw [hhid]) hanc
+  have hprot : Env.prot Γ (Ω.update i v') = Env.prot Γ Ω := Env.prot_congr_perm rfl hanc
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hcur hpin ha
+  rw [hprot]
+  rw [hhid] at ha
+  have hcur₀ : ¬ Ω.OutsideCurFrame π := by
+    intro hout
+    apply hcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [Env.curFrame_bindings_length_update]
+  obtain ⟨x, root, hget', hpa⟩ := hpin
+  have hpa' : root.PinnableAlong (fun η => η = a ∨ η ∈ Ω.chain a) π.projs := by
+    rw [← hch]
+    exact hpa
+  have hrd : Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl hrd =>
+        have hl' : (Ω.update i v').lookup π.pos = some root := by simp [Env.lookup, hget']
+        obtain rfl := Option.some.inj (hl.symm.trans hl')
+        exact hrd
+  rw [Env.bindings_update Ω i v' hget, List.getElem?_set] at hget'
+  by_cases hpos : i = π.pos
+  · subst hpos
+    obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hget
+    simp only [if_pos hlt, ite_true, Option.some.injEq, Prod.mk.injEq] at hget'
+    obtain ⟨rfl, rfl⟩ := hget'
+    obtain ⟨c, hrc, hpc⟩ := hback _ _ _ _ _ _ _ _ hrd hpa'
+    exact h π ℓ α₀ a τ_p_0 τ_p c (.base hlook hrc) hcur₀ ⟨x, v₀, hget, hpc⟩ ha
+  · rw [if_neg hpos] at hget'
+    exact h π ℓ α₀ a τ_p_0 τ_p w (.base (by simp [Env.lookup, hget']) hrd) hcur₀
+      ⟨x, root, hget', hpa'⟩ ha
+
 end BorrowCheck.LLBCA
 
 end

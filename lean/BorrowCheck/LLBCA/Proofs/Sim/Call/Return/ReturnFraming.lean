@@ -14,7 +14,7 @@ namespace BorrowCheck.LLBCA.Call
 theorem popFrame_outFrames (Ω : Env) :
     Ω.popFrame.outFrames = Ω.outFrames.outFrames := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
@@ -62,10 +62,10 @@ def Env.ReturnFrzCarry (Γ : BC.LftCtx) (held : List Value) (Ω_r : Env) : Prop 
 /-- A call keeps the outer frames of the caller frozen in `Γ^Ω`: the transport keeps the BC view of
     every outer binding, hidden-free at the call (`hidden_wf`); the initial lifetimes are carried
     (`Env.ReturnFrzCarry`). -/
-private theorem call_outerFrozen {Γ : BC.LftCtx} {args held : List Value}
+private theorem call_outerFrozen {Γ Γ_src : BC.LftCtx} {args held : List Value}
     {saved Ω_r : Env} {F : Finset Lifetime} (hframe : FrameTransportOn F saved Ω_r.outFrames)
     (houter : Env.OuterFrozen Γ (Env.consAnonList args saved))
-    (hhw : Env.HiddenWf Γ (Env.consAnonList args saved))
+    (hhw : Env.HiddenWf Γ_src (Env.consAnonList args saved))
     (hcarry : Env.ReturnFrzCarry Γ held Ω_r) :
     Env.OuterFrozen Γ (Env.consAnonList held Ω_r.popFrame) := by
   have ht : FrameTransportOn F saved.outFrames Ω_r.popFrame.outFrames := by
@@ -161,7 +161,7 @@ exact popped image (`hexact`); the constructed caller transport supplies the ori
 older-frame validity. Restore the unchanged full caller invariant while retaining every held
 result and its already-counted dependency graph. -/
 theorem restore_call_return_framed
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_b : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_src Γ_b : BC.LftCtx}
     {held args : List Value} {saved Ω_r : Env}
     (hΓ : Γ_b.Le Γ.freeze)
     (hcon : ∀ c ∈ Γ.constraints, BC.LftLe Γ_b (some c.shorter) (some c.longer))
@@ -172,7 +172,7 @@ theorem restore_call_return_framed
     {F : Finset Lifetime} (hframe : FrameTransportOn F saved Ω_r.outFrames)
     (hexact : Ω_r.outFrames.toBC = saved.toBC)
     (houter : Env.OuterFrozen Γ (Env.consAnonList args saved))
-    (hhw : Env.HiddenWf Γ (Env.consAnonList args saved))
+    (hhw : Env.HiddenWf Γ_src (Env.consAnonList args saved))
     (hcarry : Env.ReturnFrzCarry Γ held Ω_r) (hcarryA : Env.ReturnAnchCarryP_m167B Γ held Ω_r)
     {Θ : BC.LftCtx} (hkill : Env.CallerKillSteps D Δ Γ Γ_b.frozen Θ Ω_r.outFrames)
     (hrevc : Env.RevealPayload D Δ Θ (Γ_b.frozen \ Γ.frozen) Ω_r.outFrames)

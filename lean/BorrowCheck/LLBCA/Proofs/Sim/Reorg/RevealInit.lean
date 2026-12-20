@@ -43,51 +43,97 @@ theorem Env.mem_prot_extend_of_chain {Γ : BC.LftCtx} {Ω : Env} {γs : List Lif
 /-- When no anchor pair ends in `γ⃗`, a hidden lifetime below a lifetime that is not hidden or is
     in `γ⃗` is in `γ⃗` (Lemma H, `Env.hctx_lftLe_hidden_up`). -/
 theorem Env.eq_of_lftLe_hidden_fold {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {γs : List Lifetime}
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω) {γs : List Lifetime}
+    (hγh : ∀ γ ∈ γs, γ ∈ Ω.hidden)
     (hγ : ∀ γ ∈ γs, ∀ z, (z, γ) ∉ Ω.anchors) {x : Lifetime} {w : Option Lifetime}
     (hx : x ∈ Ω.hidden) (h : BC.LftLe (Env.hctx Γ Ω) (some x) w)
-    (hw : ∀ b, w = some b → b ∉ Ω.hidden ∨ b ∈ γs) : x ∈ γs := by
-  rcases Env.hctx_lftLe_hidden_up hhw h x rfl hx with he | ⟨z, hz, hzh, hxz⟩
-  · exact (hw x he).resolve_left (not_not.mpr hx)
-  · have hzγ := (hw z hz).resolve_left (not_not.mpr hzh)
+    (hw : ∀ b, w = some b →
+      (b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨ b ∈ γs) :
+    x ∈ γs := by
+  have hX : ∀ z ∈ Ω.hidden, z ∉ Γ.live := fun z hz hl => by
+    have : z ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz, BC.LftCtx.live_sub_lifetimes _ z hl⟩
+    rw [hhw] at this
+    simp at this
+  rcases Env.hctx_lftLe_hidden_up hhw h x rfl hx with
+      he | ⟨z, hz, hzh, hxz⟩ | ⟨c, hc, -, hcl, hle⟩
+  · exact (hw x he).resolve_left (fun h => h.1 hx)
+  · have hzγ := (hw z hz).resolve_left (fun h => h.1 hzh)
     obtain ⟨y, -, hyz⟩ := Relation.TransGen.tail'_iff.mp hxz
     exact absurd hyz.1 (hγ z hzγ y)
+  · exfalso
+    obtain ⟨b, rfl, -⟩ := hle.live_right c.longer rfl ((Env.hctx_live_mem_iff _ _ _).mpr (.inl hcl))
+    rcases hw b rfl with ⟨hbnh, hbnle⟩ | hbγ
+    · rcases Env.hctx_lftLe_reflect hX hup hle c.longer rfl hcl with ⟨y, hy, hyh⟩ | hΓ
+      · cases hy
+        exact hbnh hyh
+      · exact hbnle c hc hΓ
+    · have hbp : b ∈ Env.prot Γ Ω :=
+        Env.hctx_prot_of_visible_le hhw ((Env.hctx_live_mem_iff _ _ _).mpr (.inl hcl))
+          (fun h => hX _ h hcl) hle (hγh b hbγ)
+      obtain ⟨ζ, -, ht⟩ := Env.mem_reach.mp hbp
+      obtain ⟨y, -, hyb⟩ := Relation.TransGen.tail'_iff.mp ht
+      exact absurd hyb.1 (hγ b hbγ y)
 
 /-- **`Value.ownInitLfts_hctx` for a view showing the hidden lifetimes `γ⃗` of an unanchored
     fold.** A hidden own initial lifetime of a node well formed and valid in `Γ^Ω`, whose BC view
     shows, among the hidden lifetimes, only lifetimes of `γ⃗`, is in `γ⃗`, protected once `γ⃗` is
     live, or that of a dead mutable borrow. -/
 theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Lifetime}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hγ : ∀ γ ∈ γs, ∀ z, (z, γ) ∉ Ω.anchors)
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup₀ : Env.UpWf Γ Ω)
+    (hγh : ∀ γ ∈ γs, γ ∈ Ω.hidden) (hγ : ∀ γ ∈ γs, ∀ z, (z, γ) ∉ Ω.anchors)
     {N : Value} {Α : BC.LftSet} {ad : Bool} (hwf : N.WellFormed D Δ (Env.hctx Γ Ω) Α ad)
     (hval : N.AllValidLifetimes (Env.hctx Γ Ω))
     (hview : ∀ b ∈ N.toBC.lifetimes, b ∈ Ω.hidden → b ∈ γs)
+    (hup_N : ∀ c ∈ Ω.upConstraints, ∀ b, BC.LftLe Γ (some c.longer) (some b) →
+      b ∉ N.toBC.lifetimes)
     {a : Lifetime} (ha : a ∈ N.ownInitLfts) (hah : a ∈ Ω.hidden) :
     a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω ∨
       ∃ ℓ τ_p_0 τ_p v, N = .mutBorrow ℓ a none τ_p_0 τ_p v := by
+  have hX : ∀ z ∈ Ω.hidden, z ∉ Γ.live := fun z hz hl => by
+    have : z ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz, BC.LftCtx.live_sub_lifetimes _ z hl⟩
+    rw [hhw] at this
+    simp at this
   have hup : ∀ {x : Lifetime} {w : Option Lifetime}, x ∈ Ω.hidden →
-      BC.LftLe (Env.hctx Γ Ω) (some x) w → (∀ b, w = some b → b ∉ Ω.hidden ∨ b ∈ γs) →
-      x ∈ γs := fun hx h hw => Env.eq_of_lftLe_hidden_fold hhw hγ hx h hw
+      BC.LftLe (Env.hctx Γ Ω) (some x) w →
+      (∀ b, w = some b →
+        (b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨ b ∈ γs) →
+      x ∈ γs := fun hx h hw => Env.eq_of_lftLe_hidden_fold hhw hup₀ hγh hγ hx h hw
   have hdeadc : ∀ {w : Option Lifetime}, BC.LftDead (Env.hctx Γ Ω) w →
-      ∀ b, w = some b → b ∉ Ω.hidden ∨ b ∈ γs := fun hd b hb => .inl fun hbh => by
-    subst hb
-    exact Env.hctx_not_dead_of_hidden hbh hd
-  have hshow : ∀ b ∈ N.toBC.lifetimes, b ∉ Ω.hidden ∨ b ∈ γs := fun b hb => by
-    by_cases h : b ∈ Ω.hidden
-    · exact .inr (hview b hb h)
-    · exact .inl h
-  have hdown : ∀ {b : Lifetime}, b ∈ (Env.hctx Γ Ω).live → (b ∉ Ω.hidden ∨ b ∈ γs) →
+      ∀ b, w = some b →
+        (b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨ b ∈ γs :=
+    fun hd b hb => .inl ⟨fun hbh => by
+      subst hb
+      exact Env.hctx_not_dead_of_hidden hbh hd, fun c hc hle => by
+      subst hb
+      obtain ⟨y, hy, hyl⟩ := hle.live_right c.longer rfl (hup₀.1 c hc).2
+      cases hy
+      exact hd.not_live ((Env.hctx_live_mem_iff _ _ _).mpr (.inl hyl))⟩
+  have hshow : ∀ b ∈ N.toBC.lifetimes,
+      (b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨ b ∈ γs :=
+    fun b hb => by
+      by_cases h : b ∈ Ω.hidden
+      · exact .inr (hview b hb h)
+      · exact .inl ⟨h, fun c hc hle => hup_N c hc b hle hb⟩
+  have hdown : ∀ {b : Lifetime}, b ∈ (Env.hctx Γ Ω).live →
+      ((b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨ b ∈ γs) →
       BC.LftLe (Env.hctx Γ Ω) (some b) (some a) →
       a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω ∨
         ∃ ℓ τ_p_0 τ_p v, N = .mutBorrow ℓ a none τ_p_0 τ_p v := by
     intro b hbl hb h
     by_cases hbh : b ∈ Ω.hidden
-    · have hbγ := hb.resolve_left (not_not.mpr hbh)
-      rcases Env.hctx_lftLe_hidden_up hhw h b rfl hbh with he | ⟨z, hz, -, hbz⟩
+    · have hbγ := hb.resolve_left (fun h => h.1 hbh)
+      rcases Env.hctx_lftLe_hidden_up hhw h b rfl hbh with
+          he | ⟨z, hz, -, hbz⟩ | ⟨c, -, -, hcl, hle⟩
       · cases he
         exact .inl hbγ
       · cases hz
         exact .inr (.inl (Env.mem_prot_extend_of_chain hbγ hbz hah))
+      · exact .inr (.inl (Env.prot_mono Ω
+          (fun x hx => (BC.LftCtx.extend_nil_live Γ γs x).mpr (.inl hx))
+          (Env.hctx_prot_of_visible_le hhw ((Env.hctx_live_mem_iff _ _ _).mpr (.inl hcl))
+            (fun hm => hX _ hm hcl) hle hah)))
     · exact .inr (.inl (Env.prot_mono Ω
         (fun x hx => (BC.LftCtx.extend_nil_live Γ γs x).mpr (.inl hx))
         (Env.hctx_prot_of_visible_le hhw hbl hbh h hah)))
@@ -140,7 +186,8 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
         | some b =>
             simp only [reduceCtorEq, ↓reduceIte, Finset.mem_singleton] at ha
             subst ha
-            have hbv : b ∉ Ω.hidden ∨ b ∈ γs := by
+            have hbv : (b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨
+                b ∈ γs := by
               cases res with
               | true => exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
               | false => exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
@@ -155,7 +202,8 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
           exact hdown (BC.LftValid_some.mp hval.2.1) (hshow b (by simp [Value.toBC, BC.Ty.lifetimes])) hlb
   | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       obtain ⟨-, hlβ, hlαβ, -, -, -, -, -, hvis, -⟩ := hwf
-      have hβ : ∀ b, β = some b → b ∉ Ω.hidden ∨ b ∈ γs := by
+      have hβ : ∀ b, β = some b →
+          (b ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some b)) ∨ b ∈ γs := by
         intro b hb
         cases res with
         | true => subst hb; exact hshow b (by simp [Value.toBC, BC.Ty.lifetimes])
@@ -166,11 +214,7 @@ theorem Value.ownInitLfts_hctx_fold {Γ : BC.LftCtx} {Ω : Env} {γs : List Life
       have hβ₀ : β₀ ∈ Ω.hidden → β₀ ∈ γs := fun h => hup h hlβ hβ
       simp only [Value.ownInitLfts, Finset.mem_insert, Finset.mem_singleton] at ha
       rcases ha with rfl | rfl
-      · refine .inl (hup hah hlαβ fun b hb => ?_)
-        cases hb
-        by_cases h : β₀ ∈ Ω.hidden
-        · exact .inr (hβ₀ h)
-        · exact .inl h
+      · exact .inl (hup hah (hlαβ.trans hlβ) hβ)
       · exact .inl (hβ₀ hah)
   | cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
       simp only [Value.ownInitLfts, Finset.mem_singleton] at ha
@@ -199,7 +243,9 @@ theorem reveal_initLfts {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {π : Path} {
     (hp : Place Γ Ω p .mut (.adt T n false (some (αs, θ₀)) τs υs γs none φ) π)
     (hm : Ω.MutablePath π (.adt T n false (some (αs, θ₀)) τs υs γs none φ))
     (hu : Ω.UnfoldedPath π) (hbot : PathElem.bot ∉ π.projs)
-    (hH : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs) :
+    (hH : ∀ υ ∈ υs, ∀ a ∈ υ.toBC.lifetimes, a ∈ Ω.hidden → a ∈ γs)
+    (hup_υ : ∀ c ∈ Ω.upConstraints, ∀ b, BC.LftLe Γ (some c.longer) (some b) →
+      ∀ υ ∈ υs, b ∉ υ.toBC.lifetimes) :
     ∀ υ ∈ υs, ∀ a ∈ υ.initLfts, a ∈ Ω.hidden → a ∈ γs ∨ a ∈ Env.prot (Γ.extend γs []) Ω := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.core.wellFormedAndLive
@@ -239,8 +285,12 @@ theorem reveal_initLfts {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {π : Path} {
     hrd.append (.fieldAdt rfl hk rfl hrN)
   have hview : ∀ b ∈ N.toBC.lifetimes, b ∈ Ω.hidden → b ∈ γs := fun b hb =>
     hH υ hυ b (Read.toBC_lifetimes_subset hrN hvisP hb)
-  rcases Value.ownInitLfts_hctx_fold hhw.2.1 hγ (hrwf.read_at hrootN hD) (hrval.read hrootN)
-      hview haN hah with h | h | ⟨ℓ, τ_p_0, τ_p, v, rfl⟩
+  have hγh : ∀ γ ∈ γs, γ ∈ Ω.hidden := fun γ hγ => hr.hidden_subset γ (by simp [Value.hidden, hγ])
+  have hup_N : ∀ c ∈ Ω.upConstraints, ∀ b, BC.LftLe Γ (some c.longer) (some b) →
+      b ∉ N.toBC.lifetimes := fun c hc b hle hbN =>
+    hup_υ c hc b hle υ hυ (Read.toBC_lifetimes_subset hrN hvisP hbN)
+  rcases Value.ownInitLfts_hctx_fold hhw.2.1 hinv.upWf hγh hγ (hrwf.read_at hrootN hD)
+      (hrval.read hrootN) hview hup_N haN hah with h | h | ⟨ℓ, τ_p_0, τ_p, v, rfl⟩
   · exact .inl h
   · exact .inr h
   have hrb : EnvRead Ω (π ++ (.field k :: P)) (.mutBorrow ℓ a none τ_p_0 τ_p v) :=

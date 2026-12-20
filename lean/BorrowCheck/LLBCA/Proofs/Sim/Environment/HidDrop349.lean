@@ -105,7 +105,7 @@ theorem Env.hidDropStepJ_m349I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (`SpineTo_m62D.seesOrDropIn_m76D`): the root's own view reflects the lifetime (then the hiding
     chain lands it, `Env.seesHiddenLanded_m67D`) or a fold drop exists (excluded by the target). -/
 theorem Env.NoHidDropCur_m349I.syn {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (h : Env.NoHidDropCur_m349I D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {P : PathElems}
     {a : Lifetime} (hi : i < Ω.curFrame.bindings.length)
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
@@ -121,16 +121,16 @@ theorem Env.NoHidDropCur_m349I.syn {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
       obtain ⟨π, hπ⟩ := SpineTo_m62D.of_spine hr hsp harl hah
       rcases hπ.seesOrDropIn_m76D hwf.declsWf hn (hwf.bindingsWf _ hmem) hah (BC.Ctx.Le.refl _) with
         ⟨hs, -⟩ | hdrop
-      · exact Env.seesHiddenLanded_m67D (D := D) hhw i x root u P π a hb hπ hn ha hs
+      · exact Env.seesHiddenLanded_m67D (D := D) hhw hup i x root u P π a hb hπ hn ha hs
       · exact absurd hdrop.toFoldDrop (h i x root P a u hi hb ha hsp harl hn)
   · exact .inl hsp
 
 /-- **C2-FD gives the hidden half of the old goal**: `Env.HiddenRealized_m65D`. -/
 theorem Env.NoHidDropCur_m349I.hiddenRealized {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (h : Env.NoHidDropCur_m349I D Δ Γ Ω) : Env.HiddenRealized_m65D D Ω :=
   fun i x root P a hb hsub hi ha => by
-    rcases h.syn hwf hhw hi hb hsub ha with h1 | h3 | h4
+    rcases h.syn hwf hhw hup hi hb hsub ha with h1 | h3 | h4
     · exact .inl h1
     · exact .inr (.inr (.inl h3))
     · exact .inr (.inr (.inr h4))
@@ -141,7 +141,7 @@ theorem Env.NoHidDropCur_m349I.hiddenRealized {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     current-frame half of `Env.OuterNFSyn_m349I` at the callee's entry (the push moves these
     bindings below the new frame unchanged; round H3). -/
 theorem Env.NoHidDropCur_m349I.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
     (h : Env.NoHidDropCur_m349I D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {P : PathElems}
     {a : Lifetime} (hi : i < Ω.curFrame.bindings.length)
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
@@ -151,7 +151,7 @@ theorem Env.NoHidDropCur_m349I.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     rcases hlive with hl | hh
     · exact absurd (Finset.mem_union_left _ hl) (by simpa [BC.LftCtx.freeze] using hnf)
     · exact hh
-  exact h.syn hwf hhw hi hb hsub ha
+  exact h.syn hwf hhw hup hi hb hsub ha
 
 /-- **The C2-FD trigger, any shape** (A5: loan node + Dead-Right crossing, MutableLoan-Right- or
     RightForget-typed headers, …): a hidden landing subject of the current frame on the folded
@@ -159,13 +159,14 @@ theorem Env.NoHidDropCur_m349I.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     whatever typed the header — so the pass steps there (`Env.hidDropStepJ_m349I` / the third cover
     of `Env.callRealizeAtI_m349I`). -/
 theorem Env.noHidDropCur_trigger_m349I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {i : Nat} {x : String}
     {root : Value} {P : PathElems} {a : Lifetime} (hi : i < Ω.curFrame.bindings.length)
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
     (ha : a ∈ Ω.hidden) (hsp : root.FoldedSpineAlong P) (harl : ¬ root.InArlArbContent P)
     (hnc : ¬ root.InsideFoldedHidingChainAlong Ω P a) : ¬ Env.NoHidDropCur_m349I D Δ Γ Ω := by
   intro h
-  rcases h.syn hwf hhw hi hb hsub ha with h1 | h3 | h4
+  rcases h.syn hwf hhw hup hi hb hsub ha with h1 | h3 | h4
   · exact h1 hsp
   · exact harl h3
   · exact hnc h4
@@ -285,7 +286,7 @@ theorem Env.callRealizeAtIN_m352A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     Env.CallRealizeECIN_m352A D Δ Γ I Ω₀ := by
   intro hinv
   obtain ⟨Ω', hr, hinv', hrel, ⟨hh, hp, hnd⟩, hi'⟩ := Env.callRealizeAtI_m349I I hkeep hI h₀ hO hinv
-  obtain ⟨hto, hhid, hanc, hout⟩ := hrel
+  obtain ⟨hto, hhid, hanc, hout, -⟩ := hrel
   exact ⟨Ω', hr, hinv', hh, hp, hto, hhid, hanc, hout,
     fun _ _ hP3 => hP3.of_outFrames_eq hout
       (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc]),

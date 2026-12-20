@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Reorg.GiveBack
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.CyclicPair
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

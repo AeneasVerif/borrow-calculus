@@ -45,7 +45,7 @@ theorem Env.PmbAnchorsHidden.envSubtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     (hs : EnvSubtype D Δ Γ Ω Ω') (h : Env.PmbAnchorsHidden Γ Ω) : Env.PmbAnchorsHidden Γ Ω' := by
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
     Env.hctx_congr (fun a => by rw [Call.EnvSubtype.hidden_eq hs])
-      (fun p => by rw [Call.EnvSubtype.anchors_eq hs])
+      (fun p => by rw [Call.EnvSubtype.anchors_eq hs]) hs.2
   refine Env.PmbAnchorsHidden.of_bindings (Γ := Γ) (Ω := Ω) (by rw [hW]) ?_
   intro b v' hm
   obtain ⟨⟨b₀, v⟩, hm₀, -, hsub⟩ := forall₂_exists_left_of_mem (EnvSubtype.forall₂_hctx hs) hm
@@ -55,8 +55,9 @@ theorem Env.PmbAnchorsHidden.envSubtype {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
     including the forget contexts of G-7). -/
 theorem Env.PmbAnchorsHidden.retarget {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
-    (h : Env.PmbAnchorsHidden Γ Ω) : Env.PmbAnchorsHidden Γ Ω' :=
-  h.of_retarget hbindings.hctx_eq hbindings.forall₂
+    (h : Env.PmbAnchorsHidden Γ Ω) (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
+    Env.PmbAnchorsHidden Γ Ω' :=
+  h.of_retarget (hbindings.hctx_eq hU) hbindings.forall₂
 
 /-! ### G-7 -/
 

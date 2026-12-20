@@ -810,7 +810,8 @@ theorem Env.FrozenKillStepsV1.lowerAt_outerView {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hO : ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-      Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset ∧
+      (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p)
     {π : Path} {root : Value}
     {ℓ : LoanId} {α₀ g : Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
@@ -824,7 +825,8 @@ theorem Env.FrozenKillStepsV1.lowerAt_outerView {D : BC.DeclCtx} {Δ : TyVarCtx}
       Write w₀ S (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w → w.toBC = w₀.toBC) :
     ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω' π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω'.VisiblePath π_b ∧
-      Ω'.OutsideCurFrame π_b ∧ α₀ ∉ Ω'.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      Ω'.OutsideCurFrame π_b ∧ α₀ ∉ Ω'.hidden.toFinset ∧ α ∉ Ω'.hidden.toFinset ∧
+      (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some α)) ∅ w τ_p := by
   have hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) := .base hl hm
   have hrnew : EnvRead Ω' π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := hw.read_written
@@ -858,7 +860,7 @@ theorem Env.FrozenKillStepsV1.lowerAt_outerView {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hE : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
     id (EnvWrite.hctx_eq hw hr (by simp [Value.folds]))
   rw [hE, hhid]
-  rintro π_b ℓ' a₀ a p₀ p w ⟨hx, hnv, hoc, ha₀, haf⟩
+  rintro π_b ℓ' a₀ a p₀ p w ⟨hx, hnv, hoc, ha₀, ha, haf⟩
   have hoc₀ := (hout' _).mp hoc
   rcases EnvWrite.keepPin_read_back hl hm hpa hw hc hx with
     ⟨_, he⟩ | hx₀ | ⟨e, S, y, hpos, hS, hy, hwy, _⟩
@@ -866,10 +868,10 @@ theorem Env.FrozenKillStepsV1.lowerAt_outerView {D : BC.DeclCtx} {Δ : TyVarCtx}
     cases ha
   · by_cases hbelow : ∃ (e : PathElem) (S : PathElems), π_b = π ++ (e :: S)
     · obtain ⟨e, S, rfl⟩ := hbelow
-      exact hO _ ℓ' a₀ a p₀ p w ⟨hx₀, fun h => hnv (hbelowVis e S h), hoc₀, ha₀, haf⟩
+      exact hO _ ℓ' a₀ a p₀ p w ⟨hx₀, fun h => hnv (hbelowVis e S h), hoc₀, ha₀, ha, haf⟩
     · simp only [not_exists] at hbelow
       exact hO _ ℓ' a₀ a p₀ p w
-        ⟨hx₀, fun h => hnv ((hw.visiblePath_iff _ hbelow).mpr h), hoc₀, ha₀, haf⟩
+        ⟨hx₀, fun h => hnv ((hw.visiblePath_iff _ hbelow).mpr h), hoc₀, ha₀, ha, haf⟩
   · obtain ⟨w₀, rfl, hw₀, rfl⟩ := Write.cons_inv_mutBorrow hwy
     have hρ : ∀ (e' : PathElem) (S' : PathElems), π_b ≠ π ++ (e' :: S') := by
       intro e' S' he'
@@ -886,7 +888,7 @@ theorem Env.FrozenKillStepsV1.lowerAt_outerView {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact hry
     have hto₀ : w.toBC = w₀.toBC := hanc _ S ℓ' a₀ (some a) p₀ p w₀ w hS hread₀ hw₀
     have h₀ := hO _ ℓ' a₀ a p₀ p w₀
-      ⟨hy, fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h), hoc₀, ha₀, haf⟩
+      ⟨hy, fun h => hnv ((hw.visiblePath_iff _ hρ).mpr h), hoc₀, ha₀, ha, haf⟩
     unfold HasType at h₀ ⊢
     rw [hto₀]
     exact h₀
@@ -1075,6 +1077,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     (hpa : root.PinAlong π.projs)
     (hg : g ∈ Ω.hidden) (hζ : ζ ≠ some g)
     (hfree : ∀ p ∈ Ω.anchors, p.1 ≠ g ∧ p.2 ≠ g)
+    (hupfree : ∀ c ∈ Ω.upConstraints, c.shorter ≠ g ∧ c.longer ≠ g)
     (hΑ : some g ∉ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
     (hτf : ∀ T_d, D.HasTypeDecl T T_d →
       ∀ τ ∈ T_d.fieldTypesExists n αs τs (ηs.map some), τ.ValidLifetimes Γ₁)
@@ -1117,7 +1120,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
   -- the lowering context
   have hgΓ : g ∉ Γ.live := hinv.hiddenWf.not_live g hg
   have hgΓe : g ∈ Γe.live := (Env.hctx_live_mem_iff Γ Ω g).mpr (.inr hg)
-  have hu₀ : Γe.Unconstrained g := Env.hctx_unconstrained_of_anchorFree hgΓ hfree
+  have hu₀ : Γe.Unconstrained g := Env.hctx_unconstrained_of_anchorFree hgΓ hfree hupfree
   have hgk : g ∈ (Γe.killOpt ζ).live := hu₀.live_kill hgΓe hζ
   have huk : (Γe.killOpt ζ).Unconstrained g := hu₀.kill ζ
   have hlivek : BC.Subtype D Δ.toBC (Γe.killOpt ζ) ∅ v_c.toBC τ_p :=
@@ -1227,9 +1230,9 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
     intro π' ℓ' a₀ a p₀ p w' _ hout hr hnv ha₀ _
     refine ⟨fun hfr hex => hfks π' ℓ' a₀ a p₀ p w'
       ⟨hr, hnv, .inr ⟨hout, fun hm' => (Finset.mem_union.mp hm').elim hfr ha₀⟩, hex⟩,
-      fun b hb hbf => ?_⟩
+      fun b hb hbn hbf => ?_⟩
     subst hb
-    exact hov π' ℓ' a₀ b p₀ p w' ⟨hr, hnv, hout, ha₀, hbf⟩
+    exact hov π' ℓ' a₀ b p₀ p w' ⟨hr, hnv, hout, ha₀, hbn, hbf⟩
   -- `outer_revealed_covered`: the lowered borrow sits in a field of the folded value at `Q`, at
   -- a path BC does not see; a cover above it keeps its forgettability (`BC.Forgettable.lowerCur`)
   have hFwrite : ∀ (R c' : PathElems) (x x' : Value), Q = R ++ c' → Read root R x →
@@ -1389,13 +1392,441 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
         rw [he] at hr
         have h := EnvRead.det hr hew.read_written
         simp at h)
+  have hvk : root.ViewKept (Env.hctx Γ Ω) out := by
+    have hinOpenS : ∀ {v₁ v₂ : Value} {S₀ : PathElems},
+        Write v₁ S₀ (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) v₂ →
+        Read v₁ S₀ (.mutBorrow ℓ α₀ (some g) τ_p_0 τ_p v_c) →
+        v₁.LowerAlong S₀ → ∀ a P', v₁.InOpenBC a P' → v₂.InOpenBC a P' := by
+      intro v₁ v₂ S₀ hw₀
+      generalize hnew : Value.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c = nv at hw₀
+      induction hw₀ with
+      | base hp hout =>
+          intro hr₀ _ a P' ho
+          subst hp hout hnew
+          cases Read.det hr₀ (.base rfl rfl)
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | deref => exact ho
+              | var | loan | cycle | bot | field | ifThenElse => exact ho
+      | var hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | derefMutBorrow hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | cyclicMutBorrow hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | pinnedMutBorrow hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | virtualMutLoan hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | bot hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | deadMutBorrow hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | deadShrBorrow hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | activatedResBorrow hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | resLoan hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | activatedResLoan hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | cyclicResLoan hv hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | fieldVariants hv _ hp => intro _ hl; subst hv hp; simp [Value.LowerAlong] at hl
+      | derefBox hv hp hout _ ih =>
+          intro hr₀ hl a P' ho
+          subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | deref => exact ih hnew hrc hl a R ho
+              | var | loan | cycle | bot | field | ifThenElse => exact ho
+      | fakeMutLoan hv hp hout _ ih =>
+          intro hr₀ hl a P' ho
+          subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | loan => exact ih hnew hrc hl a R ho
+              | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | shrLoan hv hp hout _ ih =>
+          intro hr₀ hl a P' ho
+          subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | loan => exact ih hnew hrc hl a R ho
+              | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | ifThenElse hv hp hout _ ih =>
+          intro hr₀ hl a P' ho
+          subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | ifThenElse => exact ih hnew hrc hl a R ho
+              | var | deref | loan | cycle | bot | field => exact ho
+      | @fieldTuple v₀ v_n out₀ v_i v_i' vs f projs Pi hv hget hp hout _ ih =>
+          intro hr₀ hl a P' ho
+          subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, hget, Option.some.injEq] at hc; subst hc
+          obtain ⟨u, hu, hlu⟩ := hl
+          rw [hget, Option.some.injEq] at hu; subst hu
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | field j =>
+                  simp only [Value.InOpenBC] at ho ⊢
+                  by_cases hfj : f = j
+                  · subst hfj
+                    have hlt : f < vs.length := (List.getElem?_eq_some_iff.mp hget).1
+                    rw [hget] at ho
+                    rw [List.getElem?_set_self hlt]
+                    exact ih hnew hrc hlu a R ho
+                  · rwa [List.getElem?_set_ne hfj]
+              | var | deref | loan | cycle | bot | ifThenElse => exact ho
+      | @fieldAdt v₀ v_n out₀ υ_f υ'' T' n' cons αs? τs' vs ηs' ζ' φ' f projs Pi hv hget hp hout _ ih =>
+          intro hr₀ hl a P' ho
+          subst hv hp hout
+          cases cons with
+          | false => simp [Value.LowerAlong] at hl
+          | true =>
+              obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+              simp only [Value.childAt, hget, Option.some.injEq] at hc; subst hc
+              obtain ⟨u, hu, hlu⟩ := hl
+              rw [hget, Option.some.injEq] at hu; subst hu
+              cases P' with
+              | nil => trivial
+              | cons e R =>
+                  cases e with
+                  | field j =>
+                      simp only [Value.InOpenBC] at ho ⊢
+                      by_cases hfj : f = j
+                      · subst hfj
+                        have hlt : f < vs.length := (List.getElem?_eq_some_iff.mp hget).1
+                        rw [hget] at ho
+                        rw [List.getElem?_set_self hlt]
+                        exact ih hnew hrc hlu a R ho
+                      · rwa [List.getElem?_set_ne hfj]
+                  | var | deref | loan | cycle | bot | ifThenElse => exact ho
+    have hinOpenF : ∀ a P',
+        (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).InOpenBC a P' →
+        (Value.adt T n false (some (αs, θ₀)) τs (υs.set k υ') ηs ζ φ).InOpenBC a P' := by
+      intro a P' ho
+      cases P' with
+      | nil => trivial
+      | cons e R =>
+          cases e with
+          | field j =>
+              cases ηs with
+              | cons => simp [Value.InOpenBC] at ho
+              | nil =>
+                  cases ζ with
+                  | some => simp [Value.InOpenBC] at ho
+                  | none =>
+                      simp only [Value.InOpenBC] at ho ⊢
+                      refine ⟨by rw [hto']; exact ho.1, ?_⟩
+                      by_cases hkj : k = j
+                      · subst hkj
+                        have hlt : k < υs.length := (List.getElem?_eq_some_iff.mp hk).1
+                        rw [hk] at ho
+                        rw [List.getElem?_set_self hlt]
+                        exact hinOpenS hwS hrS hlS a R ho.2
+                      · rw [List.getElem?_set_ne hkj]
+                        exact ho.2
+          | var | deref | loan | cycle | bot | ifThenElse =>
+              cases ηs with
+              | cons => simp [Value.InOpenBC] at ho
+              | nil =>
+                  cases ζ with
+                  | some => simp [Value.InOpenBC] at ho
+                  | none => simp [Value.InOpenBC] at ho
+    have hinOpenQ : ∀ {v₁ v₂ oldF newF : Value} {Q₀ : PathElems},
+        Write v₁ Q₀ newF v₂ → Read v₁ Q₀ oldF → newF.toBC = oldF.toBC →
+        (∀ a P', oldF.InOpenBC a P' → newF.InOpenBC a P') →
+        ∀ a P', v₁.InOpenBC a P' → v₂.InOpenBC a P' := by
+      intro v₁ v₂ oldF newF Q₀ hw₀
+      induction hw₀ with
+      | base hp hout =>
+          intro hr₀ _ hop₀ a P' ho
+          subst hp hout
+          cases Read.det hr₀ (.base rfl rfl)
+          exact hop₀ a P' ho
+      | var hv hp hout _ _ | pinnedMutBorrow hv hp hout _ _ | cyclicMutBorrow hv hp hout _ _
+      | bot hv hp hout _ _ | deadMutBorrow hv hp hout _ _ | deadShrBorrow hv hp hout _ _
+      | virtualMutLoan hv hp hout _ _ | cyclicResLoan hv hp hout _ _ =>
+          intro _ _ _ a P' ho; subst hv hp hout
+          cases P' with
+          | nil => trivial
+          | cons e R => simp [Value.InOpenBC] at ho
+      | derefBox hv hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | deref => exact ih hrc hto₀ hop₀ a R ho
+              | var | loan | cycle | bot | field | ifThenElse => exact ho
+      | derefMutBorrow hv hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | deref => exact ih hrc hto₀ hop₀ a R ho
+              | var | loan | cycle | bot | field | ifThenElse => exact ho
+      | fakeMutLoan hv hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | loan => exact ih hrc hto₀ hop₀ a R ho
+              | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | shrLoan hv hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | loan => exact ih hrc hto₀ hop₀ a R ho
+              | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | ifThenElse hv hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | ifThenElse => exact ih hrc hto₀ hop₀ a R ho
+              | var | deref | loan | cycle | bot | field => exact ho
+      | @resLoan v₀ v_n out₀ v_c₁ v'_c₁ res vis ℓ' α₀' β₀' α' β' τ_p' τ_f' τs' projs Pi hv hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases res with
+          | false =>
+              cases P' with
+              | nil => trivial
+              | cons e R => simp [Value.InOpenBC] at ho
+          | true =>
+              cases P' with
+              | nil => trivial
+              | cons e R =>
+                  cases e with
+                  | loan => exact ih hrc hto₀ hop₀ a R ho
+                  | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | activatedResBorrow hv hp hout hw' ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | loan =>
+                  simp only [Value.InOpenBC] at ho ⊢
+                  exact ⟨by simpa only [Value.toBC, hw'.toBC_congr hrc hto₀] using ho.1,
+                    ih hrc hto₀ hop₀ a R ho.2⟩
+              | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | activatedResLoan hv hp hout hw' ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | loan =>
+                  simp only [Value.InOpenBC] at ho ⊢
+                  exact ⟨by simpa only [Value.toBC, hw'.toBC_congr hrc hto₀] using ho.1,
+                    ih hrc hto₀ hop₀ a R ho.2⟩
+              | var | deref | cycle | bot | field | ifThenElse => exact ho
+      | @fieldTuple v₀ v_n out₀ v_i v_i' vs f projs Pi hv hget hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, hget, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | field j =>
+                  simp only [Value.InOpenBC] at ho ⊢
+                  by_cases hfj : f = j
+                  · subst hfj
+                    have hlt : f < vs.length := (List.getElem?_eq_some_iff.mp hget).1
+                    rw [hget] at ho
+                    rw [List.getElem?_set_self hlt]
+                    exact ih hrc hto₀ hop₀ a R ho
+                  · rwa [List.getElem?_set_ne hfj]
+              | var | deref | loan | cycle | bot | ifThenElse => exact ho
+      | @fieldVariants v₀ v_n out₀ υ_f υ'' T' n' τs' vs V f projs Pi hv hget hp hout _ ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, hget, Option.some.injEq] at hc; subst hc
+          cases P' with
+          | nil => trivial
+          | cons e R =>
+              cases e with
+              | field j =>
+                  simp only [Value.InOpenBC] at ho ⊢
+                  split at ho
+                  next hltV =>
+                      rw [if_pos hltV]
+                      by_cases hfj : f = j
+                      · subst hfj
+                        have hlt : f < vs.length := (List.getElem?_eq_some_iff.mp hget).1
+                        rw [hget] at ho
+                        rw [List.getElem?_set_self hlt]
+                        exact ih hrc hto₀ hop₀ a R ho
+                      · rwa [List.getElem?_set_ne hfj]
+                  next => exact ho.elim
+              | var | deref | loan | cycle | bot | ifThenElse => exact ho
+      | @fieldAdt v₀ v_n out₀ υ_f υ'' T' n' cons αs? τs' vs ηs' ζ' φ' f projs Pi hv hget hp hout hw' ih =>
+          intro hr₀ hto₀ hop₀ a P' ho; subst hv hp hout
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr₀
+          simp only [Value.childAt, hget, Option.some.injEq] at hc; subst hc
+          cases cons with
+          | true =>
+              cases P' with
+              | nil => trivial
+              | cons e R =>
+                  cases e with
+                  | field j =>
+                      simp only [Value.InOpenBC] at ho ⊢
+                      by_cases hfj : f = j
+                      · subst hfj
+                        have hlt : f < vs.length := (List.getElem?_eq_some_iff.mp hget).1
+                        rw [hget] at ho
+                        rw [List.getElem?_set_self hlt]
+                        exact ih hrc hto₀ hop₀ a R ho
+                      · rwa [List.getElem?_set_ne hfj]
+                  | var | deref | loan | cycle | bot | ifThenElse => exact ho
+          | false =>
+              cases ηs' with
+              | cons =>
+                  cases P' with
+                  | nil => trivial
+                  | cons e R => simp [Value.InOpenBC] at ho
+              | nil =>
+                  cases ζ' with
+                  | some =>
+                      cases P' with
+                      | nil => trivial
+                      | cons e R => simp [Value.InOpenBC] at ho
+                  | none =>
+                      cases P' with
+                      | nil => trivial
+                      | cons e R =>
+                          cases e with
+                          | field j =>
+                              simp only [Value.InOpenBC] at ho ⊢
+                              have htoAdt : (Value.adt T' n' false αs? τs' (vs.set f υ'') [] none φ').toBC =
+                                  (Value.adt T' n' false αs? τs' vs [] none φ').toBC :=
+                                Write.toBC_congr (.fieldAdt rfl hget rfl rfl hw') hr₀ hto₀
+                              refine ⟨by rw [htoAdt]; exact ho.1, ?_⟩
+                              by_cases hfj : f = j
+                              · subst hfj
+                                have hlt : f < vs.length := (List.getElem?_eq_some_iff.mp hget).1
+                                rw [hget] at ho
+                                rw [List.getElem?_set_self hlt]
+                                exact ih hrc hto₀ hop₀ a R ho.2
+                              · rw [List.getElem?_set_ne hfj]
+                                exact ho.2
+                          | var | deref | loan | cycle | bot | ifThenElse => exact ho
+    intro _ P' ℓ' α₀' a τ₀' τ' w' hr'
+    have hwr := Write.reverse_tuD hwfull hm
+    obtain ⟨m', hrm', hk'⟩ := Write.read_same_tuD hwr hwfull.readback Value.walkHeadEq_mutBorrow_tuD.1 hr'
+    have hm₀ : ∃ w₀, Read root P' (.mutBorrow ℓ' α₀' (some a) τ₀' τ' w₀) ∧ w₀.toBC = w'.toBC := by
+      rcases hk' with ⟨-, hmx, -⟩ | hmm | ⟨Z, hZeq, hneZ, hwZ⟩
+      · cases hmx
+      · rw [hmm] at hrm'; exact ⟨w', hrm', rfl⟩
+      · obtain ⟨eZ, ZS, rfl⟩ := List.exists_cons_of_ne_nil hneZ
+        cases hwZ with
+        | derefMutBorrow hv heZ hu' hwInner =>
+            cases hv
+            cases heZ
+            subst hu'
+            have hrw' : Read w' ZS (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) := by
+              have h1 := Read.down_m18 hr' (hZeq ▸ hwfull.readback)
+              obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp h1
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc; exact hcr
+            have hwInner' : Write _ ZS (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) w' :=
+              Write.reverse_tuD hwInner hrw'
+            exact ⟨_, hrm', (hanc P' ZS ℓ' α₀' (some a) τ₀' τ' _ w' hZeq hrm' hwInner').symm⟩
+        | base h₁ => cases h₁
+        | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
+        | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
+        | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
+        | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
+    obtain ⟨w₀, hrm₀, hto₀⟩ := hm₀
+    have hhead : ∀ {u u' : Value} {Q₁ : PathElems},
+        Read root Q₁ u → Read out Q₁ u' →
+        (u.IsForgetBlocker → u'.IsForgetBlocker) ∧
+        (∀ r, u.resLoanFlag = some (r, false) → u'.resLoanFlag = some (r, false)) := by
+      intro u u' Q₁ hru hru'
+      obtain ⟨u'', hru'', hku⟩ := Write.read_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD.1 hru
+      obtain rfl := Read.det hru'' hru'
+      rcases hku with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, _, hneZ, hwZ⟩
+      · exact ⟨id, fun _ h => h⟩
+      · exact ⟨id, fun _ h => h⟩
+      · cases hwZ with
+        | base h₁ => exact absurd h₁ hneZ
+        | resLoan hv _ hu' _ =>
+            subst hv hu'
+            exact ⟨id, fun _ h => h⟩
+        | fieldAdt hv _ _ hu' _ | fieldTuple hv _ _ hu' _ | fieldVariants hv _ _ hu' _ =>
+            subst hv hu'
+            exact ⟨id, fun _ h => h⟩
+        | bot hv _ hu' _ | deadMutBorrow hv _ hu' _ | deadShrBorrow hv _ hu' _
+        | pinnedMutBorrow hv _ hu' _ | cyclicMutBorrow hv _ hu' _ | cyclicResLoan hv _ hu' _
+        | virtualMutLoan hv _ hu' _ | var hv _ hu' _ | derefBox hv _ hu' _
+        | derefMutBorrow hv _ hu' _ | fakeMutLoan hv _ hu' _ | shrLoan hv _ hu' _
+        | activatedResBorrow hv _ hu' _ | activatedResLoan hv _ hu' _ | ifThenElse hv _ hu' _ =>
+            subst hv hu'
+            exact ⟨id, fun _ h => h⟩
+    refine .inl ⟨P', w₀, hrm₀, hto₀, ?_, ?_, ?_, fun ho => .inr (.inr (hinOpenQ hwQ hF hto' hinOpenF a P' ho))⟩
+    · intro b ⟨Q₁, e, R, Tau, n', αs', τs', υs', ηs', ζ', φ', hP', hru, hb⟩
+      obtain ⟨u', hru', hku⟩ := Write.read_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD.1 hru
+      rcases hku with ⟨-, hmu, -⟩ | rfl | ⟨Z, _, hneZ, hwZ⟩
+      · cases hmu
+      · exact ⟨Q₁, e, R, Tau, n', αs', τs', υs', ηs', ζ', φ', hP', hru', hb⟩
+      · cases hwZ with
+        | base h₁ => exact absurd h₁ hneZ
+        | fieldAdt hv _ _ hu' _ =>
+            cases hv
+            subst hu'
+            exact ⟨Q₁, e, R, Tau, n', αs', τs', _, ηs', ζ', φ', hP', hru', hb⟩
+        | var hv | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv
+        | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
+        | shrLoan hv | activatedResBorrow hv | resLoan hv | activatedResLoan hv
+        | cyclicResLoan hv | fieldTuple hv | fieldVariants hv | ifThenElse hv => cases hv
+    · rintro ⟨Q₁, e, R, u, hP', hru, hf⟩
+      obtain ⟨u', hru', -⟩ := Write.read_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD.1 hru
+      exact ⟨Q₁, e, R, u', hP', hru', (hhead hru hru').1 hf⟩
+    · rintro ⟨Q₁, e, R, u, r, hP', hru, hf⟩
+      obtain ⟨u', hru', -⟩ := Write.read_same_tuD hwfull hm Value.walkHeadEq_mutBorrow_tuD.1 hru
+      exact ⟨Q₁, e, R, u', r, hP', hru', (hhead hru hru').2 r hf⟩
   obtain ⟨hr₁, hinv₁, hto₁⟩ :=
     hinv.subtypeNamed_resOnO hget hrsub (hrval.write hwQ hnv) hwfOut hmb hsb hrto hinit
       (fun _ => Value.AnchStep_m155I.fold_m158I hF hwQ) hfks horc
       (hwfull.resKept fun r hr => by
         obtain rfl := Read.det hr hm
         exact List.Perm.refl _) (Value.ACKept.of_anchors (hwfull.anchors_of_anchors hm ⟨id, id⟩))
-      houtcls hdo (hlpo := fun _ => hlpo) (hksf := fun _ hb => hks hb)
+      hvk houtcls hdo (hlpo := fun _ => hlpo) (hksf := fun _ hb => hks hb)
       /- round m258B: `outer_unexposed` (the view lowered to `none`: NORM's member transport) -/
       (houo := fun _ => by
         rw [Env.consAnonList_nil]
@@ -1408,6 +1839,7 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
           (by simpa [Env.consAnonList] using hinv.outerNFSyn) hget hwfull hm
           Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD hnl
           (fun _ h => by simp [Value.SoftNode] at h) (fun _ h => absurd h (Value.noRbNe_of_m402A rfl _))
+          (Env.frz_sub_of_iff_m367B subset_rfl hAnc)
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) hAnc))
       /- round m367B: `outer_mb_syn` (NORM, a same-shape rewrite keeping the initial lifetime) -/
       (hmbo := fun _ => by
@@ -1416,8 +1848,8 @@ theorem Env.SimInvariant.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : 
           Value.walkHeadEq_mutBorrow_tuD Value.walkHeadEq_mutBorrow_tuD
           (fun _ _ _ _ _ _ he => by
             simp only [Value.mutBorrow.injEq] at he
-            obtain ⟨-, rfl, -⟩ := he
-            exact ⟨_, _, _, _, _, rfl⟩)
+            obtain ⟨-, rfl, rfl, -⟩ := he
+            exact ⟨_, _, _, _, _, rfl, fun _ h => by cases h⟩)
           (Env.frz_sub_of_iff_m367B subset_rfl hAnc)
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid]) hAnc))
   exact ⟨out, hwfull, hr₁, hinv₁, hto₁, hhid⟩
@@ -1672,7 +2104,8 @@ def Env.LowerableLiveAt (Ω : Env) (π : Path) : Prop :=
     υs[k]? = some υ ∧ Read υ S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p v_c) ∧ υ.LowerAlong S ∧
     root.PinAlong π.projs ∧ α₀ ∈ Ω.hidden ∧ α₀ ∉ ηs ∧
     ¬ Ω.VisiblePath π ∧ ¬ Ω.InsideFoldedHiding π α₀ ∧ Ω.InsideFoldedNotHiding π α₀ ∧
-    (∀ p ∈ Ω.anchors, p.1 ≠ α₀ ∧ p.2 ≠ α₀)
+    (∀ p ∈ Ω.anchors, p.1 ≠ α₀ ∧ p.2 ≠ α₀) ∧
+    (∀ c ∈ Ω.upConstraints, c.shorter ≠ α₀ ∧ c.longer ≠ α₀)
 
 /-- Some live mutable borrow is `Env.LowerableLiveAt`. -/
 def Env.LowerableLive (Ω : Env) : Prop := ∃ π, Ω.LowerableLiveAt π
@@ -1695,7 +2128,7 @@ theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       Env.SimInvariant D Δ Γ [] (Ω.update π.pos out) ∧
       (Ω.update π.pos out).toBC = Ω.toBC ∧ (Ω.update π.pos out).hidden = Ω.hidden := by
   obtain ⟨x, root, Q, S, k, T, n, αs, θ₀, τs, υs, ηs, φ, υ, ℓ, α₀, a, τ_p_0, τ_p, v_c, hget, hπ,
-    hQv, hF, hk, hrS, hlS, hpa, hα₀, hηs, hnv, hnIFH, hIFNH, hfree⟩ := hlow
+    hQv, hF, hk, hrS, hlS, hpa, hα₀, hηs, hnv, hnIFH, hIFNH, hfree, hupfree⟩ := hlow
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hD := hwf.declsWf
   have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
@@ -1709,7 +2142,7 @@ theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     exact hF.append (.fieldAdt rfl hk rfl hrS)
   -- the current lifetime is the initial one
   have hα₀Γ : α₀ ∉ Γ.live := hhw.not_live α₀ hα₀
-  have hu : (Env.hctx Γ Ω).Unconstrained α₀ := Env.hctx_unconstrained_of_anchorFree hα₀Γ hfree
+  have hu : (Env.hctx Γ Ω).Unconstrained α₀ := Env.hctx_unconstrained_of_anchorFree hα₀Γ hfree hupfree
   have hα₀e : α₀ ∈ (Env.hctx Γ Ω).live := (Env.hctx_live_mem_iff Γ Ω α₀).mpr (.inr hα₀)
   have ha : a = α₀ := by
     obtain ⟨hle, -⟩ := hrwf.read_at hm hD
@@ -1754,7 +2187,7 @@ theorem Env.LowerableLiveAt.lowerLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           fun ⟨η, hc, _⟩ => Env.notMem_chain_of_not_target (fun p hp => (hfree p hp).2) η hc⟩).1
       (.inr hIFNH)
   obtain ⟨out, hw, hr₁, hinv₁, hto₁, hhid₁⟩ :=
-    hinv.lowerLive hget hπ hF hk hrS hlS hpa hα₀ (by simp) hfree hΑ hτf hg₁ hlive
+    hinv.lowerLive hget hπ hF hk hrS hlS hpa hα₀ (by simp) hfree hupfree hΑ hτf hg₁ hlive
   exact ⟨x, root, out, ℓ, a, τ_p_0, τ_p, v_c, hget, hm, hpa, hw, hlive, hr₁, hinv₁, hto₁, hhid₁⟩
 
 end BorrowCheck.LLBCA

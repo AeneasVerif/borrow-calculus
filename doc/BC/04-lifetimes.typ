@@ -164,6 +164,20 @@ $
 We define $#lkill($Gamma$, $emptyset$) = Gamma$ and
 $#lkill($Gamma$, $alpha$) = #lkill($Gamma$, ${alpha}$)$.
 
+=== Removing a lifetime <sec-lft-ctx-remove>
+
+Removing a lifetime $alpha$ drops $alpha$ and every constraint mentioning $alpha$ from
+the lifetime context (unlike $#lkill($Gamma$, $alpha$)$, it does not remove lifetimes
+shorter than $alpha$):
+$
+  #lremove($Gamma$, $alpha$) ::= {
+    & #kw("live") = Gamma.#kw("live") without {alpha}, \
+    & #kw("frozen") = Gamma.#kw("frozen") without {alpha}, \
+    & #kw("constraints") =
+      {beta <= gamma in Gamma.#kw("constraints") |
+        beta != alpha and gamma != alpha} }.
+$
+
 === Lifetime context inclusion <sec-lft-ctx-le>
 
 *Definition (inclusion):* $#jlftctxle($Gamma$, $Gamma'$)$ states that $Gamma'$
@@ -223,6 +237,7 @@ We refer the reader to the mechanization for the precise definitions. // nit-ok:
 including the lifetimes appearing in the lifetime constraints of function pointers, and
 ignoring layout annotations (bottom annotations and the type arguments of unfolded
 constructors and sets of variants); we define
+$#plfts($Omega$) ::= union.big_((x, tau) in Omega) #plfts($tau$)$ and
 $#plfts($Gamma$) ::= Gamma.#kw("live") union Gamma.#kw("frozen")$.
 
 *Freshness:* we define what it means for $#ov($beta$)$ to be $n$ fresh lifetimes

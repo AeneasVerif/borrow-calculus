@@ -102,8 +102,8 @@ theorem Env.SynStep_m372B.of_norm_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Na
       (hK.update_same_m372B hget hw hr Value.walkHeadEq_mutBorrow_tuD
         Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
           simp only [Value.mutBorrow.injEq] at he
-          obtain ⟨rfl, rfl, -⟩ := he
-          exact ⟨_, _, _, _, rfl⟩)
+          obtain ⟨rfl, rfl, rfl, -⟩ := he
+          exact ⟨_, _, _, _, rfl, fun _ h => by cases h⟩)
       (Env.outOffset_update_m372B _ Ω i out) hH hA,
     fun F k' hK => Env.NfSynK_m372B.of_N_m372B
       (hK.update_sameNo_m372B hget hw hr Value.walkHeadEq_mutBorrow_tuD

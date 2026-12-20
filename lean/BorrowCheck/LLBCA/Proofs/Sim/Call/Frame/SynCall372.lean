@@ -32,31 +32,40 @@ theorem Env.outOffset_add_m372B (k : Nat) : ∀ (a : Nat) (Ω : Env),
 theorem Env.MbSynK_m372B.shift_m372B {F : Finset Lifetime} {k a b : Nat} {Ω X : Env}
     (h : Env.MbSynK_m372B F (k + a) Ω) (hout : Env.outFrames^[b] X = Env.outFrames^[a] Ω)
     (hA : ∀ p ∈ Ω.anchors, p ∈ X.anchors) : Env.MbSynK_m372B F (k + b) X := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   rw [Env.outOffset_add_m372B, hout] at hi
   have hbX : X.bindings[i]? =
       (Env.outFrames^[b] X).bindings[i - Call.Env.outOffset b X]? := by
     rw [Env.iterate_outFrames_getElem?, Nat.add_sub_cancel' (by omega)]
   rw [hbX, hout, Env.iterate_outFrames_getElem?] at hb
-  rcases h _ x root P ℓ α₀ α τ_p_0 τ_p w (by rw [Env.outOffset_add_m372B]; omega) hb hr
-      ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
-  · exact .inl h1
-  · have hb' : X.bindings[i]? = some (.named x, root) := by
-      rw [hbX, hout, Env.iterate_outFrames_getElem?]
-      exact hb
-    exact .inr (h3.anc_m372B hb' hA)
+  have hb' : X.bindings[i]? = some (.named x, root) := by
+    rw [hbX, hout, Env.iterate_outFrames_getElem?]
+    exact hb
+  have h' := h _ x root P ℓ α₀ α τ_p_0 τ_p w (by rw [Env.outOffset_add_m372B]; omega) hb hr
+  refine ⟨fun hg => ?_, fun a' ha hg => ?_⟩
+  · rcases h'.1 ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.anc_m372B hb' hA)
+  · rcases h'.2 a' ha ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with
+      h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.anc_m372B hb' hA)
 
 /-- **`outer_nf_syn` from depth `k + a` on of `Ω` is the clause from depth `k + b` on of `X`.** -/
 theorem Env.NfSynK_m372B.shift_m372B {F : Finset Lifetime} {k a b : Nat} {Ω X : Env}
     (h : Env.NfSynK_m372B F (k + a) Ω) (hout : Env.outFrames^[b] X = Env.outFrames^[a] Ω)
     (hA : ∀ p ∈ Ω.anchors, p ∈ X.anchors) : Env.NfSynK_m372B F (k + b) X := by
-  intro i x root P α₀ hi hb hs hg
+  intro i x root P α₀ hi hb hs
   rw [Env.outOffset_add_m372B, hout] at hi
   have hbX : X.bindings[i]? =
       (Env.outFrames^[b] X).bindings[i - Call.Env.outOffset b X]? := by
     rw [Env.iterate_outFrames_getElem?, Nat.add_sub_cancel' (by omega)]
   rw [hbX, hout, Env.iterate_outFrames_getElem?] at hb
-  rcases h _ x root P α₀ (by rw [Env.outOffset_add_m372B]; omega) hb hs hg with h1 | h3
+  have hs' : (root.LandSubjectAt P α₀ ∧ α₀ ∉ F) ∨
+      (root.RbNeAt_m402A P α₀ ∧ α₀ ∉ F ∧ α₀ ∉ Ω.reach F) :=
+    hs.imp id fun ⟨hrb, hnf, hnr⟩ =>
+      ⟨hrb, hnf, fun hr => hnr (Env.reach_mono_of_anchors subset_rfl hA hr)⟩
+  rcases h _ x root P α₀ (by rw [Env.outOffset_add_m372B]; omega) hb hs' with h1 | h3
   · exact .inl h1
   · have hb' : X.bindings[i]? = some (.named x, root) := by
       rw [hbX, hout, Env.iterate_outFrames_getElem?]

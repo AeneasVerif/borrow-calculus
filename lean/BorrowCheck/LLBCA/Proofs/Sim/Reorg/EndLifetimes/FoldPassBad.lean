@@ -143,6 +143,12 @@ variable {Γ : LftCtx} {γs : List Lifetime} {Ω : Env}
 def Env.FoldHidden (γs : List Lifetime) (Ω : Env) (x : Lifetime) : Prop :=
   x ∈ γs ∨ x ∈ Ω.hidden
 
+/-- The lifetimes hidden after the fold or above an upward constraint (or outgoing constraint from
+    `γs`) in `hideBase Γ γs`. -/
+def Env.FoldHiddenUp (Γ : LftCtx) (γs : List Lifetime) (Ω : Env) (x : Lifetime) : Prop :=
+  x ∈ γs ∨ x ∈ Ω.hidden ∨
+    ∃ c ∈ Ω.upConstraints ∪ HideCtx.upOut Γ γs, BC.LftLe (hideBase Γ γs) (some c.longer) (some x)
+
 /-- The fold pass's base context names no hidden lifetime. -/
 theorem Env.hideBase_notHidden (hhw : Env.HiddenWf (hideBase Γ γs) Ω) :
     ∀ ζ ∈ (hideBase Γ γs).lifetimes, ζ ∉ Ω.hidden := fun ζ hζ hh => by
@@ -151,16 +157,19 @@ theorem Env.hideBase_notHidden (hhw : Env.HiddenWf (hideBase Γ γs) Ω) :
   rw [hhw.2.1] at h'
   simp at h'
 
-/-- **`γs ∪ hidden` is closed upwards in `(hideBase Γ γs)^Ω`**: the constraints of the base name
-    neither a member of `γs` (unconstrained, `HideCtx`) nor a hidden lifetime (`hidden_wf`); anchor
-    pairs end hidden; members are live. -/
+/-- **`γs ∪ hidden` (plus upward-constraint upper bounds) is closed upwards in `(hideBase Γ γs)^Ω`**:
+    the constraints of the base name neither a member of `γs` (unconstrained, `HideCtx`) nor a
+    hidden lifetime (`hidden_wf`); anchor pairs end hidden; upward constraints land above
+    `c.longer`; members are live. -/
 theorem Env.foldHidden_up (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
-    {x : Lifetime} (hx : Env.FoldHidden γs Ω x) {z : Option Lifetime}
+    (hup : Env.UpWf (hideBase Γ γs) Ω)
+    {x : Lifetime} (hx : Env.FoldHiddenUp Γ γs Ω x) {z : Option Lifetime}
     (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some x) z) :
-    ∃ y, z = some y ∧ Env.FoldHidden γs Ω y := by
+    ∃ y, z = some y ∧ Env.FoldHiddenUp Γ γs Ω y := by
   have hnh := Env.hideBase_notHidden hhw
   have key : ∀ {a b : Option Lifetime}, BC.LftLe (Env.hctx (hideBase Γ γs) Ω) a b →
-      ∀ ζ, a = some ζ → Env.FoldHidden γs Ω ζ → ∃ η, b = some η ∧ Env.FoldHidden γs Ω η := by
+      ∀ ζ, a = some ζ → Env.FoldHiddenUp Γ γs Ω ζ →
+        ∃ η, b = some η ∧ Env.FoldHiddenUp Γ γs Ω η := by
     intro a b h
     induction h with
     | refl he =>
@@ -170,17 +179,24 @@ theorem Env.foldHidden_up (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ
         intro ζ hζ hζh
         cases hζ
         rcases Finset.mem_union.mp hc with hc | hc
-        · exfalso
-          rcases hζh with hγ | hhid
-          · exact (hh.mem_base_constraints.mp hc).2.1 hγ
-          · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).1) hhid
-        · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
-          obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
-          have hanc : (c₁, c₂) ∈ Ω.anchors := by
-            have := (List.mem_filter.mp hp).1
-            cases hpe
-            exact this
-          exact ⟨c₂, rfl, .inr (Env.mem_hidden_of_mem_anchors hanc)⟩
+        · rcases Finset.mem_union.mp hc with hc | hc
+          · rcases hζh with hγ | hhid | ⟨c₀, hc₀, hle₀⟩
+            · obtain ⟨hcΓ, hlg⟩ := hh.mem_base_constraints.mp hc
+              have hne : c₂ ≠ c₁ := fun he => hlg (he ▸ hγ)
+              exact ⟨c₂, rfl, .inr (.inr ⟨⟨c₁, c₂⟩,
+                Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hcΓ, List.mem_toFinset.mpr hγ, hne⟩),
+                .reflOld rfl⟩)⟩
+            · exact absurd hhid (hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).1))
+            · exact ⟨c₂, rfl, .inr (.inr ⟨c₀, hc₀, hle₀.trans (.assum hc)⟩)⟩
+          · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
+            obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
+            have hanc : (c₁, c₂) ∈ Ω.anchors := by
+              have := (List.mem_filter.mp hp).1
+              cases hpe
+              exact this
+            exact ⟨c₂, rfl, .inr (.inl (Env.mem_hidden_of_mem_anchors hanc))⟩
+        · exact ⟨c₂, rfl, .inr (.inr ⟨⟨c₁, c₂⟩,
+            Finset.mem_union_left _ (Env.mem_hctxUp.mp hc).1, .reflOld rfl⟩)⟩
     | trans _ _ ih₁ ih₂ =>
         intro ζ hζ hζh
         obtain ⟨η, hη, hηh⟩ := ih₁ ζ hζ hζh
@@ -194,16 +210,27 @@ theorem Env.foldHidden_up (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ
             cases hα_eq
             exfalso
             apply hn
-            rcases hζh with hγ | hhid
+            rcases hζh with hγ | hhid | ⟨c₀, hc₀, hle₀⟩
             · exact (Env.hctx_live_mem_iff _ Ω ζ).mpr
                 (.inl (hh.base_live.mpr (hh.live (List.mem_toFinset.mpr hγ))))
             · exact (Env.hctx_live_mem_iff _ Ω ζ).mpr (.inr hhid)
+            · refine (Env.hctx_live_mem_iff _ Ω ζ).mpr (.inl ?_)
+              by_contra hn'
+              have hd₀ := (BC.LftDead.dead rfl hn').leDead hle₀
+              cases hd₀ with
+              | emptyDead he => cases he
+              | dead he hnc =>
+                  cases he
+                  rcases Finset.mem_union.mp hc₀ with hc₀ | hc₀
+                  · exact hnc (hup.1 c₀ hc₀).2
+                  · exact hnc (hh.base_live.mpr (Γ.liveValid c₀ (Finset.mem_filter.mp hc₀).1).2)
   exact key hle x rfl hx
 
 /-- **The lower bounds of a member of `γs ∪ hidden`** in `(hideBase Γ γs)^Ω`: dead, or the
     member is protected after the hiding (`Env.ProtAfterHide`), or a member of `γs ∪ hidden`
     joined by anchor steps. -/
 theorem Env.foldPass_liveLe_cases (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     {η : Lifetime} (hη : Env.FoldHidden γs Ω η) {a : Option Lifetime}
     (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) a (some η)) :
     BC.LftDead (Env.hctx (hideBase Γ γs) Ω) a ∨ Ω.ProtAfterHide Γ γs η ∨
@@ -226,23 +253,29 @@ theorem Env.foldPass_liveLe_cases (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hid
         · exact .inr (.inl hp)
         · cases hζ
           rcases Finset.mem_union.mp hc with hc | hc
+          · rcases Finset.mem_union.mp hc with hc | hc
+            · exfalso
+              rcases hζh with hγ | hhid
+              · exact (hh.mem_base_constraints.mp hc).2 hγ
+              · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).2) hhid
+            · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
+              obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
+              have hanc : (c₁, c₂) ∈ Ω.anchors := by
+                have := (List.mem_filter.mp hp).1
+                cases hpe
+                exact this
+              have hst : St c₁ c₂ := ⟨hanc, .inl (Env.mem_hidden_of_mem_anchors hanc)⟩
+              rcases hs with hs | hs
+              · by_cases hγ : c₁ ∈ γs
+                · exact .inr (.inr ⟨c₁, rfl, .inl hγ, .head hst hr⟩)
+                · exact .inr (.inl ⟨c₁, hh.mem_kill_live.mpr ⟨hh.base_live.mp hs, hγ⟩,
+                    Relation.TransGen.head' hst hr⟩)
+              · exact .inr (.inr ⟨c₁, rfl, .inr hs, .head hst hr⟩)
           · exfalso
+            have hc_up := (Env.mem_hctxUp.mp hc).1
             rcases hζh with hγ | hhid
-            · exact (hh.mem_base_constraints.mp hc).2.2 hγ
-            · exact hnh _ (Finset.mem_union_left _ ((hideBase Γ γs).liveValid _ hc).2) hhid
-          · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
-            obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
-            have hanc : (c₁, c₂) ∈ Ω.anchors := by
-              have := (List.mem_filter.mp hp).1
-              cases hpe
-              exact this
-            have hst : St c₁ c₂ := ⟨hanc, .inl (Env.mem_hidden_of_mem_anchors hanc)⟩
-            rcases hs with hs | hs
-            · by_cases hγ : c₁ ∈ γs
-              · exact .inr (.inr ⟨c₁, rfl, .inl hγ, .head hst hr⟩)
-              · exact .inr (.inl ⟨c₁, hh.mem_kill_live.mpr ⟨hh.base_live.mp hs, hγ⟩,
-                  Relation.TransGen.head' hst hr⟩)
-            · exact .inr (.inr ⟨c₁, rfl, .inr hs, .head hst hr⟩)
+            · exact hγ_up ⟨c₁, c₂⟩ hc_up hγ
+            · exact hnh _ (Finset.mem_union_left _ (hup.1 ⟨c₁, c₂⟩ hc_up).2) hhid
     | trans _ _ ih₁ ih₂ => exact fun hb => ih₁ (ih₂ hb)
     | deadLe hd => exact fun _ => .inl hd
   rcases key hle (.inr (.inr ⟨η, rfl, hη, .refl⟩)) with hd | hp | ⟨ζ, hζ, hζh, -⟩
@@ -250,37 +283,44 @@ theorem Env.foldPass_liveLe_cases (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hid
   · exact .inr (.inl hp)
   · exact .inr (.inr ⟨ζ, hζ, hζh⟩)
 
-/-- **The lifetimes bad for a fold-pass NORM are hidden after the fold** (R27.13 §1.3): for the
-    pass's borrow `MB(α₀, some a)` (`a ≤ α₀`, `α₀ ∈ γs ∪ hidden`, not protected after the hiding),
-    a live lifetime below `a` is in `γs ∪ hidden`, and so is everything above it. -/
+/-- **The lifetimes bad for a fold-pass NORM are hidden after the fold (or above an upward
+    constraint)** (R27.13 §1.3): for the pass's borrow `MB(α₀, some a)` (`a ≤ α₀`,
+    `α₀ ∈ γs ∪ hidden`, not protected after the hiding), a live lifetime below `a` is in
+    `γs ∪ hidden`, and everything above it is in `Env.FoldHiddenUp`. -/
 theorem Env.foldPass_normBad (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     {α₀ a : Lifetime} (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀)) {μ : Option Lifetime}
     (hbad : BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a μ) :
-    ∃ y, μ = some y ∧ Env.FoldHidden γs Ω y := by
+    ∃ y, μ = some y ∧ Env.FoldHiddenUp Γ γs Ω y := by
   obtain ⟨γ, hγ, hγa, hγμ⟩ := hbad
-  rcases Env.foldPass_liveLe_cases hh hhw hα₀ (hγa.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
+  rcases Env.foldPass_liveLe_cases hh hhw hup hγ_up hα₀ (hγa.trans haα) with hd | hp | ⟨ζ, hζ, hζh⟩
   · cases hd with
     | emptyDead hα_eq => cases hα_eq
     | dead hα_eq hn => cases hα_eq; exact absurd hγ hn
   · exact absurd hp hnp
   · cases hζ
-    exact Env.foldHidden_up hh hhw hζh hγμ
+    have hγu : Env.FoldHiddenUp Γ γs Ω γ := by
+      rcases hζh with h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+    exact Env.foldHidden_up hh hhw hup hγu hγμ
 
 /-- **The snapshot discharge at the fold pass** (R18.2, `killStep_loan_snapshot_le` route): a
-    lifetime below `∅` or below a lifetime outside `γs ∪ hidden` (a frozen, caller-era snapshot
+    lifetime below `∅` or below a lifetime outside `FoldHiddenUp` (a frozen, caller-era snapshot
     region) is not bad for the pass's NORM. -/
 theorem Env.foldPass_not_normBad_of_le (hh : HideCtx Γ γs)
-    (hhw : Env.HiddenWf (hideBase Γ γs) Ω) {α₀ a : Lifetime} (hα₀ : Env.FoldHidden γs Ω α₀)
-    (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
+    (hhw : Env.HiddenWf (hideBase Γ γs) Ω) (hup : Env.UpWf (hideBase Γ γs) Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs) {α₀ a : Lifetime}
+    (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀)) {x : Lifetime}
-    (hx : Env.SnapBelow (Env.hctx (hideBase Γ γs) Ω) (Env.FoldHidden γs Ω) x) :
+    (hx : Env.SnapBelow (Env.hctx (hideBase Γ γs) Ω) (Env.FoldHiddenUp Γ γs Ω) x) :
     ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some x) := by
   intro hbad
   obtain ⟨y, hxy, hy⟩ := hx
-  obtain ⟨x', hx', hx'h⟩ := Env.foldPass_normBad hh hhw hα₀ hnp haα hbad
+  obtain ⟨x', hx', hx'h⟩ := Env.foldPass_normBad hh hhw hup hγ_up hα₀ hnp haα hbad
   cases hx'
-  obtain ⟨y', rfl, hy'h⟩ := Env.foldHidden_up hh hhw hx'h hxy
+  obtain ⟨y', rfl, hy'h⟩ := Env.foldHidden_up hh hhw hup hx'h hxy
   exact hy y' rfl hy'h
 
 end FoldPass
@@ -289,15 +329,22 @@ end FoldPass
     lifetime below `∅` or below a non-hidden lifetime is not bad (`Env.normBad_hidden`,
     `Env.hidden_le_hidden`). -/
 theorem Env.not_normBad_of_le_visible {Γ : LftCtx} {Ω : Env} {a : Lifetime}
-    (hhw : Env.HiddenWf Γ Ω) (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω) {x : Lifetime}
-    (hx : Env.SnapBelow (Env.hctx Γ Ω) (· ∈ Ω.hidden) x) :
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) (ha : a ∈ Ω.hidden) (hap : a ∉ Env.prot Γ Ω)
+    {x : Lifetime}
+    (hx : Env.SnapBelow (Env.hctx Γ Ω)
+      (fun y => y ∈ Ω.hidden ∨ ∃ c ∈ Ω.upConstraints, BC.LftLe Γ (some c.longer) (some y)) x) :
     ¬ BC.NormBad (Env.hctx Γ Ω) a (some x) := by
   intro hbad
   obtain ⟨y, hxy, hy⟩ := hx
-  obtain ⟨x', hx', hx'h⟩ := Env.normBad_hidden hhw ha hap hbad
-  cases hx'
-  obtain ⟨y', rfl, hy'h⟩ := Env.hidden_le_hidden hhw hx'h hxy
-  exact hy y' rfl hy'h
+  obtain ⟨γ, hγ, hγa, hγx⟩ := hbad
+  rcases Env.liveLe_hidden_cases hhw ha hγa with hd | hp | ⟨ζ, hζ, hζh, -⟩
+  · cases hd with
+    | emptyDead hα_eq => cases hα_eq
+    | dead hα_eq hn => cases hα_eq; exact absurd hγ hn
+  · exact absurd hp hap
+  · cases hζ
+    obtain ⟨y', rfl, hy'h⟩ := Env.hidden_le_hidden hhw hup hζh (hγx.trans hxy)
+    exact hy y' rfl hy'h
 
 /-- `Value.NormSpineOK` is monotone in its node conditions. -/
 theorem Value.NormSpineOK.mono {S S' : BC.Ty → Prop} {R R' : Option Lifetime → Prop}
@@ -373,13 +420,14 @@ theorem Env.NormStepAtDepthF.crossTracked_foldPass {D : BC.DeclCtx} {Δ : TyVarC
       f.LoanSpineAlong act P ∧ Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
       Write f P (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' ∧
       ∀ (a : Lifetime), α = some a → D.WellFormed → Env.HiddenWf (hideBase Γ γs) Ω →
+        Env.UpWf (hideBase Γ γs) Ω → (∀ c ∈ Ω.upConstraints, c.longer ∉ γs) →
         Env.FoldHidden γs Ω α₀ → ¬ Ω.ProtAfterHide Γ γs α₀ →
         BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀) →
         f.NormSpineOK
           (fun τ' => ∀ x ∈ τ'.lifetimes,
-            Env.SnapBelow (Env.hctx (hideBase Γ γs) Ω) (Env.FoldHidden γs Ω) x)
+            Env.SnapBelow (Env.hctx (hideBase Γ γs) Ω) (Env.FoldHiddenUp Γ γs Ω) x)
           (fun β => ∀ x, β = some x →
-            Env.SnapBelow (Env.hctx (hideBase Γ γs) Ω) (Env.FoldHidden γs Ω) x) P →
+            Env.SnapBelow (Env.hctx (hideBase Γ γs) Ω) (Env.FoldHiddenUp Γ γs Ω) x) P →
         (∀ P₁ ℓ' α₀' α' τ0' τ' w', Read f P₁ (.mutBorrow ℓ' α₀' α' τ0' τ' w') →
           w'.toBC.WellFormed D Δ.toBC) →
         HasType D Δ (Env.hctx (hideBase Γ γs) Ω) ∅ w τ_p → τ_p.WellFormed D Δ.toBC →
@@ -390,13 +438,13 @@ theorem Env.NormStepAtDepthF.crossTracked_foldPass {D : BC.DeclCtx} {Δ : TyVarC
   obtain ⟨f, f', P, act, ℓ, α₀, α, τ_p_0, τ_p, w, hloc, hP, hrc, hwP, hX⟩ :=
     h.crossTracked_normSafe
   refine ⟨f, f', P, act, ℓ, α₀, α, τ_p_0, τ_p, w, hloc, hP, hrc, hwP,
-    fun a ha hD hhw hα₀ hnp haα hok => hX a ha hD (hok.mono ?_ ?_)⟩
+    fun a ha hD hhw hup hγ_up hα₀ hnp haα hok => hX a ha hD (hok.mono ?_ ?_)⟩
   · intro τ' hτ' x hx
-    exact Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα (hτ' x hx)
+    exact Env.foldPass_not_normBad_of_le hh hhw hup hγ_up hα₀ hnp haα (hτ' x hx)
   · intro β hβ hbad
     cases β with
     | none => exact BC.NormBad.not_none hbad
-    | some x => exact Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα (hβ x rfl) hbad
+    | some x => exact Env.foldPass_not_normBad_of_le hh hhw hup hγ_up hα₀ hnp haα (hβ x rfl) hbad
 
 end BorrowCheck.LLBCA
 

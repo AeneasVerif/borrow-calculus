@@ -108,12 +108,19 @@ theorem fold_pass_actWrapR_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp hnvR hrAll hwAll
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewrite_m119D hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp hnvR hrAll hwAll
       (Value.MbFoldBack_m119D.botWrap_m119D.toLe_m121D.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeBlocker
+        (EnvWrite.base (π := ⟨i, Q ++ .loan :: P⟩) hl hwAll rfl)
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+        (fun a => by rw [hhid]) (fun p => by rw [hancEq]))
   /- the visible dead pins and the caller-frame facts: nothing below `u` is visible -/
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
@@ -312,12 +319,19 @@ theorem fold_pass_actNorm_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD hwfRoot) hget
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewrite_m119D hp2 hp2V (Value.WellFormed.cons_hidden hD hwfRoot) hcur hget
       (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp hnvR hrAll hwAll
       (Value.MbFoldBack_m119D.mutBorrowNone_m203A.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update π_b.pos out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).sameChild_m216A hget hrAll hwAll
+        (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+        (fun _ h => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h)
+        (fun _ _ _ _ _ _ he => by cases he) hhid (fun p => by rw [hancEq]))
   /- the visible dead pins and the caller-frame facts: nothing below `u` is visible -/
   have hewQ : EnvWrite Ω ⟨π_b.pos, Q⟩ (u.actSet c') (Ω.update π_b.pos out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
@@ -513,13 +527,20 @@ theorem fold_pass_actUnfold_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (Value.MbFoldBack_m119D.unfold_m119D.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).sameChild_m216A hget hrAll hwAll
+        (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+        (fun _ h => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h)
+        (fun _ _ _ _ _ _ he => by cases he) hhid (fun p => by rw [hancEq]))
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -693,13 +714,20 @@ theorem fold_pass_actRelax_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).sameChild_m216A hget hrAll hwAll
+        (fun e => by cases e with | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+        (fun _ h => h)
+        (fun _ _ _ _ _ _ he => by cases he) hhid (fun p => by rw [hancEq]))
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -878,7 +906,8 @@ theorem fold_pass_waccAct_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hvQ₀ : root.VisibleAlong Q₀) :
     ∃ r' u' : Value, r'.VisibleAlong Q₀ ∧ Read r' Q₀ u' ∧ u'.actStored = some τ_s ∧
       (∀ (Θ : BC.LftCtx) (Α : BC.LftSet), Value.alphaAt Θ Α r' Q₀ = Value.alphaAt Θ Α root Q₀) ∧
-      ∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live := by
+      (∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live) ∧
+      r'.toBC.lifetimes ⊆ root.toBC.lifetimes := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
@@ -947,6 +976,10 @@ theorem fold_pass_waccAct_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     have hal' : ∀ (Θ : BC.LftCtx) (Α : BC.LftSet),
         Value.alphaAt Θ Α out Q₀ = Value.alphaAt Θ Α root Q₀ :=
       fun _ _ => Value.alphaAt_write hW hnotpre
+    have hsubOut : out.toBC.lifetimes ⊆ root.toBC.lifetimes := fun y hy => by
+      rcases Finset.mem_union.mp (hW.toBC_lifetimes_subset hy) with h | h
+      · exact h
+      · simp [nv, Value.toBC, BC.Ty.lifetimes] at h
     by_cases hext : Q₀ <+: BC.PathElems.toLLBCA Pi
     · -- the place is strictly below `u`, in its content: `u` keeps its stored type
       obtain ⟨S', hS'⟩ := hext
@@ -957,10 +990,10 @@ theorem fold_pass_waccAct_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           obtain ⟨v₁, v₁', hv₁, hwv, hwo⟩ := Write.split hW
           cases Read.det hv₁ hK
           exact ⟨out, v₁', hvis', hwo.readback, Write.actStored_cons_m481A hs hwv, hal',
-            hlive' hb'⟩
+            hlive' hb', hsubOut⟩
     · exact ⟨out, u, hvis', (Write.read_disjoint_value hW ⟨hnotpre, hext⟩).mpr hK, hs, hal',
-        hlive' hb'⟩
-  · refine ⟨root, u, hvQ₀, hK, hs, fun _ _ => rfl, hlive' (x' := x) ?_⟩
+        hlive' hb', hsubOut⟩
+  · refine ⟨root, u, hvQ₀, hK, hs, fun _ _ => rfl, hlive' (x' := x) ?_, Finset.Subset.refl _⟩
     cases hwl with
     | base hl _ hΩ' =>
         subst hΩ'
@@ -1520,7 +1553,11 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
     view after the write at the Fold's place, live in `kill(Γ, γ⃗)`, so not `NormBad`. -/
 theorem fold_pass_actChainShape_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {p : BC.Place} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) (hdvp : Env.DeadVisiblePinnedP A Ω)
+    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes)
+    (hdvp : Env.DeadVisiblePinnedP A Ω)
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden)
     {π : BC.Path} {τ' : BC.Ty} {σ : SymbolicId → SymbolicId} (hval : Env.FoldHval Γ γs π τ' σ Ω)
     (hacc₀ : ∃ τ, BC.Env.PlaceProj Γ Ω.toBC p .mut τ π)
@@ -1553,25 +1590,19 @@ theorem fold_pass_actChainShape_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+  have hup : Env.UpWf (hideBase Γ γs) Ω := hcons ▸ hinv.upWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
   have haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀) :=
     hwf.toWellFormed.view_le_init (.base hl hrr)
   have hα₀ : Env.FoldHidden γs Ω α₀ := hAh α₀ hA
-  have hlive : ∀ y ∈ (Γ.kill γs.toFinset).live,
-      ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) := by
-    intro y hy
-    obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp hy
-    refine Env.foldPass_not_normBad_of_le hh hhw hα₀ hnp haα ⟨some y, .reflOld rfl, ?_⟩
-    rintro y' hy' (hγ' | hh')
-    · cases hy'
-      exact hyγ hγ'
-    · cases hy'
-      exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
-  obtain ⟨r', u', hvr', hKr', hs', -, hlr'⟩ :=
+  obtain ⟨r', u', hvr', hKr', hs', -, hlr', hsub'⟩ :=
     fold_pass_waccAct_m481A hh hinv hval hacc₀ hget hcur hrr hnU hπ hrK hs hvis
   have hτok : ∀ y ∈ τ_s.lifetimes, ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) :=
-    fun y hy => hlive y (hlr' y (Read.toBC_lifetimes_subset hKr' hvr'
-      (Value.actStored_lifetimes_m473A hs' hy)))
+    fun y hy =>
+      Env.foldPass_not_normBad_of_named_kill hh hhw hup hγ_up hU_vis hα₀ hnp haα hmem
+        (hlr' y (Read.toBC_lifetimes_subset hKr' hvr' (Value.actStored_lifetimes_m473A hs' hy)))
+        (hsub' (Read.toBC_lifetimes_subset hKr' hvr' (Value.actStored_lifetimes_m473A hs' hy)))
   rcases fold_pass_actChainAt_m481A (A := A) m hch hinv hdvp hcur hget hrr hpa hpin hπ hrK hs hc
       hτok with ⟨Ω_n, hstep, hrl, hlt | ⟨hmb, hrd, hnv, hpn⟩⟩ |
         ⟨Ω₁, root₁, hstep, hget₁, hcur₁, hk₁, hleft⟩ | ⟨Ω₁, hstep, hcont⟩

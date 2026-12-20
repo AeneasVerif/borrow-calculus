@@ -522,6 +522,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   have hrbT : Env.RbHiddenEq (Env.consAnonList [] Ω) := by
     rw [Env.consAnonList_nil]
     exact Env.RbHiddenEq.popAnon (v := .lit q lv) h.rbHiddenEq
+  have hupS := h.upWf
+  have hpin2VS := h.curHiddenPinned2V
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed, hacyc, hhw, hpin, hlinks, hfks, horc, hac⟩ := h
   replace hfrozen := hfrozen.stored
   replace hanch := hanch.stored
@@ -533,6 +535,9 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     hkS.of_consAnon_plain rfl
   refine Env.SimInvariant.PreFlip.toSimBO_m90I ?_ hvf hkT hkH (Env.HeldHiddenWf.nil _) hloT hploT
     (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT)
+    (hpin2V := hpin2VS.consAnonList_swap (A := [.lit q lv]) (B := [])
+      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+      (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]))
   refine ⟨⟨?_, fun hm hb => by
       have h := hanon hm hb
       rwa [show Env.consAnonList [Value.lit q lv] Ω = Env.consAnon (.lit q lv) Ω from rfl,
@@ -555,7 +560,8 @@ theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     haa.of_subset fun p hp => by
       simpa [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds] using hp,
       Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.of_consAnon (w := .lit q lv)
-        (by simp [Value.hidden]) hf2)⟩
+        (by simp [Value.hidden]) hf2),
+      hupS.popAnon_of_hidden_nil rfl⟩
   · simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans]) (by simp [Value.hidden])
   · exact (hfrozen.consAnonList (held' := []) (Ω' := Ω) (fun _ hp => hp)).toOuterFrozen
@@ -1040,7 +1046,7 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
     (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
   /- F‴ₕ (round m208A): the box wraps the held head (`Env.fksCorr_wrapHead_m208A`). -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList [Value.box v] Ω') :=
-    hinv'.fksViewHidUnprot.of_corr_m208A hinv'.hiddenPinned
+    hinv'.fksViewHidUnprot.of_corr_m208A hinv'.hiddenPinned hinv'.hiddenWf
       (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
       (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
       (Env.fksCorr_wrapHead_m208A (X := Ω') (u := .box v) (v := v) (e₀ := .deref)
@@ -1059,6 +1065,9 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
         subst he
         exact List.mem_singleton_self _
     | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
+  have hupV := hinv'.upWf
+  have hpin2VV := hinv'.curHiddenPinned2V
+  have hhpin2VV := hinv'.heldHiddenPinned2V
   obtain ⟨⟨hwf, hanon, hfrozen, hanch⟩, hclosed', -, hhw, hpinV, hlinksV, hfksV, horcV, hacV⟩ := hinv'
   replace hfrozen := hfrozen.stored
   replace hanch := hanch.stored
@@ -1077,6 +1086,20 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
     Env.SimInvariant.PreFlip.toSimBO_m90I (hvf := hvf) (hk := hkT) (hks := hksT)
       (hlo := hoT.1) (hplo := hoT.2) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT)
+      (hpin2V := hpin2VV.consAnonList_swap (A := [v]) (B := [.box v])
+        (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+        (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]))
+      (hhpin2V := fun u hu => by
+        rw [List.mem_singleton.mp hu]
+        refine Value.Pinned2VIn.of_children (fun _ _ _ _ _ _ h => by cases h) fun e c hc => ?_
+        cases e with
+        | deref =>
+            simp only [Value.childAt, Option.some.injEq] at hc
+            subst hc
+            exact Value.Pinned2VIn.congr (hhpin2VV v (List.mem_singleton_self _))
+              (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+              (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+        | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
       (hkh := hkhV.wrapHead_cE2 hkT
         (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
         (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds]))
@@ -1109,7 +1132,16 @@ theorem rvNew_sim_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.
       hp2T,
       haaV.of_subset fun p hp => by
         simpa [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds] using hp,
-      Env.FrozenKillSteps2W.ofReal hf2V.consAnon_box⟩,
+      Env.FrozenKillSteps2W.ofReal hf2V.consAnon_box,
+      hupV.congr (by simp)
+        (fun a ha => by simpa [Env.consAnonList, Env.hidden_consAnon, Value.hidden] using ha)
+        (fun p hp => by
+          simpa [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds] using hp)
+        (fun x w hb _ hβ => by
+          simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons] at hb
+          rcases hb with hne | hb
+          · cases hne
+          · exact ⟨x, w, by simp only [Env.consAnonList, Env.bindings_consAnon, List.mem_cons]; exact .inr hb, hβ⟩)⟩,
     hΩ, (by simpa only [Value.toBCWithSymbolicIds, Value.toBC, BC.Ty.substSymbolicIds] using
       congrArg BC.Ty.box hto), hheld, hheld2⟩
   exact Env.ClosedCycles.consAnon (w := Value.box v)

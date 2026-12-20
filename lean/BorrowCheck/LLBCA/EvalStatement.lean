@@ -44,6 +44,16 @@ def LftCtx.freeze (Γ : LftCtx) : LftCtx :=
     frozenLive := by grind
     liveValid := Γ.liveValid }
 
+/-- `unfreeze(Γ, F)`: restrict the frozen lifetimes of `Γ` to `Γ.frozen ∩ F`
+    (`doc/Proofs/llbca.typ`, § Statement evaluation). -/
+@[typst "lunfreeze" [true, true] false]
+def LftCtx.unfreezeTo (Γ : LftCtx) (F : Finset Lifetime) : LftCtx :=
+  { live := Γ.live
+    frozen := Γ.frozen ∩ F
+    constraints := Γ.constraints
+    frozenLive := by grind
+    liveValid := Γ.liveValid }
+
 end BorrowCheck.BC
 
 namespace BorrowCheck.LLBCA
@@ -117,7 +127,7 @@ def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat → Value) : E
     (f_d.inputs.zipIdx.map
         (fun q => EnvElem.binding (.named q.1.1) (υs q.2))).reverse ++
     [EnvElem.binding (.named BC.outVar)
-      (.bot none (f_d.output.subst σ))] ⟩
+      (.bot none (f_d.output.subst σ))], ∅ ⟩
 
 /-- `fresh_subst(σ, f_d, Γ, αs, τs, Ω)`: the substitution `σ`, which renames
     the lifetimes by `ρ` (`BC.Subst.ofRenaming ρ θ`), renames the lifetimes that
@@ -245,12 +255,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Match: select the concrete constructor's branch, reveal the hidden lifetimes
-      of the matched value under fresh names `γ⃗` (renamed in all of `Ω`), and refine
-      the entry state of the branch. -/
+      of the matched value under fresh names `γs` (renamed in all of `Ω`), restore their
+      upward hidden constraints into `Γ_l`, and refine the entry state of the branch. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l}
       {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-      {ρ : Lifetime → Lifetime} {Γ_l : LftCtx} {Ω_r : Env}
+      {ρ : Lifetime → Lifetime} {U : Finset BC.LftConstraint}
+      {Γ_l : LftCtx} {Ω_r : Env}
       {branches : BC.PartialMap Nat Block},
       s = .match p branches →
       Place Γ Ω p .immut (.adt T c cons αs? τs vs ηs ζ φ) π →
@@ -258,10 +269,12 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (ηs ≠ [] → Env.NoShared Ω π ∧ BC.LftDead (Env.hctx Γ Ω) ζ) →
       BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
       ρ = renameMap ηs γs →
-      Γ_l = Γ.extend γs [] →
+      U = (Ω.rename ρ).upConstraints.filter (fun c => c.shorter ∈ γs.toFinset) →
+      Γ_l = extendUp Γ γs U →
       (ηs = [] → Ω_r = Ω) →
-      (ηs ≠ [] → EnvWrite (Ω.rename ρ) π
-        (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_r) →
+      (ηs ≠ [] → ∃ Ω_w, EnvWrite (Ω.rename ρ) π
+        (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_w ∧
+        Ω_r = Ω_w.withUp ((Ω.rename ρ).upConstraints \ U)) →
       RawRefine D Δ Γ_l Ω_r Ω_l →
       EvalBlock D Δ Γ_l Ω_l n b_l o →
       Env.VariantsValid Γ_l Ω_l →
@@ -342,7 +355,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       `Eval-CallPtr-Body-Stop`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
+      {p f f_d n' σ Γ₁ Γ' Γ_out Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {ρ : Lifetime → Lifetime} {θ : String → BC.Ty}
       {αs : List Lifetime} {τs : List BC.Ty} {ops : List BC.Operand}
@@ -374,7 +387,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body)
         (.state .«return» Γ' Ω'₁) →
-      Γ'.Le Γ₁ →
+      Γ₁.live ⊆ Γ'.live →
+      Γ₁.frozen ⊆ Γ'.frozen →
+      (∀ α β : Lifetime, BC.LftLive Γ₁ α → BC.LftLive Γ₁ β →
+        BC.LftLe Γ₁ (some α) (some β) → BC.LftLe Γ' (some α) (some β)) →
+      Γ_out = Γ'.unfreezeTo Γ.frozen →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
       Subtype D Δ (Env.hctx Γ' Ω'₁) ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
@@ -383,15 +400,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ bv ∈ Ω'₃.curFrame.bindings,
         Forgettable D Δ (Env.hctx Γ' (Env.consAnon v_out Ω'₃)) ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
-      Place Γ Ω'₄ p .mut v_dest π_dest →
+      Place Γ_out Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ (Env.hctx Γ (Env.consAnon v_out Ω'₄)) ∅ false v_dest →
+      Forgettable D Δ (Env.hctx Γ_out (Env.consAnon v_out Ω'₄)) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
-      o = .state .unit Γ Ω'' →
+      o = .state .unit Γ_out Ω'' →
       Env.VariantsValid Γ₁ Ω_e →
-      v_out.VariantsValid Γ →
+      v_out.VariantsValid Γ_out →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Stop: the callee aborted, or ran out of fuel; the outcome is
       transmitted to the caller unchanged. -/
@@ -445,9 +462,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       needed (in practice: a fresh lifetime `γ`), the type arguments are
       instantiated by replacing all their dead lifetimes (in particular `∅`)
       with this single `γ` (`replace_dead(Γ₀, γ, ρ(τ_j))`, as in BC's
-      `Subtype-FnPtr`), after a visible-anchor collapse `ρ` of `(Γ₀, Ω_r)`
-      (`Env.VisibleAnchorCollapse`), and a reorganization after the call goes back to the
-      original lifetime context `Γ`.
+      `Subtype-FnPtr`), after a lifetime renaming `ρ` (in the simulation:
+      collapsing hidden lifetimes to visible anchor roots and cloning
+      caller-eliminated lifetimes away from upward hidden constraints), and a
+      reorganization after the call goes from `Γ_{out,0}` to `Γ_out`.
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
       the result of the reorganization, `Ω_0` the environment after evaluating
@@ -457,7 +475,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       `Ω_0` and `Ωs (m + 1)` is `Ω_m`); `Ωs 0` is unconstrained. -/
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
+      {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Γ_out_0 Γ_out Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
        v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {ρ : Lifetime → Lifetime} {m : Nat}
       {Ω_c Ω_e : Env}
       {ρ_σ : Lifetime → Lifetime} {θ : String → BC.Ty}
@@ -474,7 +492,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       τs.length = f_d.typeVars.length →
       σ = BC.Subst.ofRenaming ρ_σ θ →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ_σ α)) →
-      Env.VisibleAnchorCollapse ρ Γ₀ Ω_r →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
         σ.tyVars a = BC.Ty.replaceDead Γ₀ γ (τ.substLifetimes ρ)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
@@ -496,7 +513,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body)
         (.state .«return» Γ' Ω'₁) →
-      Γ'.Le Γ₁ →
+      Γ₁.live ⊆ Γ'.live →
+      Γ₁.frozen ⊆ Γ'.frozen →
+      (∀ α β : Lifetime, BC.LftLive Γ₁ α → BC.LftLive Γ₁ β →
+        BC.LftLe Γ₁ (some α) (some β) → BC.LftLe Γ' (some α) (some β)) →
+      Γ_out_0 = Γ'.unfreezeTo Γ₀.frozen →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
       Subtype D Δ (Env.hctx Γ' Ω'₁) ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
@@ -505,16 +526,16 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ bv ∈ Ω'₃.curFrame.bindings,
         Forgettable D Δ (Env.hctx Γ' (Env.consAnon v_out Ω'₃)) ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
-      Place Γ₀ Ω'₄ p .mut v_dest π_dest →
+      Place Γ_out_0 Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ (Env.hctx Γ₀ (Env.consAnon v_out Ω'₄)) ∅ false v_dest →
+      Forgettable D Δ (Env.hctx Γ_out_0 (Env.consAnon v_out Ω'₄)) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'₆ = Ω'₅.pushAnon v_dest →
-      Reorg D Δ Γ₀ Ω'₆ Γ Ω'' →
-      o = .state .unit Γ Ω'' →
+      Reorg D Δ Γ_out_0 Ω'₆ Γ_out Ω'' →
+      o = .state .unit Γ_out Ω'' →
       Env.VariantsValid Γ₁ Ω_e →
-      v_out.VariantsValid Γ₀ →
+      v_out.VariantsValid Γ_out_0 →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-Body-Stop: the callee aborted, or ran out of fuel; the
       outcome is transmitted to the caller unchanged. The environments are named
@@ -538,7 +559,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       τs.length = f_d.typeVars.length →
       σ = BC.Subst.ofRenaming ρ_σ θ →
       (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ_σ α)) →
-      Env.VisibleAnchorCollapse ρ Γ₀ Ω_r →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
         σ.tyVars a = BC.Ty.replaceDead Γ₀ γ (τ.substLifetimes ρ)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →

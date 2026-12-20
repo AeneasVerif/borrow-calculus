@@ -123,15 +123,21 @@ noncomputable def Env.hctxAnchors (Γ : BC.LftCtx) (Ω : Env) : Finset BC.LftCon
   ((Ω.anchors.filter fun p => p.2 ∈ Ω.hidden).map fun p => (⟨p.1, p.2⟩ : BC.LftConstraint)).toFinset
     |>.filter fun c => c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden
 
+/-- The upward hidden constraints of `Γ^Ω`: the constraints of `Ω.upConstraints` whose
+    shorter lifetime is hidden in `Ω` and whose longer lifetime is live in `Γ` and not hidden. -/
+noncomputable def Env.hctxUp (Γ : BC.LftCtx) (Ω : Env) : Finset BC.LftConstraint :=
+  Ω.upConstraints.filter fun c => c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧ c.longer ∉ Ω.hidden
+
 open Classical in
 /-- `Γ^Ω` (§3.2), the hidden extension: the hidden lifetimes of `Ω` become live, the anchor pairs
-    with a live or hidden anchor become constraints, and the hidden lifetimes reached from a
+    with a live or hidden anchor and the upward hidden constraints with hidden shorter endpoint and
+    live non-hidden longer endpoint become constraints, and the hidden lifetimes reached from a
     frozen lifetime become frozen. -/
 @[typst "lhext" [true, true] false]
 noncomputable def Env.hctx (Γ : BC.LftCtx) (Ω : Env) : BC.LftCtx where
   live := Γ.live ∪ Ω.hidden.toFinset
   frozen := Γ.frozen ∪ Env.frz Γ Ω
-  constraints := Γ.constraints ∪ Env.hctxAnchors Γ Ω
+  constraints := Γ.constraints ∪ Env.hctxAnchors Γ Ω ∪ Env.hctxUp Γ Ω
   frozenLive := by
     intro x hx
     rcases Finset.mem_union.mp hx with hx | hx
@@ -140,15 +146,18 @@ noncomputable def Env.hctx (Γ : BC.LftCtx) (Ω : Env) : BC.LftCtx where
   liveValid := by
     intro c hc
     rcases Finset.mem_union.mp hc with hc | hc
-    · exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
-        Finset.mem_union_left _ (Γ.liveValid c hc).2⟩
-    · obtain ⟨hc, hs⟩ := Finset.mem_filter.mp hc
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
-      obtain ⟨-, hη⟩ := List.mem_filter.mp hp
-      refine ⟨?_, Finset.mem_union_right _ (List.mem_toFinset.mpr (of_decide_eq_true hη))⟩
-      rcases hs with hs | hs
-      · exact Finset.mem_union_left _ hs
-      · exact Finset.mem_union_right _ (List.mem_toFinset.mpr hs)
+    · rcases Finset.mem_union.mp hc with hc | hc
+      · exact ⟨Finset.mem_union_left _ (Γ.liveValid c hc).1,
+          Finset.mem_union_left _ (Γ.liveValid c hc).2⟩
+      · obtain ⟨hc, hs⟩ := Finset.mem_filter.mp hc
+        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
+        obtain ⟨-, hη⟩ := List.mem_filter.mp hp
+        refine ⟨?_, Finset.mem_union_right _ (List.mem_toFinset.mpr (of_decide_eq_true hη))⟩
+        rcases hs with hs | hs
+        · exact Finset.mem_union_left _ hs
+        · exact Finset.mem_union_right _ (List.mem_toFinset.mpr hs)
+    · obtain ⟨-, hs, hl, -⟩ := Finset.mem_filter.mp hc
+      exact ⟨Finset.mem_union_right _ (List.mem_toFinset.mpr hs), Finset.mem_union_left _ hl⟩
 
 /-- `anchors_acyclic(Ω)` (§5.7, LLBCα change L10): the relation `{(ζ, η) | (ζ ≤ η) ∈ anchors(Ω)}`
     has no cycle. -/

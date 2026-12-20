@@ -273,6 +273,7 @@ theorem Env.KillCarry.pin {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
     Env.hctx_congr (fun a => by rw [hh]) ha
+      (by cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _)
   have hto : (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).toBC =
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := by simp only [Value.toBC]
   have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by

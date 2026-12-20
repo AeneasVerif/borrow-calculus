@@ -300,11 +300,8 @@ theorem consAnonList_bindings (held : List Value) (Ω : Env) :
     (Env.consAnonList held Ω).bindings =
       held.map (fun v =>
         ((.anon : Binder), v)) ++
-        Ω.bindings := by
-  induction held with
-  | nil => rfl
-  | cons v held ih =>
-      simp [Env.consAnonList, Env.consAnon, ih]
+        Ω.bindings :=
+  Env.bindings_consAnonList held Ω
 
 theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {vs : List Value}

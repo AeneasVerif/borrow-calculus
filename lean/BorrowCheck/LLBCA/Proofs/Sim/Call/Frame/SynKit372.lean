@@ -48,16 +48,18 @@ theorem Env.curLen_of_frames_m372B {Ω Ω' : Env} (h : Ω.frames = Ω'.frames) :
 theorem Env.MbSynN_m372B.mono_m372B {n n' : Nat} {g g' : Lifetime → Prop} {E E' Ω : Env}
     (h : Env.MbSynN_m372B n g E Ω) (hn : n ≤ n') (hg : ∀ a, g' a → g a)
     (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) : Env.MbSynN_m372B n' g' E' Ω := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg'
-  exact Value.synMb_of_chain_m367B
-    (h i x root P ℓ α₀ α τ_p_0 τ_p w (hn.trans hi) hb hr (hg α₀ hg')) hC
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
+  have h' := h i x root P ℓ α₀ α τ_p_0 τ_p w (hn.trans hi) hb hr
+  exact ⟨fun hg' => Value.synMb_of_chain_m367B (h'.1 (hg α₀ hg')) hC,
+    fun a ha hg' => Value.synMb_of_chain_m367B (h'.2 a ha (hg a hg')) hC⟩
 
 /-- The stored clause is the form at the current frame's length, its own gate and environment. -/
 theorem Env.OuterMbSyn_m353I.toN_m372B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterMbSyn_m353I Γ Ω) :
     Env.MbSynN_m372B Ω.curFrame.bindings.length (fun a => a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) Ω Ω :=
-  fun i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg =>
-    h i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg.1 hg.2
+  fun i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr =>
+    let h' := h i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
+    ⟨fun hg => h'.1 hg.1 hg.2, fun a ha hg => h'.2 a ha hg.1 hg.2⟩
 
 /-- **Back to the stored clause** from the form at an offset below the current frame's length,
     with a gate covering the class and growing chains. -/
@@ -65,24 +67,25 @@ theorem Env.MbSynN_m372B.toMb_m372B {Γ : BC.LftCtx} {n : Nat} {g : Lifetime →
     (h : Env.MbSynN_m372B n g E Ω) (hn : n ≤ Ω.curFrame.bindings.length)
     (hg : ∀ a, a ∉ Γ.frozen → a ∉ Env.frz Γ Ω → g a)
     (hC : ∀ a, Env.chain E a ⊆ Env.chain Ω a) : Env.OuterMbSyn_m353I Γ Ω := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hf hfz
-  exact Value.synMb_of_chain_m367B
-    (h i x root P ℓ α₀ α τ_p_0 τ_p w (hn.trans hi) hb hr (hg α₀ hf hfz)) hC
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
+  have h' := h i x root P ℓ α₀ α τ_p_0 τ_p w (hn.trans hi) hb hr
+  exact ⟨fun hf hfz => Value.synMb_of_chain_m367B (h'.1 (hg α₀ hf hfz)) hC,
+    fun a ha hf hfz => Value.synMb_of_chain_m367B (h'.2 a ha (hg a hf hfz)) hC⟩
 
 /-- The depth form at depth `1` and the frozen set `Γ.frozen` is the stored clause. -/
 theorem Env.OuterMbSyn_m353I.toK1_m372B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterMbSyn_m353I Γ Ω) : Env.MbSynK_m372B Γ.frozen 1 Ω := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   simp only [Call.Env.outOffset, Nat.add_zero] at hi
-  exact h i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg.1 hg.2
+  have h' := h i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
+  exact ⟨fun hg => h'.1 hg.1 hg.2, fun a ha hg => h'.2 a ha hg.1 hg.2⟩
 
 /-- The depth form at depth `1` is the stored clause. -/
 theorem Env.MbSynK_m372B.toMb1_m372B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.MbSynK_m372B Γ.frozen 1 Ω) : Env.OuterMbSyn_m353I Γ Ω := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hf hfz
-  refine h i x root P ℓ α₀ α τ_p_0 τ_p w ?_ hb hr ⟨hf, hfz⟩
-  simp only [Call.Env.outOffset, Nat.add_zero]
-  exact hi
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
+  have h' := h i x root P ℓ α₀ α τ_p_0 τ_p w (by simp only [Call.Env.outOffset, Nat.add_zero]; exact hi) hb hr
+  exact ⟨fun hf hfz => h'.1 ⟨hf, hfz⟩, fun a ha hf hfz => h'.2 a ha ⟨hf, hfz⟩⟩
 
 /-- The depth offsets grow with the depth. -/
 theorem Env.outOffset_le_succ_m372B : ∀ (k : Nat) (Ω : Env),
@@ -102,8 +105,8 @@ theorem Env.curLen_le_outOffset_m372B (k : Nat) (Ω : Env) :
 theorem Env.MbSynN_m372B.update_lt_m372B' {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {out : Value} (h : Env.MbSynN_m372B n g E Ω) (hi : i < n) :
     Env.MbSynN_m372B n g E (Ω.update i out) := by
-  intro j x root P ℓ α₀ α τ_p_0 τ_p w hj hb hr hg
-  refine h j x root P ℓ α₀ α τ_p_0 τ_p w hj ?_ hr hg
+  intro j x root P ℓ α₀ α τ_p_0 τ_p w hj hb hr
+  refine h j x root P ℓ α₀ α τ_p_0 τ_p w hj ?_ hr
   cases hget : Ω.bindings[i]? with
   | none => rwa [Env.bindings_update_of_none Ω i out hget] at hb
   | some p =>
@@ -121,10 +124,12 @@ theorem Env.MbSynN_m372B.update_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : 
     (hm : Read root W u) (hw : Write root W x out)
     (hx : n ≤ i → ∀ x', b = .named x' →
       ∀ (Y : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w : Value), Read x Y (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-      ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InsideFoldedHidingChainAlong E (W ++ Y) α₀) :
+        (w : Value), Read x Y (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (g α₀ → ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InsideFoldedHidingChainAlong E (W ++ Y) α₀) ∧
+      (∀ a, α = some a → g a →
+        ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InsideFoldedHidingChainAlong E (W ++ Y) a)) :
     Env.MbSynN_m372B n g E (Ω.update i out) := by
-  intro j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr hg
+  intro j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr
   rw [Env.bindings_update Ω i out hget] at hb
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   by_cases hji : j = i
@@ -135,12 +140,13 @@ theorem Env.MbSynN_m372B.update_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : 
     · obtain ⟨Y, rfl⟩ := hWP
       obtain ⟨m, hrm, hmY⟩ := Read.split hr
       obtain rfl := Read.det hrm hw.readback
-      exact hx hj x' rfl Y ℓ α₀ α τ_p_0 τ_p w hmY hg
+      exact hx hj x' rfl Y ℓ α₀ α τ_p_0 τ_p w hmY
     · obtain ⟨w₀, hr₀⟩ := Write.mutBorrow_back_m248B hw hm hr hWP
-      exact Value.synLanded_write_m354A hw hm hWP
-        (h j x' root P ℓ α₀ α τ_p_0 τ_p w₀ hj hget hr₀ hg)
+      have h' := h j x' root P ℓ α₀ α τ_p_0 τ_p w₀ hj hget hr₀
+      exact ⟨fun hg => Value.synLanded_write_m354A hw hm hWP (h'.1 hg),
+        fun a ha hg => Value.synLanded_write_m354A hw hm hWP (h'.2 a ha hg)⟩
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr hg
+    exact h j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr
 
 /-- **Across a write at a free slot** (the give-backs' arrivals). -/
 theorem Env.MbSynN_m372B.slotWrite_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
@@ -149,8 +155,9 @@ theorem Env.MbSynN_m372B.slotWrite_m372B {n : Nat} {g : Lifetime → Prop} {E Ω
     (hm : Read root W u) (hw : Write root W x out)
     (hs : n ≤ i → ∀ x', b = .named x' → ¬ root.FoldedSpineAlong W) :
     Env.MbSynN_m372B n g E (Ω.update i out) :=
-  h.update_m372B hget hm hw fun hi x' hx Y _ _ _ _ _ _ _ _ =>
-    .inl (Value.offSpine_arrival_m402A (hs hi x' hx) hm hw Y)
+  h.update_m372B hget hm hw fun hi x' hx Y _ _ _ _ _ _ _ =>
+    ⟨fun _ => .inl (Value.offSpine_arrival_m402A (hs hi x' hx) hm hw Y),
+     fun _ _ _ => .inl (Value.offSpine_arrival_m402A (hs hi x' hx) hm hw Y)⟩
 
 /-- **Across a gated write**: a mutable borrow at the written node's root was one of the old node
     (same initial lifetime, `hat`), the deeper ones are off its folded spines or in its activated
@@ -164,21 +171,29 @@ theorem Env.MbSynN_m372B.writeGate_m372B {n : Nat} {g : Lifetime → Prop} {E Ω
       ¬ x.FoldedSpineAlong (e :: Y))
     (hat : ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
-      ∃ (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty) (w₀ : Value), u = .mutBorrow ℓ α₀ α' τ₁ τ₂ w₀) :
+      ∃ (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty) (w₀ : Value),
+        u = .mutBorrow ℓ α₀ α' τ₁ τ₂ w₀ ∧ ∀ a, α = some a → α' = some a) :
     Env.MbSynN_m372B n g E (Ω.update i out) := by
-  refine h.update_m372B hget hm hw fun hi x' hx Y ℓ α₀ α τ_p_0 τ_p w hr hg => ?_
+  refine h.update_m372B hget hm hw fun hi x' hx Y ℓ α₀ α τ_p_0 τ_p w hr => ?_
   subst hx
   cases Y with
   | nil =>
       rw [List.append_nil]
       have hxe : Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w = x := Read.det hr (.base rfl rfl)
-      obtain ⟨α', τ₁, τ₂, w₀, rfl⟩ := hat ℓ α₀ α τ_p_0 τ_p w hxe.symm
-      rcases h i x' root W ℓ α₀ α' τ₁ τ₂ w₀ hi hget hm hg with hns | hfc
-      · exact .inl fun hs => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs)
-      · exact .inr (hfc.write_at_m1w3 hw)
+      obtain ⟨α', τ₁, τ₂, w₀, rfl, hα'⟩ := hat ℓ α₀ α τ_p_0 τ_p w hxe.symm
+      have h' := h i x' root W ℓ α₀ α' τ₁ τ₂ w₀ hi hget hm
+      refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+      · rcases h'.1 hg with hns | hfc
+        · exact .inl fun hs => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs)
+        · exact .inr (hfc.write_at_m1w3 hw)
+      · rcases h'.2 a (hα' a ha) hg with hns | hfc
+        · exact .inl fun hs => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs)
+        · exact .inr (hfc.write_at_m1w3 hw)
   | cons e Y =>
-      exact .inl fun hs => hbelow e Y ℓ α₀ α τ_p_0 τ_p w hr
-        ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
+      have hns : ¬ out.FoldedSpineAlong (W ++ e :: Y) := fun hs =>
+        hbelow e Y ℓ α₀ α τ_p_0 τ_p w hr
+          ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
+      exact ⟨fun _ => .inl hns, fun _ _ _ => .inl hns⟩
 
 /-- **Across the write of a leaf** (no folded spine leaves the written node, which is no mutable
     borrow). -/
@@ -203,42 +218,48 @@ theorem Env.MbSynN_m372B.update_same_m372B {n : Nat} {g : Lifetime → Prop} {E 
     (hH : Value.WalkHeadEqTuD nd x) (hH' : Value.WalkHeadEqTuD x nd)
     (hM : ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       x = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
-      ∃ (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty) (w₀ : Value), nd = .mutBorrow ℓ α₀ α' τ₁ τ₂ w₀) :
+      ∃ (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty) (w₀ : Value),
+        nd = .mutBorrow ℓ α₀ α' τ₁ τ₂ w₀ ∧ ∀ a, α = some a → α' = some a) :
     Env.MbSynN_m372B n g E (Ω.update i out) := by
   have hwr := Write.reverse_tuD hw hr
   have hrx := hw.readback
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x' r P ℓ α₀ α τ_p_0 τ_p w hle hb hrm hg
+  intro j x' r P ℓ α₀ α τ_p_0 τ_p w hle hb hrm
   rw [Env.bindings_update Ω i out hget] at hb
   by_cases hji : j = i
   · subst hji
     rw [List.getElem?_set_self hlt] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     have hr₀ : ∃ (α' : Option Lifetime) (τ₁ τ₂ : BC.Ty) (w₀ : Value),
-        Read root P (.mutBorrow ℓ α₀ α' τ₁ τ₂ w₀) := by
+        Read root P (.mutBorrow ℓ α₀ α' τ₁ τ₂ w₀) ∧ (∀ a, α = some a → α' = some a) := by
       obtain ⟨m', hrm', hk⟩ := Write.read_same_tuD hwr hrx hH'.1 hrm
       rcases hk with ⟨-, hmx, hmn⟩ | hmm | ⟨Z, -, hZ, hwZ⟩
-      · obtain ⟨α', τ₁, τ₂, w₀, hn⟩ := hM ℓ α₀ α τ_p_0 τ_p w hmx.symm
+      · obtain ⟨α', τ₁, τ₂, w₀, hn, hα'⟩ := hM ℓ α₀ α τ_p_0 τ_p w hmx.symm
         rw [hmn, hn] at hrm'
-        exact ⟨α', τ₁, τ₂, w₀, hrm'⟩
+        exact ⟨α', τ₁, τ₂, w₀, hrm', hα'⟩
       · rw [hmm] at hrm'
-        exact ⟨α, τ_p_0, τ_p, w, hrm'⟩
+        exact ⟨α, τ_p_0, τ_p, w, hrm', fun _ ha => ha⟩
       · obtain ⟨w', hw'⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
         rw [hw'] at hrm'
-        exact ⟨α, τ_p_0, τ_p, w', hrm'⟩
-    obtain ⟨α', τ₁, τ₂, w₀, hr₀⟩ := hr₀
-    rcases h j x' root P ℓ α₀ α' τ₁ τ₂ w₀ hle hget hr₀ hg with hns | hfc
-    · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
-    · exact .inr (hfc.write_same_tuD hw hr hH)
+        exact ⟨α, τ_p_0, τ_p, w', hrm', fun _ ha => ha⟩
+    obtain ⟨α', τ₁, τ₂, w₀, hr₀, hα'⟩ := hr₀
+    have h' := h j x' root P ℓ α₀ α' τ₁ τ₂ w₀ hle hget hr₀
+    refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+    · rcases h'.1 hg with hns | hfc
+      · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
+      · exact .inr (hfc.write_same_tuD hw hr hH)
+    · rcases h'.2 a (hα' a ha) hg with hns | hfc
+      · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
+      · exact .inr (hfc.write_same_tuD hw hr hH)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P ℓ α₀ α τ_p_0 τ_p w hle hb hrm hg
+    exact h j x' r P ℓ α₀ α τ_p_0 τ_p w hle hb hrm
 
 /-- Across a step keeping every binding from the offset on. -/
 theorem Env.MbSynN_m372B.of_outer_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
     (h : Env.MbSynN_m372B n g E Ω) (hout : ∀ j, n ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?) :
     Env.MbSynN_m372B n g E Ω' := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg
-  exact h i x root P ℓ α₀ α τ_p_0 τ_p w hi (by rw [← hout i hi]; exact hb) hr hg
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
+  exact h i x root P ℓ α₀ α τ_p_0 τ_p w hi (by rw [← hout i hi]; exact hb) hr
 
 /-- Across the update of a binding below the offset. -/
 theorem Env.MbSynN_m372B.update_lt_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
@@ -256,18 +277,22 @@ theorem Env.MbSynN_m372B.of_forall₂_m372B {n : Nat} {g g' : Lifetime → Prop}
       Ω.bindings Ω'.bindings)
     (hR : ∀ v v', R v v' →
       (∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w : Value), Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-        ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong E P α₀) →
+        (w : Value), Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        (g α₀ → ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong E P α₀) ∧
+        (∀ a, α = some a → g a →
+          ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong E P a)) →
       ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w : Value), Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g' α₀ →
-        ¬ v'.FoldedSpineAlong P ∨ v'.InsideFoldedHidingChainAlong E' P α₀) :
+        (w : Value), Read v' P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        (g' α₀ → ¬ v'.FoldedSpineAlong P ∨ v'.InsideFoldedHidingChainAlong E' P α₀) ∧
+        (∀ a, α = some a → g' a →
+          ¬ v'.FoldedSpineAlong P ∨ v'.InsideFoldedHidingChainAlong E' P a)) :
     Env.MbSynN_m372B n g' E' Ω' := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hRv⟩ := List.Forall₂.exists_of_getElem?_right hrel hb
   simp only at hb₀
   subst hb₀
-  exact hR v root hRv (fun P' ℓ' a' α' t₁ t₂ w' hr' hg' =>
-    h i x v P' ℓ' a' α' t₁ t₂ w' hi hsrc hr' hg') P ℓ α₀ α τ_p_0 τ_p w hr hg
+  exact hR v root hRv (fun P' ℓ' a' α' t₁ t₂ w' hr' =>
+    h i x v P' ℓ' a' α' t₁ t₂ w' hi hsrc hr') P ℓ α₀ α τ_p_0 τ_p w hr
 
 
 /-! ### The exit pass (`outer_mb_syn`) -/
@@ -324,16 +349,16 @@ theorem Env.exitCascadeStep_mbN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
     exact hP.update_same_m372B hget hw hr Value.walkHeadEq_mutBorrow_tuD
       Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
         simp only [Value.mutBorrow.injEq] at he
-        obtain ⟨rfl, rfl, -⟩ := he
-        exact ⟨_, _, _, _, rfl⟩
+        obtain ⟨rfl, rfl, rfl, -⟩ := he
+        exact ⟨_, _, _, _, rfl, fun _ h => by cases h⟩
   · obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p_0, τ_p, w, hget, -, hrK, hwK, hs,
       hc, -, -, hrc, hwP, -, -, -, -, rfl⟩ := hA
     obtain ⟨hr, hw, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
     exact hP.update_same_m372B hget hw hr Value.walkHeadEq_mutBorrow_tuD
       Value.walkHeadEq_mutBorrow_tuD fun _ _ _ _ _ _ he => by
         simp only [Value.mutBorrow.injEq] at he
-        obtain ⟨rfl, rfl, -⟩ := he
-        exact ⟨_, _, _, _, rfl⟩
+        obtain ⟨rfl, rfl, rfl, -⟩ := he
+        exact ⟨_, _, _, _, rfl, fun _ h => by cases h⟩
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, τ'_f,
       c, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, -, ⟨herase, -⟩, rfl⟩ := hAL
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
@@ -449,39 +474,46 @@ theorem Env.MbSynN_m372B.pinStable_m372B (Γ : BC.LftCtx) (n : Nat) (g : Lifetim
 /-! ## `outer_nf_syn` -/
 
 
-/-- The gate may shrink, the offset grow, the chain environment's chains grow. -/
-theorem Env.NfSynN_m372B.mono_m372B {n n' : Nat} {g g' : Lifetime → Prop} {E E' Ω : Env}
-    (h : Env.NfSynN_m372B n g E Ω) (hn : n ≤ n') (hg : ∀ a, g' a → g a)
-    (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) : Env.NfSynN_m372B n' g' E' Ω := by
-  intro i x root P a hi hb hs hg'
-  rcases h i x root P a (hn.trans hi) hb hs (hg a hg') with h1 | h3
+/-- The gates may shrink, the offset grow, the chain environment's chains grow. -/
+theorem Env.NfSynN_m372B.mono_m372B {n n' : Nat} {gL gL' gR gR' : Lifetime → Prop} {E E' Ω : Env}
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hn : n ≤ n') (hgL : ∀ a, gL' a → gL a)
+    (hgR : ∀ a, gR' a → gR a) (hC : ∀ a, Env.chain E a ⊆ Env.chain E' a) :
+    Env.NfSynN_m372B n' gL' gR' E' Ω := by
+  intro i x root P a hi hb hs
+  have hs₀ : (root.LandSubjectAt P a ∧ gL a) ∨ (root.RbNeAt_m402A P a ∧ gR a) :=
+    hs.imp (fun ⟨hl, hg⟩ => ⟨hl, hgL a hg⟩) (fun ⟨hrb, hg⟩ => ⟨hrb, hgR a hg⟩)
+  rcases h i x root P a (hn.trans hi) hb hs₀ with h1 | h3
   · exact .inl h1
   · exact .inr (h3.of_chain_m354A hC)
 
-/-- The stored clause is the form at the current frame's length, its own gate and environment. -/
+/-- The stored clause is the form at the current frame's length, its own gates and environment. -/
 theorem Env.OuterNFSyn_m349I.toN_m372B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω) :
-    Env.NfSynN_m372B Ω.curFrame.bindings.length (fun a => a ∉ Γ.frozen) Ω Ω := h
+    Env.NfSynN_m372B Ω.curFrame.bindings.length (fun a => a ∉ Γ.frozen)
+      (fun a => a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) Ω Ω := h
 
 /-- **Back to the stored clause** from the form at an offset below the current frame's length. -/
-theorem Env.NfSynN_m372B.toNF_m372B {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω : Env}
-    (h : Env.NfSynN_m372B n g E Ω) (hn : n ≤ Ω.curFrame.bindings.length)
-    (hg : ∀ a, a ∉ Γ.frozen → g a) (hC : ∀ a, Env.chain E a ⊆ Env.chain Ω a) :
+theorem Env.NfSynN_m372B.toNF_m372B {Γ : BC.LftCtx} {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env}
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hn : n ≤ Ω.curFrame.bindings.length)
+    (hgL : ∀ a, a ∉ Γ.frozen → gL a)
+    (hgR : ∀ a, a ∉ Γ.frozen → a ∉ Env.frz Γ Ω → gR a)
+    (hC : ∀ a, Env.chain E a ⊆ Env.chain Ω a) :
     Env.OuterNFSyn_m349I Γ Ω :=
-  (h.mono_m372B hn (fun a ha => hg a ha) hC : Env.NfSynN_m372B _ (fun a => a ∉ Γ.frozen) Ω Ω)
+  (h.mono_m372B hn (fun a ha => hgL a ha) (fun a ⟨ha, hfz⟩ => hgR a ha hfz) hC :
+    Env.NfSynN_m372B _ (fun a => a ∉ Γ.frozen) (fun a => a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) Ω Ω)
 
 /-- The depth form at depth `1` and the frozen set `Γ.frozen` is the stored clause. -/
 theorem Env.OuterNFSyn_m349I.toK1_m372B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω) : Env.NfSynK_m372B Γ.frozen 1 Ω := by
-  intro i x root P a hi hb hs hg
+  intro i x root P a hi hb hs
   simp only [Call.Env.outOffset, Nat.add_zero] at hi
-  exact h i x root P a hi hb hs hg
+  exact h i x root P a hi hb hs
 
 /-- The depth form at depth `1` is the stored clause. -/
 theorem Env.NfSynK_m372B.toNF1_m372B {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.NfSynK_m372B Γ.frozen 1 Ω) : Env.OuterNFSyn_m349I Γ Ω := by
-  intro i x root P a hi hb hs hf
-  refine h i x root P a ?_ hb hs hf
+  intro i x root P a hi hb hs
+  refine h i x root P a ?_ hb hs
   simp only [Call.Env.outOffset, Nat.add_zero]
   exact hi
 
@@ -490,15 +522,15 @@ theorem Env.NfSynK_m372B.toNF1_m372B {Γ : BC.LftCtx} {Ω : Env}
 /-- **`Env.NfSynN_m372B` across the update of one binding by a write** (any frame): the
     subjects not below the write are the old ones; a subject below it (in the written node `x`),
     when the binding is a named one from the offset on, is landed by `hx`. -/
-theorem Env.NfSynN_m372B.update_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
+theorem Env.NfSynN_m372B.update_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
-    (h : Env.NfSynN_m372B n g E Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hx : n ≤ i → ∀ x', b = .named x' →
-      ∀ Y a, x.SubjA_m402A Y a → g a →
+      ∀ Y a, ((x.LandSubjectAt Y a ∧ gL a) ∨ (x.RbNeAt_m402A Y a ∧ gR a)) →
       ¬ out.FoldedSpineAlong (W ++ Y) ∨ out.InsideFoldedHidingChainAlong E (W ++ Y) a) :
-    Env.NfSynN_m372B n g E (Ω.update i out) := by
-  intro j x' r P a hj hb hs hf
+    Env.NfSynN_m372B n gL gR E (Ω.update i out) := by
+  intro j x' r P a hj hb hs
   rw [Env.bindings_update Ω i out hget] at hb
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
   by_cases hji : j = i
@@ -507,105 +539,120 @@ theorem Env.NfSynN_m372B.update_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : 
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     by_cases hWP : W <+: P
     · obtain ⟨Y, rfl⟩ := hWP
-      obtain ⟨nd, hrn, hn⟩ := hs.split
-      obtain ⟨w, hrw, hwn⟩ := Read.split hrn
-      obtain rfl := Read.det hrw hw.readback
-      exact hx hj x' rfl Y a (Value.SubjA_m402A.of_read hwn hn) hf
-    · have hs₀ : root.SubjA_m402A P a := hs.write (Write.reverse_tuD hw hm) hWP
-      exact Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀ hf)
+      rcases hs with ⟨hl, hg⟩ | ⟨hrb, hg⟩
+      · obtain ⟨nd, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hl
+        obtain ⟨w, hrw, hwn⟩ := Read.split hrn
+        obtain rfl := Read.det hrw hw.readback
+        exact hx hj x' rfl Y a (.inl ⟨Value.LandSubjectAt.of_read_tuD hwn hn, hg⟩)
+      · obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr_rb, hne⟩ := hrb
+        obtain ⟨w, hrw, hwn⟩ := Read.split hr_rb
+        obtain rfl := Read.det hrw hw.readback
+        exact hx hj x' rfl Y a (.inr ⟨⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hwn, hne⟩, hg⟩)
+    · have hs₀ : (root.LandSubjectAt P a ∧ gL a) ∨ (root.RbNeAt_m402A P a ∧ gR a) :=
+        hs.imp (fun ⟨hl, hg⟩ => ⟨hl.write_tuD (Write.reverse_tuD hw hm) hWP, hg⟩)
+          (fun ⟨hrb, hg⟩ => ⟨hrb.write (Write.reverse_tuD hw hm) hWP, hg⟩)
+      exact Value.synLanded_write_m354A hw hm hWP (h j x' root P a hj hget hs₀)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P a hj hb hs hf
+    exact h j x' r P a hj hb hs
 
 /-- **`Env.NfSynN_m372B` across a write at a slot off the folded spines** (the arrivals). -/
-theorem Env.NfSynN_m372B.slotWrite_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
+theorem Env.NfSynN_m372B.slotWrite_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
-    (h : Env.NfSynN_m372B n g E Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hs : n ≤ i → ∀ x', b = .named x' → ¬ root.FoldedSpineAlong W) :
-    Env.NfSynN_m372B n g E (Ω.update i out) :=
-  h.update_m372B hget hm hw fun hi x' hx Y _ _ _ =>
+    Env.NfSynN_m372B n gL gR E (Ω.update i out) :=
+  h.update_m372B hget hm hw fun hi x' hx Y _ _ =>
     .inl (Value.offSpine_arrival_m402A (hs hi x' hx) hm hw Y)
 
 /-- **`Env.NfSynN_m372B` across a gated write**: the written node's subjects at its root are
-    the old node's (`hat`), its deeper subjects are off its folded spines (`hbelow`). -/
-theorem Env.NfSynN_m372B.writeGate_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
+    the old node's (`hatL`, `hatR`), its deeper subjects are off its folded spines (`hbelow`). -/
+theorem Env.NfSynN_m372B.writeGate_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
-    (h : Env.NfSynN_m372B n g E Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hbelow : ∀ e Y a, x.SubjA_m402A (e :: Y) a → ¬ x.FoldedSpineAlong (e :: Y))
-    (hat : ∀ a, x.SubjA_m402A [] a → u.SubjA_m402A [] a) :
-    Env.NfSynN_m372B n g E (Ω.update i out) := by
-  refine h.update_m372B hget hm hw fun hi x' hx Y a hl hf => ?_
+    (hatL : ∀ a, x.LandSubjectAt [] a → u.LandSubjectAt [] a)
+    (hatR : ∀ a, x.RbNeAt_m402A [] a → u.RbNeAt_m402A [] a) :
+    Env.NfSynN_m372B n gL gR E (Ω.update i out) := by
+  refine h.update_m372B hget hm hw fun hi x' hx Y a hs => ?_
   subst hx
   cases Y with
   | nil =>
       rw [List.append_nil]
-      rcases h i x' root W a hi hget (Value.SubjA_m402A.of_read hm (hat a hl)) hf with hns | hfc
-      · exact .inl fun hs => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs)
+      have hs₀ : (root.LandSubjectAt W a ∧ gL a) ∨ (root.RbNeAt_m402A W a ∧ gR a) :=
+        hs.imp (fun ⟨hl, hg⟩ => ⟨Value.LandSubjectAt.of_read_tuD hm (hatL a hl), hg⟩)
+          (fun ⟨hrb, hg⟩ => ⟨by simpa using (hatR a hrb).append hm, hg⟩)
+      rcases h i x' root W a hi hget hs₀ with hns | hfc
+      · exact .inl fun hs' => hns ((Value.FoldedSpineAlong.write_at_iff_m360A hm hw).mp hs')
       · exact .inr (hfc.write_at_m1w3 hw)
   | cons e Y =>
-      exact .inl fun hs => hbelow e Y a hl ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
+      have hsA : x.SubjA_m402A (e :: Y) a := hs.imp And.left And.left
+      exact .inl fun hs' => hbelow e Y a hsA ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs').2
 
 /-- **`Env.NfSynN_m372B` across the write of a leaf** (no folded spine leaves the written
     node, which is no subject). -/
-theorem Env.NfSynN_m372B.leaf_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
+theorem Env.NfSynN_m372B.leaf_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out u x : Value} {W : PathElems}
-    (h : Env.NfSynN_m372B n g E Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hxS : ∀ e Y, ¬ x.FoldedSpineAlong (e :: Y)) (hxL : ∀ a, ¬ x.SubjA_m402A [] a) :
-    Env.NfSynN_m372B n g E (Ω.update i out) :=
-  h.writeGate_m372B hget hm hw (fun e Y _ _ => hxS e Y) fun a hl => absurd hl (hxL a)
+    Env.NfSynN_m372B n gL gR E (Ω.update i out) :=
+  h.writeGate_m372B hget hm hw (fun e Y _ _ => hxS e Y)
+    (fun a hl => absurd (.inl hl) (hxL a)) (fun a hrb => absurd (.inr hrb) (hxL a))
 
 /-- **`Env.NfSynN_m372B` across a same-shape rewrite of one binding** (any frame; the twin of
     `Env.OuterNFSyn_m349I.update_same_m354A` with the chain read in `E`). -/
-theorem Env.NfSynN_m372B.update_same_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
+theorem Env.NfSynN_m372B.update_same_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out x nd : Value} {W : PathElems}
-    (h : Env.NfSynN_m372B n g E Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W x out) (hr : Read root W nd)
     (hH : Value.WalkHeadEqTuD nd x) (hH' : Value.WalkHeadEqTuD x nd)
     (hL : ∀ a, x.HardLoanAt [] a → nd.HardLoanAt [] a) (hS : ∀ a, x.SoftNode a → nd.SoftNode a)
     (hR : ∀ a, x.RbNeAt_m402A [] a → nd.RbNeAt_m402A [] a) :
-    Env.NfSynN_m372B n g E (Ω.update i out) := by
+    Env.NfSynN_m372B n gL gR E (Ω.update i out) := by
   have hwr := Write.reverse_tuD hw hr
   have hrx := hw.readback
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x' r P a hle hb hl hf
+  intro j x' r P a hle hb hs
   rw [Env.bindings_update Ω i out hget] at hb
   by_cases hji : j = i
   · subst hji
     rw [List.getElem?_set_self hlt] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-    have hl₀ : root.SubjA_m402A P a := Value.SubjA_m402A.same_back_m402A hwr hrx hH'.1 hL hS hR hl
-    rcases h j x' root P a hle hget hl₀ hf with hns | hfc
+    have hs₀ : (root.LandSubjectAt P a ∧ gL a) ∨ (root.RbNeAt_m402A P a ∧ gR a) :=
+      hs.imp (fun ⟨hl, hg⟩ => ⟨Value.LandSubjectAt.same_back_m402A hwr hrx hH'.1 hL hS hl, hg⟩)
+        (fun ⟨hrb, hg⟩ => ⟨Value.RbNeAt_m402A.same_back_m402A hwr hrx hH'.1 hR hrb, hg⟩)
+    rcases h j x' root P a hle hget hs₀ with hns | hfc
     · exact .inl fun hs' => hns (Value.FoldedSpineAlong.write_same_tuD hs' hwr hrx hH')
     · exact .inr (hfc.write_same_tuD hw hr hH)
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact h j x' r P a hle hb hl hf
+    exact h j x' r P a hle hb hs
 
 /-- `Env.NfSynN_m372B.update_same_m372B` when the new node is no subject. -/
-theorem Env.NfSynN_m372B.update_sameNo_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
+theorem Env.NfSynN_m372B.update_sameNo_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
     {b : BC.Binder} {root out x nd : Value} {W : PathElems}
-    (h : Env.NfSynN_m372B n g E Ω) (hget : Ω.bindings[i]? = some (b, root))
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hw : Write root W x out) (hr : Read root W nd)
     (hH : Value.WalkHeadEqTuD nd x) (hH' : Value.WalkHeadEqTuD x nd)
-    (hno : ∀ a, ¬ x.SubjA_m402A [] a) : Env.NfSynN_m372B n g E (Ω.update i out) :=
+    (hno : ∀ a, ¬ x.SubjA_m402A [] a) : Env.NfSynN_m372B n gL gR E (Ω.update i out) :=
   h.update_same_m372B hget hw hr hH hH' (fun a hl => absurd (.inl (.inl hl)) (hno a))
     (fun a hs => absurd (.inl (.inr (Value.softLoanAt_iff.mpr ⟨x, .base rfl rfl, hs⟩))) (hno a))
     fun a hrb => absurd (.inr hrb) (hno a)
 
 /-- Across a step keeping every binding from the offset on. -/
-theorem Env.NfSynN_m372B.of_outer_m372B {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
-    (h : Env.NfSynN_m372B n g E Ω) (hout : ∀ j, n ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?) :
-    Env.NfSynN_m372B n g E Ω' := by
-  intro i x root P a hi hb hs hf
-  exact h i x root P a hi (by rw [← hout i hi]; exact hb) hs hf
+theorem Env.NfSynN_m372B.of_outer_m372B {n : Nat} {gL gR : Lifetime → Prop} {E Ω Ω' : Env}
+    (h : Env.NfSynN_m372B n gL gR E Ω) (hout : ∀ j, n ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?) :
+    Env.NfSynN_m372B n gL gR E Ω' := by
+  intro i x root P a hi hb hs
+  exact h i x root P a hi (by rw [← hout i hi]; exact hb) hs
 
 /-- **Across an update below the offset** (no hypothesis on the binding). -/
-theorem Env.NfSynN_m372B.update_lt_m372B' {n : Nat} {g : Lifetime → Prop} {E Ω : Env} {i : Nat}
-    {out : Value} (h : Env.NfSynN_m372B n g E Ω) (hi : i < n) :
-    Env.NfSynN_m372B n g E (Ω.update i out) := by
-  intro j x root P a hj hb hs hf
-  refine h j x root P a hj ?_ hs hf
+theorem Env.NfSynN_m372B.update_lt_m372B' {n : Nat} {gL gR : Lifetime → Prop} {E Ω : Env} {i : Nat}
+    {out : Value} (h : Env.NfSynN_m372B n gL gR E Ω) (hi : i < n) :
+    Env.NfSynN_m372B n gL gR E (Ω.update i out) := by
+  intro j x root P a hj hb hs
+  refine h j x root P a hj ?_ hs
   cases hget : Ω.bindings[i]? with
   | none => rwa [Env.bindings_update_of_none Ω i out hget] at hb
   | some p =>
@@ -614,28 +661,29 @@ theorem Env.NfSynN_m372B.update_lt_m372B' {n : Nat} {g : Lifetime → Prop} {E �
 
 /-- **`Env.NfSynN_m372B` across a pointwise binding relation keeping the frames**, whose
     related values carry the gated clause (`hR`). -/
-theorem Env.NfSynN_m372B.of_forall₂_m372B {n : Nat} {g g' : Lifetime → Prop} {E E' Ω Ω' : Env}
-    {R : Value → Value → Prop} (h : Env.NfSynN_m372B n g E Ω)
+theorem Env.NfSynN_m372B.of_forall₂_m372B {n : Nat} {gL gL' gR gR' : Lifetime → Prop}
+    {E E' Ω Ω' : Env} {R : Value → Value → Prop} (h : Env.NfSynN_m372B n gL gR E Ω)
     (hrel : List.Forall₂ (fun p p' : BC.Binder × Value => p.1 = p'.1 ∧ R p.2 p'.2)
       Ω.bindings Ω'.bindings)
     (hR : ∀ v v', R v v' →
-      (∀ P a, v.SubjA_m402A P a → g a →
+      (∀ P a, ((v.LandSubjectAt P a ∧ gL a) ∨ (v.RbNeAt_m402A P a ∧ gR a)) →
         ¬ v.FoldedSpineAlong P ∨ v.InsideFoldedHidingChainAlong E P a) →
-      ∀ P a, v'.SubjA_m402A P a → g' a →
+      ∀ P a, ((v'.LandSubjectAt P a ∧ gL' a) ∨ (v'.RbNeAt_m402A P a ∧ gR' a)) →
         ¬ v'.FoldedSpineAlong P ∨ v'.InsideFoldedHidingChainAlong E' P a) :
-    Env.NfSynN_m372B n g' E' Ω' := by
-  intro i x root P a hi hb hs hf
+    Env.NfSynN_m372B n gL' gR' E' Ω' := by
+  intro i x root P a hi hb hs
   obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hRv⟩ := List.Forall₂.exists_of_getElem?_right hrel hb
   simp only at hb₀
   subst hb₀
-  exact hR v root hRv (fun P' a' hs' hf' => h i x v P' a' hi hsrc hs' hf') P a hs hf
+  exact hR v root hRv (fun P' a' hs' => h i x v P' a' hi hsrc hs') P a hs
 
 /-! ### The live cascade -/
 
 /-- **The clause across a step of the End exit's live cascade**, in any frame. -/
-theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
+theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
+    {gL gR : Lifetime → Prop} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hn : Ω.curFrame.bindings.length ≤ n)
-    (hP : Env.NfSynN_m372B n g E Ω) : Env.NfSynN_m372B n g E Ω' := by
+    (hP : Env.NfSynN_m372B n gL gR E Ω) : Env.NfSynN_m372B n gL gR E Ω' := by
   obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
   rotate_right 1
   · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
@@ -685,13 +733,15 @@ theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, β₀, α, β, τ_p, v_c,
       vis, τ_f, τs_f, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, rfl⟩ := hDm.toF
     obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
-    exact hP.writeGate_m372B hget hr hw Value.rlFalse_noSpine_m402A Value.rlFalse_hat_m402A
+    exact hP.writeGate_m372B hget hr hw Value.rlFalse_noSpine_m402A Value.rlFalse_hatL_m402A
+      fun a h => absurd h (Value.noRbNe_of_m402A rfl a)
   · obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
       τs'₁, vs₁, ηs₁, φ₁, f', -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hNR
     exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   · obtain ⟨x, root, out, Q, P, u, c, c', τ_s, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hrK,
       -, hs, -, -, -, -, hrAll, hwAll, -, -, rfl⟩ := hAD.pos_m339A
-    exact hP.writeGate_m372B hget hrAll hwAll Value.rlFalse_noSpine_m402A Value.rlFalse_hat_m402A
+    exact hP.writeGate_m372B hget hrAll hwAll Value.rlFalse_noSpine_m402A Value.rlFalse_hatL_m402A
+      fun a h => absurd h (Value.noRbNe_of_m402A rfl a)
   · obtain ⟨x, root, out, Q, S, u, c, c', τ_s, ℓ, γ, w, hget, hrK, -, hs, -, -, -, -, hrAll,
       hwAll, -, rfl⟩ := hAH.pos
     exact hP.update_sameNo_m372B hget hwAll hrAll Value.headEq_shrLoanVis_m402A
@@ -701,11 +751,12 @@ theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
     exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
 
 /-- **The clause along the End exit's live cascade.** -/
-theorem Env.exitCascade_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω₁ : Env}
+theorem Env.exitCascade_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
+    {gL gR : Lifetime → Prop} {E Ω Ω₁ : Env}
     (h : Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁)
     (hn : ∀ X, Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω X →
       X.curFrame.bindings.length ≤ n)
-    (hP : Env.NfSynN_m372B n g E Ω) : Env.NfSynN_m372B n g E Ω₁ := by
+    (hP : Env.NfSynN_m372B n gL gR E Ω) : Env.NfSynN_m372B n gL gR E Ω₁ := by
   induction h with
   | refl => exact hP
   | tail hpre hs ih => exact Env.exitCascadeStep_nfN_m372B hs (hn _ hpre) ih
@@ -713,9 +764,10 @@ theorem Env.exitCascade_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g 
 /-! ### The terminal steps and the pins -/
 
 /-- **The clause across the End exit's terminal WRAP** (the wrapped node becomes a `⊥`). -/
-theorem Env.ExitWrapStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
-    (h : Env.ExitWrapStep D Δ Γ Ω Ω') (hP : Env.NfSynN_m372B n g E Ω) :
-    Env.NfSynN_m372B n g E Ω' := by
+theorem Env.ExitWrapStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
+    {gL gR : Lifetime → Prop} {E Ω Ω' : Env}
+    (h : Env.ExitWrapStep D Δ Γ Ω Ω') (hP : Env.NfSynN_m372B n gL gR E Ω) :
+    Env.NfSynN_m372B n gL gR E Ω' := by
   rcases h with hA | hF | hC
   · obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
       hwP, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hA
@@ -734,16 +786,17 @@ theorem Env.ExitWrapStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g
     m402A): at a state of V1's `outer_mb_syn` (`hB`) the step is a current-frame step
     (`Env.ExitWrapVStep.cur_m402A`), below the offset. -/
 theorem Env.ExitWrapVStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
-    {g : Lifetime → Prop} {E Ω Ω' : Env} (h : Env.ExitWrapVStep D Δ Γ Ω Ω')
+    {gL gR : Lifetime → Prop} {E Ω Ω' : Env} (h : Env.ExitWrapVStep D Δ Γ Ω Ω')
     (hn : Ω.curFrame.bindings.length ≤ n) (hB : Env.OuterMbSyn_m353I Γ Ω)
-    (hP : Env.NfSynN_m372B n g E Ω) : Env.NfSynN_m372B n g E Ω' := by
+    (hP : Env.NfSynN_m372B n gL gR E Ω) : Env.NfSynN_m372B n gL gR E Ω' := by
   obtain ⟨i, out, hi, rfl⟩ := h.cur_m402A hB
   exact hP.update_lt_m372B' (lt_of_lt_of_le hi hn)
 
 /-- **The clause across WRAP-DR** (both arms): a dead borrow is a leaf. -/
-theorem Env.ExitWrapDRStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
-    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hP : Env.NfSynN_m372B n g E Ω) :
-    Env.NfSynN_m372B n g E Ω' := by
+theorem Env.ExitWrapDRStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat}
+    {gL gR : Lifetime → Prop} {E Ω Ω' : Env}
+    (h : Env.ExitWrapDRStep D Δ Γ Ω Ω') (hP : Env.NfSynN_m372B n gL gR E Ω) :
+    Env.NfSynN_m372B n gL gR E Ω' := by
   rcases h with ⟨i, x, root, out, Q, u, c, c', τ_s, P, M, d, hget, -, hrK, hwK, hs, hc, -, -, hrM,
       hdw, hwP, -, -, -, -, -, -, -, -, rfl⟩ |
     ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', M, d, hget, -, hrK, hwK, -,
@@ -754,8 +807,8 @@ theorem Env.ExitWrapDRStep.nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} 
     exact hP.leaf_m372B hget hr hw hdw.leaf_m360A.1 hdw.leaf_m360A.2
 
 /-- **The clause across the pins of policy P** (the pinned borrow is a leaf). -/
-theorem Env.NfSynN_m372B.pinStable_m372B (Γ : BC.LftCtx) (n : Nat) (g : Lifetime → Prop)
-    (E : Env) : Env.PinStable Γ (Env.NfSynN_m372B n g E) := by
+theorem Env.NfSynN_m372B.pinStable_m372B (Γ : BC.LftCtx) (n : Nat) (gL gR : Lifetime → Prop)
+    (E : Env) : Env.PinStable Γ (Env.NfSynN_m372B n gL gR E) := by
   intro Ω Ω' π x root ℓ α₀ τ_p_0 τ_p v_c _ hget hrr _ hw hk
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
   cases hw with
@@ -787,11 +840,14 @@ theorem Env.MbSynK_m372B.of_N_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : En
 
 /-- **`outer_nf_syn` at depth `k` from its fixed form** at the source's offset and chains. -/
 theorem Env.NfSynK_m372B.of_N_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : Env}
-    (h : Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F) Ω Ω')
+    (h : Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F)
+      (fun a => a ∉ F ∧ a ∉ Ω.reach F) Ω Ω')
     (hoff : Call.Env.outOffset k Ω' = Call.Env.outOffset k Ω)
     (hH : ∀ x ∈ Ω.hidden, x ∈ Ω'.hidden) (hA : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
     Env.NfSynK_m372B F k Ω' :=
-  h.mono_m372B (le_of_eq hoff.symm) (fun _ hg => hg) (Env.chain_sub_m354A hH hA)
+  h.mono_m372B (le_of_eq hoff.symm) (fun _ hg => hg)
+    (fun _ hg => ⟨hg.1, fun hr => hg.2 (Env.reach_mono_of_anchors subset_rfl hA hr)⟩)
+    (Env.chain_sub_m354A hH hA)
 
 /-- **`outer_mb_syn` at depth `k` from its fixed form** at the source's offset, gate and chains,
     the offsets kept, the frozen-reached lifetimes and the chains growing. -/
@@ -802,12 +858,16 @@ theorem Env.MbSynK_m372B.of_N'_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : E
     Env.MbSynK_m372B F k Ω' :=
   h.mono_m372B (le_of_eq hoff.symm) (fun _ hg => ⟨hg.1, fun hr => hg.2 (hR hr)⟩) hC
 
-/-- **`outer_nf_syn` at depth `k` from its fixed form**, the offsets kept and the chains growing. -/
+/-- **`outer_nf_syn` at depth `k` from its fixed form**, the offsets kept, frozen-reached and
+    chains growing. -/
 theorem Env.NfSynK_m372B.of_N'_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : Env}
-    (h : Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F) Ω Ω')
+    (h : Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F)
+      (fun a => a ∉ F ∧ a ∉ Ω.reach F) Ω Ω')
     (hoff : Call.Env.outOffset k Ω' = Call.Env.outOffset k Ω)
-    (hC : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) : Env.NfSynK_m372B F k Ω' :=
-  h.mono_m372B (le_of_eq hoff.symm) (fun _ hg => hg) hC
+    (hR : Ω.reach F ⊆ Ω'.reach F) (hC : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) :
+    Env.NfSynK_m372B F k Ω' :=
+  h.mono_m372B (le_of_eq hoff.symm) (fun _ hg => hg)
+    (fun _ hg => ⟨hg.1, fun hr => hg.2 (hR hr)⟩) hC
 
 /-- **The per-depth forms across the pins of policy P** (a leaf write keeping the frames, the hidden
     lifetimes and the anchor pairs). -/
@@ -838,8 +898,8 @@ theorem Env.NfSynK_m372B.pinStable_m372B (Γ : BC.LftCtx) (F : Finset Lifetime) 
   have hanc : Ω'.anchors.Perm Ω.anchors :=
     EnvWrite.anchors_perm_of_anchorList_eq hw (.base hl hrr)
       (by simp only [Value.anchorList, Value.folds])
-  have hN := Env.NfSynN_m372B.pinStable_m372B Γ (Call.Env.outOffset k Ω) (fun a => a ∉ F) Ω hhw
-    hget hrr hpa hw hk
+  have hN := Env.NfSynN_m372B.pinStable_m372B Γ (Call.Env.outOffset k Ω) (fun a => a ∉ F)
+    (fun a => a ∉ F ∧ a ∉ Ω.reach F) Ω hhw hget hrr hpa hw hk
   cases hw with
   | base _ _ hΩ =>
       subst hΩ
@@ -991,25 +1051,29 @@ theorem Env.MbSynK_m372B.of_outFrames_m372B {F : Finset Lifetime} {k : Nat} {Ω 
     (h : Env.MbSynK_m372B F (k + 1) Ω) (hout : Ω'.outFrames = Ω.outFrames)
     (hH : ∀ x ∈ Ω.hidden, x ∈ Ω'.hidden) (hA : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
     Env.MbSynK_m372B F (k + 1) Ω' := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   simp only [Call.Env.outOffset, hout] at hi
   have hc' : Ω'.curFrame.bindings.length ≤ i := le_trans (Nat.le_add_right _ _) hi
   have hj : Ω.curFrame.bindings.length ≤
       i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length := Nat.le_add_left _ _
-  rcases h (i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length) x root P ℓ α₀ α
+  have h' := h (i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length) x root P ℓ α₀ α
       τ_p_0 τ_p w (by simp only [Call.Env.outOffset]; omega)
       (by rw [Env.bindings_outer_m354A Ω hj, Nat.add_sub_cancel, ← hout,
         ← Env.bindings_outer_m354A Ω' hc']; exact hb) hr
-      ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
-  · exact .inl h1
-  · exact .inr (h3.of_chain_m354A (Env.chain_sub_m354A hH hA))
+  refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+  · rcases h'.1 ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.of_chain_m354A (Env.chain_sub_m354A hH hA))
+  · rcases h'.2 a ha ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.of_chain_m354A (Env.chain_sub_m354A hH hA))
 
 /-- **`outer_nf_syn` from depth `1` on across a step keeping the frames below the current one.** -/
 theorem Env.NfSynK_m372B.of_outFrames_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : Env}
     (h : Env.NfSynK_m372B F (k + 1) Ω) (hout : Ω'.outFrames = Ω.outFrames)
     (hH : ∀ x ∈ Ω.hidden, x ∈ Ω'.hidden) (hA : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
     Env.NfSynK_m372B F (k + 1) Ω' := by
-  intro i x root P a hi hb hs hg
+  intro i x root P a hi hb hs
   simp only [Call.Env.outOffset, hout] at hi
   have hc' : Ω'.curFrame.bindings.length ≤ i := le_trans (Nat.le_add_right _ _) hi
   have hj : Ω.curFrame.bindings.length ≤
@@ -1017,7 +1081,9 @@ theorem Env.NfSynK_m372B.of_outFrames_m372B {F : Finset Lifetime} {k : Nat} {Ω 
   rcases h (i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length) x root P a
       (by simp only [Call.Env.outOffset]; omega)
       (by rw [Env.bindings_outer_m354A Ω hj, Nat.add_sub_cancel, ← hout,
-        ← Env.bindings_outer_m354A Ω' hc']; exact hb) hs hg with h1 | h3
+        ← Env.bindings_outer_m354A Ω' hc']; exact hb)
+      (hs.imp_right fun ⟨hrb, hg⟩ => ⟨hrb, hg.1, fun h' => hg.2
+        (Env.reach_mono_of_anchors subset_rfl hA h')⟩) with h1 | h3
   · exact .inl h1
   · exact .inr (h3.of_chain_m354A (Env.chain_sub_m354A hH hA))
 
@@ -1064,25 +1130,29 @@ theorem Value.InsideFoldedHidingChainAlong.anc_m372B {Ω Ω' : Env} {i : Nat} {b
 theorem Env.MbSynK_m372B.of_outFramesAnc_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : Env}
     (h : Env.MbSynK_m372B F (k + 1) Ω) (hout : Ω'.outFrames = Ω.outFrames)
     (hA : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.MbSynK_m372B F (k + 1) Ω' := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   simp only [Call.Env.outOffset, hout] at hi
   have hc' : Ω'.curFrame.bindings.length ≤ i := le_trans (Nat.le_add_right _ _) hi
   have hj : Ω.curFrame.bindings.length ≤
       i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length := Nat.le_add_left _ _
-  rcases h (i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length) x root P ℓ α₀ α
+  have h' := h (i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length) x root P ℓ α₀ α
       τ_p_0 τ_p w (by simp only [Call.Env.outOffset]; omega)
       (by rw [Env.bindings_outer_m354A Ω hj, Nat.add_sub_cancel, ← hout,
         ← Env.bindings_outer_m354A Ω' hc']; exact hb) hr
-      ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
-  · exact .inl h1
-  · exact .inr (h3.anc_m372B hb hA)
+  refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+  · rcases h'.1 ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.anc_m372B hb hA)
+  · rcases h'.2 a ha ⟨hg.1, fun h' => hg.2 (Env.reach_mono_of_anchors subset_rfl hA h')⟩ with h1 | h3
+    · exact .inl h1
+    · exact .inr (h3.anc_m372B hb hA)
 
 /-- **`outer_nf_syn` from depth `1` on across a step keeping the frames below the current one and
     the anchor pairs.** -/
 theorem Env.NfSynK_m372B.of_outFramesAnc_m372B {F : Finset Lifetime} {k : Nat} {Ω Ω' : Env}
     (h : Env.NfSynK_m372B F (k + 1) Ω) (hout : Ω'.outFrames = Ω.outFrames)
     (hA : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) : Env.NfSynK_m372B F (k + 1) Ω' := by
-  intro i x root P a hi hb hs hg
+  intro i x root P a hi hb hs
   simp only [Call.Env.outOffset, hout] at hi
   have hc' : Ω'.curFrame.bindings.length ≤ i := le_trans (Nat.le_add_right _ _) hi
   have hj : Ω.curFrame.bindings.length ≤
@@ -1090,7 +1160,9 @@ theorem Env.NfSynK_m372B.of_outFramesAnc_m372B {F : Finset Lifetime} {k : Nat} {
   rcases h (i - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length) x root P a
       (by simp only [Call.Env.outOffset]; omega)
       (by rw [Env.bindings_outer_m354A Ω hj, Nat.add_sub_cancel, ← hout,
-        ← Env.bindings_outer_m354A Ω' hc']; exact hb) hs hg with h1 | h3
+        ← Env.bindings_outer_m354A Ω' hc']; exact hb)
+      (hs.imp_right fun ⟨hrb, hg⟩ => ⟨hrb, hg.1, fun h' => hg.2
+        (Env.reach_mono_of_anchors subset_rfl hA h')⟩) with h1 | h3
   · exact .inl h1
   · exact .inr (h3.anc_m372B hb hA)
 

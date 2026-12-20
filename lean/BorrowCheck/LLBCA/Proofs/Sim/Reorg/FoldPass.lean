@@ -1035,18 +1035,22 @@ theorem Env.FoldPassCarry.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
 
 /-- The run context and the chains of a step keeping the hidden lifetimes and the anchor pairs. -/
 theorem Env.FoldPassCarry.hctx_chain_eq {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
-    (hhid : Ω'.hidden = Ω.hidden) (hanc : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) :
+    (hhid : Ω'.hidden = Ω.hidden) (hanc : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.hctx Γ₀ Ω' = Env.hctx Γ₀ Ω ∧ ∀ a, Env.chain Ω a = Env.chain Ω' a :=
-  ⟨Env.hctx_congr (fun x => by rw [hhid]) hanc,
+  ⟨Env.hctx_congr (fun x => by rw [hhid]) hanc hu,
     Env.chain_congr_perm (fun x => by rw [hhid]) (fun q => (hanc q).symm)⟩
 
 /-- A step keeping the outer frames, the hidden lifetimes and the anchor pairs carries
     (`Call.Env.KillCarry.of_outFrames_eq`). -/
 theorem Env.FoldPassCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames) (hhid : Ω'.hidden = Ω.hidden)
-    (hanc : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) : Env.FoldPassCarry D Δ Γ₀ Ω Ω' :=
+    (hanc : ∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) : Env.FoldPassCarry D Δ Γ₀ Ω Ω' :=
   fun _ _ _ => Call.Env.KillCarry.of_outFrames_eq hout (fun _ ha => hhid ▸ ha)
     (fun q hq => (hanc q).mpr hq)
+    (Env.hctx_up_of_sub (le_of_eq hu.symm) (fun x hx => .inl (by rwa [hhid]))
+      (fun _ _ hl hnh => ⟨hl, fun h => hnh (by rwa [hhid] at h)⟩))
 
 /-- Proof-only: **the part of the caller-frame carry of a step of the pass that the crossing
     record owes, at ONE family `(L, Φ)`** (round m144A; `Env.FoldPassCarryX` of
@@ -1526,7 +1530,10 @@ def Env.WrapCrossHid_m311 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω 
     (Ω.curFrame.bindings.length ≤ i → ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
       (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value), P = P₁ ++ .deref :: P₂ →
       Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Write w P₂ (.bot (some c) τ_b) w' →
-      α₀ ∈ Ω.hidden → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) ∧
+      (α₀ ∈ Ω.hidden → Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p) ∧
+      (∀ a, α = some a → a ∈ Ω.hidden →
+        HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p →
+        HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w' τ_p)) ∧
     Ω' = Ω.update i out
 
 /-- Proof-only (round m314A, R4 of `reports/bc3-wI-m311.md`): **the guard of an outer NORM, at
@@ -1887,6 +1894,77 @@ theorem fold_pass_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : 
         exact hr'
   have hvar : PathElem.var ∉ π_b.projs := hvf.envRead_no_var hr (fun hfz => hnf hfz.1)
   exact ⟨x, root, hget, hrr, Value.PinnableAlong.pinAlong hrr hal hvar⟩
+
+/-- View-lifetime twin of `fold_pass_root`: a borrow `MB(ℓ, α₀, some a, ...)` whose current
+    lifetime `a ∈ γ⃗ ∪ hidden(Ω)` is pinnable along `π_b` enters no variable payload, since
+    `var_frozen` would freeze `a`. -/
+theorem fold_pass_root_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
+    {Ω : Env} (hh : HideCtx Γ γs) (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    {π_b : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (ha : a ∈ γs ∨ a ∈ Ω.hidden) (hpin : Ω.PinnablePath a π_b) :
+    ∃ x root, Ω.bindings[π_b.pos]? = some (.named x, root) ∧
+      Read root π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧ root.PinAlong π_b.projs := by
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
+  have hvf : Env.VarPayloadsFrozen (hideBase Γ γs) Ω := hcons ▸ hinv.varFrozen
+  have hnf := hh.not_frozen_of_hidden hhw ha
+  obtain ⟨x, root, hget, hal⟩ := hpin
+  have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
+  have hrr : Read root π_b.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl' hr' =>
+        rw [hl] at hl'
+        cases hl'
+        exact hr'
+  have hvar : PathElem.var ∉ π_b.projs := hvf.envRead_no_var hr (fun hfz => hnf hfz.2.1)
+  exact ⟨x, root, hget, hrr, Value.PinnableAlong.pinAlong hrr hal hvar⟩
+
+/-- A step of the fold pass preserves the upward-outgoing visibility invariant `hU_vis`:
+    the current frame keeps `toBC` unchanged and outer frames keep `toBC.lifetimes` via
+    `FrameTransport`. -/
+theorem Env.FoldPassStep.hU_vis {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {γs : List Lifetime} {A : Lifetime → Prop} {Ω Ω' : Env}
+    (hstep : Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω')
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes) :
+    ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω'.bindings → β ∉ v.toBC.lifetimes := by
+  intro c hc β hle x v hm hβ
+  rw [Env.bindings_eq_curFrame_append, List.mem_append] at hm
+  rcases hm with hcur | hout
+  · have hmBC : (x, v.toBC) ∈ Ω.toBC.bindings := by
+      rw [← hstep.2.2.1]
+      exact List.mem_filterMap.mpr ⟨(BC.Binder.named x, v), hcur, rfl⟩
+    obtain ⟨⟨b₀, v₀⟩, hcur₀, he₀⟩ := List.mem_filterMap.mp hmBC
+    cases b₀ with
+    | anon => simp at he₀
+    | named x₀ =>
+        simp only [Option.some.injEq, Prod.mk.injEq] at he₀
+        obtain ⟨rfl, hv₀⟩ := he₀
+        exact hU_vis c hc β hle x₀ v₀ (Env.mem_bindings_of_mem_curFrame hcur₀) (hv₀ ▸ hβ)
+  · have htr := hstep.2.2.2.2.2.2.1.2.1.bindings
+    have hmem_out : (BC.Binder.named x, v) ∈ Ω'.outFrames.bindings := by
+      rwa [Env.outFrames_bindings]
+    have hfind : ∀ {xs ys : List (BC.Binder × Value)}, List.Forall₂ Call.NamedImage xs ys →
+        ∀ q ∈ ys, ∃ p ∈ xs, Call.NamedImage p q := by
+      intro xs ys hrel
+      induction hrel with
+      | nil => intro _ h; cases h
+      | @cons p q ps qs hpq _ ih =>
+          intro r hr
+          rcases List.mem_cons.mp hr with rfl | hr
+          · exact ⟨p, List.mem_cons_self .., hpq⟩
+          · obtain ⟨p', hp', hrel'⟩ := ih r hr
+            exact ⟨p', List.mem_cons_of_mem _ hp', hrel'⟩
+    obtain ⟨⟨b₀, v₀⟩, hmem₀, hb₀, hni⟩ := hfind htr _ hmem_out
+    simp only at hb₀
+    subst hb₀
+    have hlf : v.toBC.lifetimes = v₀.toBC.lifetimes :=
+      BC.Ty.lifetimes_eq_of_skel (hni (by simp)).1.skel
+    rw [Env.outFrames_bindings] at hmem₀
+    exact hU_vis c hc β hle x v₀
+      (by rw [Env.bindings_eq_curFrame_append]; exact List.mem_append_right _ hmem₀) (hlf ▸ hβ)
 
 /-! ### The selection: initial lifetimes unprotected after the fold (R6.1) -/
 

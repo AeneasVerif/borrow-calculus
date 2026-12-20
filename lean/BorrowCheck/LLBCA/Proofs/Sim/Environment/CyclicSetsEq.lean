@@ -17,7 +17,8 @@ namespace BorrowCheck.LLBCA
 def Env.eraseCyclicSets (Ω : Env) : Env :=
   ⟨Ω.elems.map fun
     | .binding b v => .binding b v.eraseCyclicSets
-    | .frame => .frame⟩
+    | .frame => .frame,
+   Ω.upConstraints⟩
 
 /-- `Ω` and `Ω'` are equal up to the sets stored in cyclic values. -/
 def Env.CyclicSetsEq (Ω Ω' : Env) : Prop :=
@@ -76,7 +77,7 @@ theorem Values.hidden_eraseCyclicSets :
 end
 
 theorem Env.hidden_eraseCyclicSets (Ω : Env) : Ω.eraseCyclicSets.hidden = Ω.hidden := by
-  obtain ⟨elems⟩ := Ω
+  obtain ⟨elems, -⟩ := Ω
   simp only [Env.eraseCyclicSets, Env.hidden, Env.bindings]
   induction elems with
   | nil => rfl
@@ -143,7 +144,7 @@ theorem Values.folds_eraseCyclicSets :
 end
 
 theorem Env.folds_eraseCyclicSets (Ω : Env) : Ω.eraseCyclicSets.folds = Ω.folds := by
-  obtain ⟨elems⟩ := Ω
+  obtain ⟨elems, -⟩ := Ω
   simp only [Env.eraseCyclicSets, Env.folds, Env.bindings]
   induction elems with
   | nil => rfl
@@ -157,9 +158,15 @@ theorem Env.CyclicSetsEq.folds {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
   rw [← Env.folds_eraseCyclicSets Ω, ← Env.folds_eraseCyclicSets Ω']
   exact congrArg Env.folds h.symm
 
+theorem Env.CyclicSetsEq.upConstraints {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
+    Ω'.upConstraints = Ω.upConstraints := by
+  have h' : Ω'.eraseCyclicSets.upConstraints = Ω.eraseCyclicSets.upConstraints :=
+    congrArg Env.upConstraints h.symm
+  exact h'
+
 theorem Env.CyclicSetsEq.hctx {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') (Γ : BC.LftCtx) :
     Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-  Env.hctx_eq_of_folds h.folds
+  Env.hctx_eq_of_folds h.folds h.upConstraints
 
 theorem Env.CyclicSetsEq.refl (Ω : Env) : Env.CyclicSetsEq Ω Ω := rfl
 
@@ -172,7 +179,7 @@ theorem Env.CyclicSetsEq.trans {Ω₁ Ω₂ Ω₃ : Env} (h₁ : Env.CyclicSetsE
 theorem Env.eraseCyclicSets_bindings (Ω : Env) :
     Ω.eraseCyclicSets.bindings = Ω.bindings.map (fun p => (p.1, p.2.eraseCyclicSets)) := by
   cases Ω with
-  | mk es =>
+  | mk es _ =>
       induction es with
       | nil => rfl
       | cons e es ih =>
@@ -180,10 +187,38 @@ theorem Env.eraseCyclicSets_bindings (Ω : Env) :
           | frame => exact ih
           | binding b v => exact congrArg (List.cons (b, v.eraseCyclicSets)) ih
 
+/-- `Env.eraseCyclicSets` preserves `Env.UpWf`. -/
+theorem Env.UpWf.eraseCyclicSets {Γ : BC.LftCtx} {Ω : Env} (h : Env.UpWf Γ Ω) :
+    Env.UpWf Γ Ω.eraseCyclicSets := by
+  refine h.congr (Finset.Subset.refl _)
+    (fun _ hx => by rw [Env.hidden_eraseCyclicSets]; exact hx)
+    (fun _ hp => by simp only [Env.anchors, Env.folds_eraseCyclicSets] at hp; exact hp)
+    (fun x v hb β hβ => ?_)
+  rw [Env.eraseCyclicSets_bindings, List.mem_map] at hb
+  obtain ⟨⟨b₁, v₁⟩, hb₁, heq⟩ := hb
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, rfl⟩ := heq
+  rw [Value.toBC_eraseCyclicSets] at hβ
+  exact ⟨x, v₁, hb₁, hβ⟩
+
+/-- `Env.CyclicSetsEq` preserves `Env.UpWf`. -/
+theorem Env.UpWf.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.UpWf Γ Ω)
+    (heq : Env.CyclicSetsEq Ω Ω') : Env.UpWf Γ Ω' := by
+  have h1 := h.eraseCyclicSets
+  rw [heq] at h1
+  refine h1.congr (Finset.Subset.refl _)
+    (fun _ hx => by rw [Env.hidden_eraseCyclicSets] at hx; exact hx)
+    (fun _ hp => by simp only [Env.anchors, Env.folds_eraseCyclicSets]; exact hp)
+    (fun x v hb β hβ => ?_)
+  exact ⟨x, v.eraseCyclicSets, by
+    rw [Env.eraseCyclicSets_bindings]
+    exact List.mem_map.mpr ⟨(BC.Binder.named x, v), hb, rfl⟩,
+    by rwa [Value.toBC_eraseCyclicSets]⟩
+
 theorem Env.eraseCyclicSets_curFrame (Ω : Env) :
     Ω.eraseCyclicSets.curFrame = Ω.curFrame.eraseCyclicSets := by
   cases Ω with
-  | mk es =>
+  | mk es _ =>
       induction es with
       | nil => rfl
       | cons e es ih =>
@@ -239,8 +274,8 @@ theorem EnvRead.cyclicSetsEq {Ω Ω' : Env} {π : Path} {v : Value} (h : EnvRead
 
 private theorem updateElems_eraseCyclicSets :
     ∀ (es : List EnvElem) (i : Nat) (w : Value),
-      (Env.eraseCyclicSets ⟨Env.updateElems es i w⟩).elems =
-        Env.updateElems (Env.eraseCyclicSets ⟨es⟩).elems i w.eraseCyclicSets
+      (Env.eraseCyclicSets ⟨Env.updateElems es i w, ∅⟩).elems =
+        Env.updateElems (Env.eraseCyclicSets ⟨es, ∅⟩).elems i w.eraseCyclicSets
   | [], _, _ => rfl
   | .frame :: t, i, w => by
       simp only [Env.eraseCyclicSets, Env.updateElems, List.map_cons]
@@ -254,11 +289,11 @@ private theorem updateElems_eraseCyclicSets :
 theorem Env.eraseCyclicSets_update (Ω : Env) (i : Nat) (w : Value) :
     (Ω.update i w).eraseCyclicSets = Ω.eraseCyclicSets.update i w.eraseCyclicSets := by
   cases Ω with
-  | mk es => exact congrArg Env.mk (updateElems_eraseCyclicSets es i w)
+  | mk es U => exact congrArg (fun es' => Env.mk es' U) (updateElems_eraseCyclicSets es i w)
 
 private theorem updateElems_self :
     ∀ (es : List EnvElem) (i : Nat) (v : Value),
-      (Env.mk es).lookup i = some v → Env.updateElems es i v = es
+      (Env.mk es ∅).lookup i = some v → Env.updateElems es i v = es
   | [], _, _, _ => rfl
   | .frame :: t, i, v, h => by
       simp only [Env.updateElems]
@@ -275,7 +310,7 @@ private theorem updateElems_self :
 private theorem Env.update_lookup_self {Ω : Env} {i : Nat} {v : Value}
     (hl : Ω.lookup i = some v) : Ω.update i v = Ω := by
   cases Ω with
-  | mk es => exact congrArg Env.mk (updateElems_self es i v hl)
+  | mk es U => exact congrArg (fun es' => Env.mk es' U) (updateElems_self es i v hl)
 
 /-- Writing, at a path, a value equal up to stored cyclic sets to the one read
     there yields an environment equal up to stored cyclic sets. -/

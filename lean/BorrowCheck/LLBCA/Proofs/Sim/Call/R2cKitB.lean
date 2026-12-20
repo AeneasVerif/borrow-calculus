@@ -20,9 +20,10 @@ borrow nor hidden lifetime). Proof-only. -/
     is removed). The hidden lifetimes and anchor pairs are those of the source. -/
 theorem Env.SimKitB.of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hk : Env.SimKitB D Δ Γ Ω) (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
-    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.SimKitB D Δ Γ Ω' := by
-  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA hU
   have hidx : ∀ {i : Nat} {b : Binder} {w : Value}, Ω'.bindings[i]? = some (b, w) →
       ∃ b₀, Ω.bindings[i]? = some (b₀, w) := by
     intro i b w hb

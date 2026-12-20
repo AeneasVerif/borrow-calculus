@@ -34,11 +34,13 @@ theorem Env.OuterNFSyn_m349I.foldDeadRight_m360A {Δ : TyVarCtx} {Γ Γ' : BC.Lf
     .fieldAdt rfl hget' rfl rfl hwP
   have hrK₁ : Read (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) (.field k :: P)
       (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := .fieldAdt rfl hget' rfl hrM
+  have hfz : Env.frz Γ' Ω ⊆ Env.frz Γ' (Ω.update i out) :=
+    Env.frz_sub_of_iff_m367B subset_rfl fun p => by rw [hA]
   have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
     Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
   exact ((h.toInA_m402A.leaf_m402A hget (hrK.append hrK₁) (Write.append hrK hwK₁ hwK)
     (fun _ _ hs => by simp [Value.FoldedSpineAlong] at hs)
-    (Value.noSubjA_of_m402A rfl)).chain_m402A hC).toNF_m402A
+    (Value.noSubjA_of_m402A rfl)).chain_m402A hfz hC).toNF_m402A
 
 /-- **`outer_nf_syn` across a step of the post-phase walk** (W, gated DEAD-RIGHT-F, ARL-LIFT, AW).
     No row. -/
@@ -46,42 +48,34 @@ theorem Env.OuterNFSyn_m349I.postWalkStep_m360A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.OuterNFSyn_m349I Γ Ω) : Env.OuterNFSyn_m349I Γ Ω' := by
+  have hfz : Env.frz Γ Ω ⊆ Env.frz Γ Ω' :=
+    Env.frz_sub_of_iff_m367B subset_rfl fun p => by rw [hA]
+  have hC : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a :=
+    Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
   rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF | hRC
   · obtain ⟨i, out, hi, rfl⟩ := hW.cur_m364A
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
-      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A
-      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hfz hC).toNF_m402A
   · exact h.foldDeadRight_m360A hfd hH hA
   · obtain ⟨i, out, hi, rfl⟩ := hAL.cur_m364A
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
-      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A
-      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hfz hC).toNF_m402A
   · /- an AW step updates a current-frame binding -/
     obtain ⟨i, x, root, out, -, hi, -, rfl⟩ := hAW.rootData
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
-      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A
-      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hfz hC).toNF_m402A
   · /- a RAISE-DR step updates a current-frame binding -/
     obtain ⟨i, x, root, out, -, hi, -, rfl⟩ := hRD.rootData
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
-      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A
-      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hfz hC).toNF_m402A
   · /- round m605B: an FF-NORM step updates a current-frame binding -/
     obtain ⟨i, out, hi, rfl⟩ := hFF.update
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
-      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A
-      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hfz hC).toNF_m402A
   · /- round m620A: an RC-W step updates a current-frame binding -/
     obtain ⟨i, out, hi, rfl⟩ := hRC.update
-    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
-      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A
-      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hfz hC).toNF_m402A
 
 /-- **`outer_nf_syn` along the post-phase walk**, the hidden lifetimes and anchor pairs kept by
     `Env.PostWalkStep.carry`. -/

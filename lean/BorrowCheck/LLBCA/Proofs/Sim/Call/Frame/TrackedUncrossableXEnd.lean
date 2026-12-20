@@ -370,7 +370,7 @@ theorem Value.ExposedMB.of_endLifetimes_m23 {Γ : LftCtx} {v v' : Value} {S : Pa
 theorem Env.TrackedUncrossableX.endLifetimes_m23 {L Φ : Nat → Finset Lifetime} {Γ : LftCtx}
     {Ω Ω' : Env} (hP3 : Env.TrackedUncrossableX D L Φ Ω) (h : Env.EndLifetimes D Γ Ω Ω') :
     Env.TrackedUncrossableX D L Φ Ω' :=
-  hP3.of_bindingsRel_m23 h.1 h.2 fun hR hr hx hcr => by
+  hP3.of_bindingsRel_m23 h.1 h.2.1 fun hR hr hx hcr => by
     obtain ⟨r, hr₀, hrel⟩ := hR.read_back_tu _ hr
     obtain ⟨τ₁, τ₂, w₀, rfl⟩ := hrel.mutBorrow_back_tu
     exact ⟨τ₁, τ₂, w₀, hr₀, hx.of_endLifetimes_m23 hR,

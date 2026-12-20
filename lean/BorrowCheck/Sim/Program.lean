@@ -75,16 +75,16 @@ theorem placeEval_lit_nil {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
 open LLBCA in
 /-- `x ↦ v` surrounded by anonymous bindings resolves `x` to the position of `v`. -/
 theorem single_findVarPos {pre post : List EnvElem} {x : String} {v : Value}
-    (hpre : AllAnonA pre) :
-    Env.findVarPos ⟨pre ++ .binding (.named x) v :: post⟩ x = some pre.length := by
+    {U : Finset BC.LftConstraint} (hpre : AllAnonA pre) :
+    Env.findVarPos ⟨pre ++ .binding (.named x) v :: post, U⟩ x = some pre.length := by
   induction pre with
   | nil =>
-      have h := Call.findVarPos_cons (.named x) v ⟨post⟩ x
+      have h := Call.findVarPos_cons (.named x) v ⟨post, U⟩ x
       simpa using h
   | cons e pre ih =>
       obtain ⟨u, rfl⟩ := hpre e (List.mem_cons_self ..)
       have ih' := ih (fun e' he' => hpre e' (List.mem_cons_of_mem _ he'))
-      have h := Call.findVarPos_cons .anon u ⟨pre ++ .binding (.named x) v :: post⟩ x
+      have h := Call.findVarPos_cons .anon u ⟨pre ++ .binding (.named x) v :: post, U⟩ x
       simp only [List.cons_append] at h ⊢
       rw [h, ih']
       simp
@@ -105,16 +105,19 @@ theorem written_var_lit {Γ : BC.LftCtx} {Ω₄ Ω₅ : Env} {π : Path}
   rename_i v₁ v'
   subst hΩ₅
   have hfind : (Env.mk (.binding .anon v_dest ::
-      (Ω₄.update π.pos v').elems)).findVarPos x = some (i + 1) := by
+      (Ω₄.update π.pos v').elems) (Ω₄.update π.pos v').upConstraints).findVarPos x =
+      some (i + 1) := by
     rw [Call.findVarPos_cons, Call.findVarPos_update, hi]
     simp
-  have he' : Env.mk (.binding .anon v_dest :: (Ω₄.update π.pos v').elems) =
-      ⟨pre ++ .binding (.named x) (.lit tag lv) :: post⟩ := by
+  have he' : Env.mk (.binding .anon v_dest :: (Ω₄.update π.pos v').elems)
+      (Ω₄.update π.pos v').upConstraints =
+      ⟨pre ++ .binding (.named x) (.lit tag lv) :: post, (Ω₄.update π.pos v').upConstraints⟩ := by
     rw [← he]
     rfl
   rw [he', single_findVarPos hpre] at hfind
   have hlen : pre.length = i + 1 := Option.some.inj hfind
-  have hv := single_lookup (post := post) (x := x) (v := .lit tag lv) hpre
+  have hv := single_lookup (post := post) (x := x) (v := .lit tag lv)
+    (U := (Ω₄.update π.pos v').upConstraints) hpre
   rw [← he', hlen] at hv
   have hv' : (Ω₄.update π.pos v').lookup i = some (.lit tag lv) := by
     simpa [Env.lookup, Env.bindings] using hv
@@ -260,8 +263,8 @@ theorem program_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
   | callPtrBodyStop hs => cases hs
   | switchSymbolic hs => cases hs
   | callBodyReturn hs hn hd hα hτ hwargs hm hi hσ hsl hst hz hops hinputs hfresh hΓ hsub hframe
-      hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
-      hwDest hfinal' ho =>
+      hbody hΓlive hΓfrz hΓmono hΓout hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest
+      hfDest hOverwriteDest hwDest hfinal' ho =>
     simp only [wrapperStmt, BC.Statement.call.injEq] at hs
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hs
     obtain rfl : n = _ := Nat.succ.inj hn

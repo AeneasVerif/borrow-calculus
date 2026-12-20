@@ -67,27 +67,37 @@ theorem Env.path_shift_m342 {E : Env} {k : Nat} {π : Path}
 theorem Env.RFormsS_m297A.toSK_m342 {k : Nat} {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
     (h : Env.RFormsS_m297A D Δ S H Θ (Env.outFrames^[k] E)) :
     Env.RFormsSK_m342 D Δ k S H Θ E := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS
-  have he := Env.path_shift_m342 hout
-  refine h ⟨π.pos - Call.Env.outOffset k E, π.projs⟩ ℓ α₀ a τ_p_0 τ_p w ?_ ?_ ?_ hS
-  · rw [Env.envRead_iterate_iff_m342, he]
-    exact hr
-  · rw [Env.visiblePath_iterate_iff_m342, he]
-    exact hnv
-  · rw [Env.outsideCurFrame_iterate_iff_m342]
-    have hsucc := Env.outOffset_succ_m342 k E
-    simp only
-    omega
+  refine ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS => ?_,
+    fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS => ?_⟩
+  · have he := Env.path_shift_m342 hout
+    refine h.1 ⟨π.pos - Call.Env.outOffset k E, π.projs⟩ ℓ α₀ a τ_p_0 τ_p w ?_ ?_ ?_ hS
+    · rw [Env.envRead_iterate_iff_m342, he]; exact hr
+    · rw [Env.visiblePath_iterate_iff_m342, he]; exact hnv
+    · rw [Env.outsideCurFrame_iterate_iff_m342]
+      have hsucc := Env.outOffset_succ_m342 k E
+      simp only; omega
+  · have he := Env.path_shift_m342 hout
+    refine h.2 ⟨π.pos - Call.Env.outOffset k E, π.projs⟩ ℓ α₀ a τ_p_0 τ_p w ?_ ?_ ?_ hS
+    · rw [Env.envRead_iterate_iff_m342, he]; exact hr
+    · rw [Env.visiblePath_iterate_iff_m342, he]; exact hnv
+    · rw [Env.outsideCurFrame_iterate_iff_m342]
+      have hsucc := Env.outOffset_succ_m342 k E
+      simp only; omega
 
 /-- **The forms of the environment at depth `k`, read in the frames below depth `k`**. -/
 theorem Env.RFormsSK_m342.toS_m342 {k : Nat} {S H : Finset Lifetime} {Θ : LftCtx} {E : Env}
     (h : Env.RFormsSK_m342 D Δ k S H Θ E) :
     Env.RFormsS_m297A D Δ S H Θ (Env.outFrames^[k] E) :=
-  fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS =>
-    h ⟨Call.Env.outOffset k E + π.pos, π.projs⟩ ℓ α₀ a τ_p_0 τ_p w
-      (Env.envRead_iterate_iff_m342.mp hr)
-      (fun hv => hnv (Env.visiblePath_iterate_iff_m342.mpr hv))
-      (Env.outsideCurFrame_iterate_iff_m342.mp hout) hS
+  ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS =>
+      h.1 ⟨Call.Env.outOffset k E + π.pos, π.projs⟩ ℓ α₀ a τ_p_0 τ_p w
+        (Env.envRead_iterate_iff_m342.mp hr)
+        (fun hv => hnv (Env.visiblePath_iterate_iff_m342.mpr hv))
+        (Env.outsideCurFrame_iterate_iff_m342.mp hout) hS,
+    fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS =>
+      h.2 ⟨Call.Env.outOffset k E + π.pos, π.projs⟩ ℓ α₀ a τ_p_0 τ_p w
+        (Env.envRead_iterate_iff_m342.mp hr)
+        (fun hv => hnv (Env.visiblePath_iterate_iff_m342.mpr hv))
+        (Env.outsideCurFrame_iterate_iff_m342.mp hout) hS⟩
 
 /-- The views below their initial lifetimes, in the frames below depth `k`. -/
 theorem Env.viewLe_iterate_m342 {k : Nat} {Θ : LftCtx} {E : Env}
@@ -102,8 +112,10 @@ theorem Env.viewLe_iterate_m342 {k : Nat} {Θ : LftCtx} {E : Env}
 theorem Env.RFormsG_m297A.mono_m342 {k : Nat} {S S' H : Finset Lifetime} {Θ Θ' : LftCtx}
     {E : Env} (h : Env.RFormsG_m297A D Δ k S H Θ E) (hS : S' ⊆ S) (hle : BC.Ctx.Le Θ Θ') :
     Env.RFormsG_m297A D Δ k S' H Θ' E :=
-  fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs hfc =>
-    HasType.mono (hle.kill _) (h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout (hS hs) hfc)
+  ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs hfc =>
+      HasType.mono (hle.kill _) (h.1 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout (hS hs) hfc),
+    fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs =>
+      HasType.mono (hle.kill _) (h.2 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout (hS hs))⟩
 
 /-! ### Unique roots (twins of `transGen_det_m279I`, `Env.reach_inter_m297A`) -/
 
@@ -179,7 +191,7 @@ theorem Env.reach_inter_m342 {Ω : Env} (hnd : Ω.hidden.Nodup) {F G : Finset Li
     End's walk lemmas). -/
 theorem Env.TrackedUnexposed.selUnexposed_m342 {k : Nat} {S : Finset Lifetime} {X : Env}
     (h : Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) X) :
-    Env.SelUnexposed_m297A D k (fun α₀ _ => α₀ ∈ S) X := by
+    Env.SelUnexposed_m297A D k (fun α₀ a => α₀ ∈ S ∨ a ∈ S) X := by
   intro π x root ℓ α₀ a τ_p_0 τ_p w hout hget hr hS
   have hsucc := Env.outOffset_succ_m342 k X
   have hle : Call.Env.outOffset k X ≤ π.pos := by omega
@@ -188,7 +200,8 @@ theorem Env.TrackedUnexposed.selUnexposed_m342 {k : Nat} {S : Finset Lifetime} {
     rw [Env.iterate_outFrames_getElem?, Nat.add_sub_cancel' hle]
     exact hget
   refine h k ⟨π.pos - Call.Env.outOffset k X, π.projs⟩ x root ℓ α₀ (some a) τ_p_0 τ_p w ?_ hget'
-    hr (.inl ⟨hS, by simp [Env.exAt_m342]⟩)
+    hr (hS.imp (fun hα => ⟨hα, by simp [Env.exAt_m342]⟩)
+      (fun ha => ⟨a, rfl, ha, by simp [Env.exAt_m342]⟩))
   unfold Env.OutsideCurFrame
   simp only
   omega

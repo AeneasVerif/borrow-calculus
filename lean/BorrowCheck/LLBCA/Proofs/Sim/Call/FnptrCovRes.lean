@@ -33,18 +33,19 @@ open Call
 /-- **N2 at the output of a pointer call**: no value read at a visible path of the output has, at a
     covariant position of its BC view, a reserved-loan type of reservation lifetime `γ` or `∅`.
     Same hypotheses as `callPtr_output_view_not_fresh`. -/
-theorem Call.callPtr_output_covRes_not_fresh_m204I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Call.callPtr_output_covRes_not_fresh_m204I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
-    (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
+    (hD : D.WellFormed) (hγ : γ ∉ Γ_bc.live) (hdecl : D.HasFunDecl f f_d)
     (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v)
     {S : PathElems} {r : Value} (hvis : v.VisibleAlong S) (hr : Read v S r)
     {g : Option Lifetime} (hg : BC.Ty.CovRes_m204I D (r.toBC.substSymbolicIds ν) g) :
-    ∃ x, g = some x ∧ x ∈ Γ.live := by
+    ∃ x, g = some x ∧ x ∈ Γ_bc.live := by
   have hτsγ : τs_i.map (BC.Ty.substSymbolicIds ν) = τs_i :=
     (List.map_congr_left (fun τ hτ =>
       BC.Ty.substSymbolicIds_eq_self_of_symbolicIds τ (hτsym τ hτ))).trans (List.map_id _)
@@ -58,73 +59,77 @@ theorem Call.callPtr_output_covRes_not_fresh_m204I {D : BC.DeclCtx} {Δ : TyVarC
   | none => exact (BC.LftLe.freshBelow_live_not_le hγ hx (.inl rfl) hle).elim
   | some y =>
       refine ⟨y, rfl, ?_⟩
-      have hy : BC.LftLive (Γ.freshBelow γ) y := hle.live (Finset.mem_insert_of_mem hx)
+      have hy : BC.LftLive (Γ_bc.freshBelow γ) y := hle.live (Finset.mem_insert_of_mem hx)
       rcases Finset.mem_insert.mp hy with rfl | hy
       · exact (BC.LftLe.freshBelow_live_not_le hγ hx (.inr rfl) hle).elim
       · exact hy
 
 /-- **R2, complete (both halves), from N2**: the output written at the destination of a pointer
-    call has NO visible activated reserved loan. Its reservation lifetime would be live in `Γ`
+    call has NO visible activated reserved loan. Its reservation lifetime would be live in `Γ_bc`
     (N2), and well-formedness asks it dead. -/
-theorem Call.callPtr_output_no_arl_m204I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Call.callPtr_output_no_arl_m204I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
-    (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
+    (hD : D.WellFormed) (hγ : γ ∉ Γ_bc.live) (hbc_l : Γ_bc.live ⊆ Γ_l.live)
+    (hdecl : D.HasFunDecl f f_d)
     (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v)
     {S : PathElems} {a : Option Lifetime} {τ_p τ_c : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty}
     {c : Value} (hvis : v.VisibleAlong S) (hr : Read v S (.activatedResLoan a τ_p τ_c β τ_f c)) :
     False := by
   obtain ⟨x, rfl, hx⟩ := Call.callPtr_output_covRes_not_fresh_m204I hD hγ hdecl hτsym hsigF hwout
     hliveout hPv hvis hr (Value.covRes_activatedResLoan_m204I ν)
-  obtain ⟨⟨Ω, hwf, -⟩, -⟩ := hPv
+  obtain ⟨⟨Γ_out, Ω, hsub, hwf, -⟩, -⟩ := hPv
   obtain ⟨Αc, hw⟩ := hwf.read hr hD
   unfold Value.WellFormed at hw
   obtain ⟨hd, -⟩ := hw
   exact LftDead.not_mem_live hd
-    (Finset.mem_union_left _ (Finset.mem_insert_of_mem hx))
+    (Finset.mem_union_left _ (hsub (hbc_l hx)))
 
-/-- The view of a visible reserved loan (with a reserved content) of the output is live in `Γ`:
+/-- The view of a visible reserved loan (with a reserved content) of the output is live in `Γ_bc`:
     neither `γ` nor `∅`, so it is not activated by the End of `γ`. -/
-theorem Call.callPtr_output_resLoan_view_m204I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem Call.callPtr_output_resLoan_view_m204I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
-    (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
+    (hD : D.WellFormed) (hγ : γ ∉ Γ_bc.live) (hdecl : D.HasFunDecl f f_d)
     (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v)
     {S : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
     {τs : List BC.Ty} {v_c : Value} {vis : Bool} (hvis : v.VisibleAlong S)
     (hr : Read v S (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs)) :
-    ∃ x, α = some x ∧ x ∈ Γ.live :=
+    ∃ x, α = some x ∧ x ∈ Γ_bc.live :=
   Call.callPtr_output_covRes_not_fresh_m204I hD hγ hdecl hτsym hsigF hwout hliveout hPv hvis hr
     (Value.covRes_resLoan_m204I ν)
 
 /-- **Route S\* at the type level**: the value `v_f` given back at a visible mutable loan of the
     output (its BC view is the loan's latest type, `subtypedValSequence.toBC_latest`) has, at its
-    visible paths, no reserved-loan type of a reservation lifetime outside `Γ.live`: in particular
-    no activated reserved loan (well-formedness asks its reservation lifetime dead) and no reserved
-    loan that the End of `γ` could activate. -/
-theorem Call.callPtr_output_giveBack_covRes_m204I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    visible paths, no reserved-loan type of a reservation lifetime outside `Γ_bc.live`: in
+    particular no activated reserved loan (well-formedness asks its reservation lifetime dead) and
+    no reserved loan that the End of `γ` could activate. -/
+theorem Call.callPtr_output_giveBack_covRes_m204I {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ_bc Γ_l : BC.LftCtx}
     {γ : Lifetime} {ν : SymbolicId → SymbolicId} {f : String} {lγ : List Lifetime}
     {τs_i : List BC.Ty} {v : Value} {f_d : BC.FunDecl} {τ_out : BC.Ty}
-    (hD : D.WellFormed) (hγ : γ ∉ Γ.live) (hdecl : D.HasFunDecl f f_d)
+    (hD : D.WellFormed) (hγ : γ ∉ Γ_bc.live) (hdecl : D.HasFunDecl f f_d)
     (hτsym : ∀ τ ∈ τs_i, τ.symbolicIds = ∅)
-    (hsigF : BC.SubtypeM D Δ.toBC (Γ.freshBelow γ) ∅ .fnptr
+    (hsigF : BC.SubtypeM D Δ.toBC (Γ_bc.freshBelow γ) ∅ .fnptr
       (BC.Ty.substFunDecl f_d lγ τs_i f_d.output) τ_out)
-    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ)
-    (hPv : CallOutputValue D Δ (Γ.freshBelow γ) ν f lγ τs_i v)
+    (hwout : τ_out.WellFormed D Δ.toBC) (hliveout : τ_out.LiveLifetimes Γ_bc)
+    (hPv : CallOutputValue D Δ Γ_l ν f lγ τs_i v)
     {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hvis : v.VisibleAlong S) (hr : Read v S (.mutLoan true ℓ α₀ α_l τ_f τs))
     {v_f : Value} (hvf : v_f.toBC = latestFuture τ_f τs)
     {S' : PathElems} {r : Value} (hvis' : v_f.VisibleAlong S') (hr' : Read v_f S' r)
     {g : Option Lifetime} (hg : BC.Ty.CovRes_m204I D (r.toBC.substSymbolicIds ν) g) :
-    ∃ x, g = some x ∧ x ∈ Γ.live := by
+    ∃ x, g = some x ∧ x ∈ Γ_bc.live := by
   have h1 := Read.covRes_toBC_m204I (D := D) ν hvis' hr' hg
   rw [hvf] at h1
   refine Call.callPtr_output_covRes_not_fresh_m204I hD hγ hdecl hτsym hsigF hwout hliveout hPv

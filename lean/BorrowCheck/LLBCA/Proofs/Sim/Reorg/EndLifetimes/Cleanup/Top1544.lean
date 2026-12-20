@@ -101,26 +101,25 @@ theorem BC.CDC_m521B.gpath_m544 {Δ : BC.TyVarCtx} {ok : Option Lifetime → Pro
 
 /-! ### Shielded types and good indices along the certificate -/
 
-/-- Proof-only (round m544B): **every hidden lifetime of `τ` is shielded** for `α₀`
-    (`Env.Shielded_m536C`: no anchor pair ends in it, it is neither `α₀` nor in `α₀`'s chain). -/
-def BC.Ty.HUC_m544 (Ω : Env) (α₀ : Lifetime) (τ : BC.Ty) : Prop :=
-  ∀ x ∈ τ.lifetimes, x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x
+/-- Proof-only (round m544B): **every lifetime of `τ` is good** for `α₀` in `G`. -/
+def BC.Ty.HUC_m544 (G : BC.LftCtx) (Ω : Env) (α₀ : Lifetime) (τ : BC.Ty) : Prop :=
+  ∀ x ∈ τ.lifetimes, Env.LftGood_m536C G Ω α₀ x
 
 /-- `HUC` goes to a type with fewer lifetimes. -/
-theorem BC.Ty.HUC_m544.sub {Ω : Env} {α₀ : Lifetime} {τ σ : BC.Ty}
-    (h : BC.Ty.HUC_m544 Ω α₀ τ) (hs : ∀ x ∈ σ.lifetimes, x ∈ τ.lifetimes) :
-    BC.Ty.HUC_m544 Ω α₀ σ :=
-  fun x hx hh => h x (hs x hx) hh
+theorem BC.Ty.HUC_m544.sub {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime} {τ σ : BC.Ty}
+    (h : BC.Ty.HUC_m544 G Ω α₀ τ) (hs : ∀ x ∈ σ.lifetimes, x ∈ τ.lifetimes) :
+    BC.Ty.HUC_m544 G Ω α₀ σ :=
+  fun x hx => h x (hs x hx)
 
 /-- A good index stays good when a lifetime of a `HUC` type is inserted. -/
-theorem BC.LftSet.Good_m536C.insert_m544 {Ω : Env} {α₀ : Lifetime} {Α : BC.LftSet}
-    {β : Option Lifetime} (h : BC.LftSet.Good_m536C Ω α₀ Α)
-    (hβ : ∀ x, β = some x → x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x) :
-    BC.LftSet.Good_m536C Ω α₀ (insert β Α) := by
-  intro x hx hh
+theorem BC.LftSet.Good_m536C.insert_m544 {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime} {Α : BC.LftSet}
+    {β : Option Lifetime} (h : BC.LftSet.Good_m536C G Ω α₀ Α)
+    (hβ : ∀ x, β = some x → Env.LftGood_m536C G Ω α₀ x) :
+    BC.LftSet.Good_m536C G Ω α₀ (insert β Α) := by
+  intro x hx
   rcases Finset.mem_insert.mp hx with he | hx
-  · exact hβ x he.symm hh
-  · exact h x hx hh
+  · exact hβ x he.symm
+  · exact h x hx
 
 /-- The free lifetimes of a coerced optional lifetime. -/
 theorem BC.LftVar.mem_freeLifetimes_coe_m544 {β : Option Lifetime} {x : Lifetime} (h : β = some x) :
@@ -132,12 +131,12 @@ theorem BC.LftVar.mem_freeLifetimes_coe_m544 {β : Option Lifetime} {x : Lifetim
     (round m544B): the index is changed only by a source borrow's filter (`BC.LftSet.filterLe_good_m536C`)
     and by inserting the region of a TARGET shared loan, a lifetime of the target. -/
 theorem BC.CDC_m521B.good_m544 {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live) (hhw : Ω.hidden.toFinset ∩ Γ₀.lifetimes = ∅)
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live) (hup : Env.UpWf Γ₀ Ω)
     {α₀ : Lifetime} {Γ : BC.LftCtx} (hΓ : Γ = Env.hctx Γ₀ Ω)
     {Α Α' : BC.LftSet} {σ τ N t : BC.Ty} {P : BC.PathElems}
     (h : BC.CDC_m521B D Δ Γ Α σ τ P N t Α') :
-    BC.Ty.HUC_m544 Ω α₀ τ → BC.LftSet.Good_m536C Ω α₀ Α →
-      BC.LftSet.Good_m536C Ω α₀ Α' ∧ BC.Ty.HUC_m544 Ω α₀ t := by
+    BC.Ty.HUC_m544 Γ Ω α₀ τ → BC.LftSet.Good_m536C Γ Ω α₀ Α →
+      BC.LftSet.Good_m536C Γ Ω α₀ Α' ∧ BC.Ty.HUC_m544 Γ Ω α₀ t := by
   induction h with
   | nil => exact fun hu hg => ⟨hg, hu⟩
   | mlr _ ih =>
@@ -147,7 +146,7 @@ theorem BC.CDC_m521B.good_m544 {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
   | slr _ ih =>
       intro hu hg
       refine ih (hu.sub fun x hx => by simp only [BC.Ty.lifetimes]; exact Finset.mem_union_right _ hx)
-        (hg.insert_m544 fun x hx hh => hu x ?_ hh)
+        (hg.insert_m544 fun x hx => hu x ?_)
       simp only [BC.Ty.lifetimes]
       exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 hx)
   | resLoanR _ _ _ _ _ _ ih =>
@@ -166,7 +165,7 @@ theorem BC.CDC_m521B.good_m544 {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
   | mutBorrow _ _ _ _ ih =>
       intro hu hg
       subst hΓ
-      refine ih (hu.sub fun x hx => ?_) (BC.LftSet.filterLe_good_m536C hnl hhw _ hg)
+      refine ih (hu.sub fun x hx => ?_) (BC.LftSet.filterLe_good_m536C hnl hup _ hg)
       simp only [BC.Ty.lifetimes, Finset.mem_union]
       exact .inr hx
   | tuple _ hτ _ _ _ ih =>
@@ -211,7 +210,7 @@ theorem BC.CDC_m521B.good_m544 {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
   | shrLoan _ _ ih =>
       intro hu hg
       refine ih (hu.sub fun x hx => by simp only [BC.Ty.lifetimes]; exact Finset.mem_union_right _ hx)
-        (hg.insert_m544 fun x hx hh => hu x ?_ hh)
+        (hg.insert_m544 fun x hx => hu x ?_)
       simp only [BC.Ty.lifetimes]
       exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 hx)
   | subsumed _ _ _ ih => exact ih
@@ -252,8 +251,8 @@ theorem BC.SubtypeTF.nodeMB_m544 {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env) 
       ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
         (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
         BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-        (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.HUC_m544 Ω α₀ t →
-          BC.LftSet.Good_m536C Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Ω α₀ t₁) ∧
+        (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.HUC_m544 Γ Ω α₀ t →
+          BC.LftSet.Good_m536C Γ Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Γ Ω α₀ t₁) ∧
         BC.SubtypeTF.NodeMBCore_m544 D Δ Γ Α₁ a p c t₁
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, t, Α, hn, h => by
@@ -261,8 +260,8 @@ theorem BC.SubtypeTF.nodeMB_m544 {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env) 
           ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
             (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
             BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-            (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.HUC_m544 Ω α₀ t →
-              BC.LftSet.Good_m536C Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Ω α₀ t₁) ∧
+            (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.HUC_m544 Γ Ω α₀ t →
+              BC.LftSet.Good_m536C Γ Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Γ Ω α₀ t₁) ∧
             BC.SubtypeTF.NodeMBCore_m544 D Δ Γ Α₁ a p c t₁ :=
         fun hc => ⟨t, Α, fun _ hs => hs, .nil, .refl, fun hg hu => ⟨hg, hu⟩, hc⟩
       cases h with
@@ -308,7 +307,7 @@ theorem BC.SubtypeTF.nodeMB_m544 {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env) 
           obtain ⟨t₁, Α₁, hreb, hgp, htp, hgood, hcore⟩ :=
             BC.SubtypeTF.nodeMB_m544 Ω α₀ ok n (by simp only [BC.Ty.size] at hn; omega) h'
           refine ⟨t₁, Α₁, fun s hs => .shrLoanRight rfl rfl (hreb s hs), .shrLoan hgp, .shrLoan htp,
-            fun hg hu => hgood (hg.insert_m544 fun x hx hh => hu x ?_ hh)
+            fun hg hu => hgood (hg.insert_m544 fun x hx => hu x ?_)
               (hu.sub fun x hx => ?_), hcore⟩
           · simp only [BC.Ty.lifetimes]
             exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 hx)
@@ -340,22 +339,11 @@ theorem BC.LftLe.live_unshielded_m544 {Γ : BC.LftCtx} {Ω : Env}
     {α₀ : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hap : α₀ ∉ Env.prot Γ Ω) {b : Option Lifetime}
     (hle : BC.LftLe (Env.hctx Γ Ω) b (some α₀)) (hnd : ¬ BC.LftDead (Env.hctx Γ Ω) b)
     (hsh : ∀ x, b = some x → x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x) : False := by
-  have hgood : BC.LftSet.Good_m536C Ω α₀ ({b} : BC.LftSet) := fun x hx hh =>
-    hsh x (Finset.mem_singleton.mp hx).symm hh
-  have hemp := BC.LftSet.filterLe_shield_m536C hnl hhw hα₀ hap hle hgood
-  obtain ⟨x, rfl⟩ : ∃ x, b = some x := by
-    cases b with
-    | none => exact absurd (.emptyDead rfl) hnd
-    | some x => exact ⟨x, rfl⟩
-  have hxl : x ∈ (Env.hctx Γ Ω).live := by
-    by_contra hn
-    exact hnd (.dead rfl hn)
-  have hmem : some x ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) (some x) ({some x} : BC.LftSet) := by
-    unfold BC.LftSet.filterLe
-    simp only [Finset.mem_image, Finset.mem_filter, Finset.mem_singleton, Option.some.injEq]
-    exact ⟨x, ⟨hxl, .refl, x, rfl, .refl⟩, rfl⟩
-  rw [hemp] at hmem
-  exact Finset.notMem_empty _ hmem
+  obtain ⟨x, rfl, hxh, -⟩ := Env.lftLe_unprot_m99B hnl hle rfl hα₀ hap hnd
+  have hshx := hsh x rfl hxh
+  rcases Env.hctx_lftLe_hidden_chain hhw hle hxh hα₀ hap with rfl | hch
+  · exact hshx.2.1 rfl
+  · exact hshx.2.2 hch
 
 /-- **A path through loans crosses no live reservation** (round m544B): a `.loan` step of a
     `Value.SLPathFP` path enters a fake mutable loan or a shared loan. -/

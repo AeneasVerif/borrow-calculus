@@ -565,8 +565,11 @@ theorem Env.FrozenKillStepsHeld2.slrWrite_m453B {D : BC.DeclCtx} {Δ : TyVarCtx}
         (¬ Ω.OutsideCurFrame q ∧ Ω.InsideFoldedHidingChain q α₀)) :
     Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hu
   have hM := hf.main
   have hO := hf.outer
   have hnvb : ∀ T : PathElems, ¬ Ω.VisiblePath (π ++ T) := by
@@ -590,7 +593,7 @@ theorem Env.FrozenKillStepsHeld2.slrWrite_m453B {D : BC.DeclCtx} {Δ : TyVarCtx}
       Value.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f ≠ .activatedResBorrow a' b' c' d' u' :=
     fun _ _ _ _ _ he => by cases he
   refine .of_parts (fun q ℓ' α₀ α τ0 τp w hx hnv hc hhc => ?_)
-    (fun q ℓ' α₀ a' τ0 τp w ⟨hx, hnv, ho, hh', hfz⟩ => ?_)
+    (fun q ℓ' α₀ a' τ0 τp w ⟨hx, hnv, ho, hh', hha', hfz⟩ => ?_)
   · rcases EnvWrite.insertSlr_back_m453B hh hr hw hx with ⟨R', rfl, hx₀⟩ |
       ⟨hq, w₀, hx₀, hw₀⟩
     · have hc₀ := Env.wrapAt_subject (q' := π ++ (PathElem.loan :: R')) hhid hP' hlen rfl hc
@@ -628,9 +631,11 @@ theorem Env.FrozenKillStepsHeld2.slrWrite_m453B {D : BC.DeclCtx} {Δ : TyVarCtx}
       · exact absurd hl' Env.not_revealablePathHeld_zero
   · rcases EnvWrite.insertSlr_back_m453B hh hr hw hx with ⟨R', rfl, hx₀⟩ | ⟨hq, w₀, hx₀, hw₀⟩
     · rw [hK]
-      exact hO _ ℓ' α₀ a' τ0 τp w ⟨hx₀, hnvb _, hout' _ ho, by rwa [hhid] at hh', hfz⟩
+      exact hO _ ℓ' α₀ a' τ0 τp w
+        ⟨hx₀, hnvb _, hout' _ ho, by rwa [hhid] at hh', by rwa [hhid] at hha', hfz⟩
     · obtain ⟨hpi, -, -, -⟩ := Env.posKept_of_write hw q hq
-      have hO₀ := hO q ℓ' α₀ a' τ0 τp w₀ ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', hfz⟩
+      have hO₀ := hO q ℓ' α₀ a' τ0 τp w₀
+        ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', by rwa [hhid] at hha', hfz⟩
       rw [hK]
       rcases hw₀ with rfl | ⟨P₂, hπ, hwr⟩
       · exact hO₀

@@ -1205,7 +1205,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (by simp only [apply_ite Call.varPayloads, Call.varPayloads, ite_self])
                   simpa only [Value.activationCyclicResLoan, Value.reservedFutureView,
                     apply_ite Call.varPayloads, Call.varPayloads, ite_self] using he)
-            anchorsAcyclic := hstep.anchorsAcyclicW hinv.anchorsAcyclic }
+            anchorsAcyclic := hstep.anchorsAcyclicW hinv.anchorsAcyclic
+            upWf := hstep.upWfPair hinv.upWf }
   | @cyclicResBorrow π_b ℓ Α_c β₀ β_b f_b_0 f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, hcurrent, hfuture⟩ :=
         hinv.wellFormed.crbToCrlH hborrow
@@ -1338,7 +1339,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     cases vis with
                     | false | true =>
                         simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using hs)
-              anchorsAcyclic := hstep.anchorsAcyclicW hinv.anchorsAcyclic }
+              anchorsAcyclic := hstep.anchorsAcyclicW hinv.anchorsAcyclic
+              upWf := hstep.upWfPair hinv.upWf }
         have hΓ' : Env.hctx (Env.hctx (Γ.kill Alpha) Ω) Ω' = Env.hctx (Γ.kill Alpha) Ω :=
           Env.hctx_hctx_of_hctx_eq _ (ReorgEnd.hctx_eq (.single hstep))
         have hlinks := hlinksP.compose hlinksF

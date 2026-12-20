@@ -110,17 +110,21 @@ noncomputable def Env.dropDeadHidden (Ω : Env) : Env :=
   ⟨Ω.elems.map fun e =>
     match e with
     | .binding b v => .binding b v.dropDeadHidden
-    | .frame => .frame⟩
+    | .frame => .frame,
+   Ω.upConstraints⟩
+
+@[simp] theorem Env.upConstraints_dropDeadHidden (Ω : Env) :
+    Ω.dropDeadHidden.upConstraints = Ω.upConstraints := rfl
 
 @[simp] theorem Env.frames_dropDeadHidden (Ω : Env) :
     Ω.dropDeadHidden.frames = Ω.frames :=
-  Env.frames_map _ (fun _ _ => ⟨_, _, rfl⟩) rfl Ω
+  Env.frames_map _ (fun _ _ => ⟨_, _, rfl⟩) rfl Ω Ω.upConstraints
 
 @[simp] theorem Env.bindings_dropDeadHidden (Ω : Env) :
     Ω.dropDeadHidden.bindings =
       Ω.bindings.map (fun p => (p.1, p.2.dropDeadHidden)) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
@@ -132,27 +136,31 @@ noncomputable def Env.dropDeadHidden (Ω : Env) : Env :=
     Ω.dropDeadHidden.outFrames.bindings =
       Ω.outFrames.bindings.map (fun p => (p.1, p.2.dropDeadHidden)) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame =>
               simpa [Env.dropDeadHidden, Env.outFrames] using
-                Env.bindings_dropDeadHidden ⟨rest⟩
+                Env.bindings_dropDeadHidden ⟨rest, ∅⟩
           | binding b v => exact ih
 
 @[simp] theorem Env.curFrame_bindings_dropDeadHidden (Ω : Env) :
     Ω.dropDeadHidden.curFrame.bindings =
       Ω.curFrame.bindings.map (fun p => (p.1, p.2.dropDeadHidden)) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame => rfl
-          | binding b v => simpa [Env.dropDeadHidden] using ih
+          | binding b v =>
+              change (b, v.dropDeadHidden) :: (Env.mk rest U).dropDeadHidden.curFrame.bindings =
+                (b, v.dropDeadHidden) ::
+                  (Env.mk rest U).curFrame.bindings.map (fun p => (p.1, p.2.dropDeadHidden))
+              exact congrArg (List.cons _) ih
 
 @[simp] theorem Values.dropDeadHidden_length {vs : List Value} :
     (Values.dropDeadHidden vs).length = vs.length := by
@@ -1746,6 +1754,20 @@ theorem Env.OuterAnchStoredP_m155I.dropDeadHidden_m151D {Γ : BC.LftCtx} {Ω : E
   rw [Value.peelW_dropDeadHidden_m155I]
   exact h x w hq
 
+/-- `dropDeadHidden` preserves `Env.UpWf`. -/
+theorem Env.UpWf.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env} (h : Env.UpWf Γ Ω) :
+    Env.UpWf Γ Ω.dropDeadHidden := by
+  refine h.congr (Finset.Subset.refl _)
+    (fun _ hx => by rw [Env.hidden_dropDeadHidden]; exact hx)
+    (fun _ hp => by simp only [Env.anchors, Env.folds_dropDeadHidden] at hp; exact hp)
+    (fun x v hb β hβ => ?_)
+  rw [Env.bindings_dropDeadHidden, List.mem_map] at hb
+  obtain ⟨⟨b₁, v₁⟩, hb₁, heq⟩ := hb
+  simp only [Prod.mk.injEq] at heq
+  obtain ⟨rfl, rfl⟩ := heq
+  rw [Value.toBC_dropDeadHidden] at hβ
+  exact ⟨x, v₁, hb₁, hβ⟩
+
 /-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
     local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
     which this module does not import). -/
@@ -1807,7 +1829,8 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     (hfks : Env.FrozenKillStepsV2 D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
     (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
-    (haa : Env.AnchorsAcyclic Ω) :
+    (haa : Env.AnchorsAcyclic Ω)
+    (hup : Env.UpWf Γ Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariantPending D Δ Γ Ω' ∧
@@ -1823,7 +1846,7 @@ theorem Env.dropDeadHidden_simPending (hD : D.WellFormed) {Δ : TyVarCtx}
     hbindings.simInvariantPending_of_permissiveV hD hwf hdrop hclosed hacyc
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
       hanch.dropDeadHidden_m151D
-      hpinned.dropDeadHidden hpl hfks horc hhidden.2.2.2 hac hvf haa,
+      hpinned.dropDeadHidden hpl hfks horc hhidden.2.2.2 hac hvf haa hup.dropDeadHidden,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

@@ -1154,7 +1154,7 @@ theorem Env.AnchOKAll_m149A.endLifetimes {Γ : BC.LftCtx} {G : Finset Lifetime}
   have hi' : Ω.curFrame.bindings.length ≤ i := by
     rw [Env.curFrame_bindings_length_of_frames hend.1]
     exact hi
-  have hr := List.Forall₂.getElem?_rel hend.2 i
+  have hr := List.Forall₂.getElem?_rel hend.2.1 i
   rw [hget'] at hr
   revert hr
   generalize hg : Ω.bindings[i]? = a

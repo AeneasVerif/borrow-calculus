@@ -175,6 +175,28 @@ theorem fold_pass_slrCand_m453B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V :=
+        (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+          Env.CurHiddenPinned2V Γ₀ Ω).writeOfSub_m216A hget hrAll hwAll hhid hancI
+          fun U ℓ' α₀' b' τ0 τp w hmU hal _ _ => by
+            exfalso
+            cases U with
+            | nil => cases Read.det (.base rfl rfl) hmU
+            | cons e U' =>
+                obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hmU
+                cases e with
+                | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hd
+                | loan =>
+                    simp only [Value.childAt, Option.some.injEq] at hd
+                    subst hd
+                    cases U' with
+                    | nil => cases Read.det (.base rfl rfl) hdU
+                    | cons e' U'' =>
+                        exact hal ((Q ++ .field k :: R₁) ++ [.loan]) e' U''
+                          (.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f) (by simp)
+                          (hwAll.readback.append (Read.cons_iff.mpr
+                            ⟨.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f, rfl,
+                              .base rfl rfl⟩)) (by simp [Value.PinBlocks]))
   have hnvW : ¬ (Ω.update i out).VisiblePath ⟨i, Q ++ .field k :: R₁⟩ := by
     rintro ⟨x', v, hv, hvis'⟩
     change (Ω.update i out).bindings[i]? = _ at hv

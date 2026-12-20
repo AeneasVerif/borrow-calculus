@@ -27,6 +27,30 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
+private theorem pmbAnchorsHidden_of_live_sub {Γ₁ Γ₂ : BC.LftCtx} {Ω₁ Ω₂ : Env}
+    (h : Env.PmbAnchorsHidden Γ₁ Ω₁)
+    (helems : Ω₂.elems = Ω₁.elems)
+    (hlive : Γ₂.live ⊆ Γ₁.live) :
+    Env.PmbAnchorsHidden Γ₂ Ω₂ := by
+  have hhd : ∀ ζ : Option Lifetime,
+      BC.LftDead (Env.hctx Γ₁ Ω₁) ζ → BC.LftDead (Env.hctx Γ₂ Ω₂) ζ := by
+    intro ζ hd
+    cases hd with
+    | emptyDead he => exact .emptyDead he
+    | dead he hn =>
+        exact .dead he fun hl => hn (by
+          rw [Env.hctx_live_mem_iff] at hl ⊢
+          rcases hl with hl | hl
+          · exact .inl (hlive hl)
+          · exact .inr (by simpa only [Env.hidden, Env.bindings, helems] using hl))
+  intro π ℓ α₀ β τ_p_0 τ_p τ_c v_c hr hnd
+  have hr₁ : EnvRead Ω₁ π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) := by
+    cases hr with
+    | base hl hrd =>
+        exact .base (by simpa only [Env.lookup, Env.bindings, helems] using hl) hrd
+  have hnd₁ : ¬ BC.LftDead (Env.hctx Γ₁ Ω₁) (some α₀) := fun hd => hnd (hhd _ hd)
+  exact Value.AnchorsDead.mono hhd (h π ℓ α₀ β τ_p_0 τ_p τ_c v_c hr₁ hnd₁)
+
 /-- **Every reorganization step other than Reorg-EndLifetimes keeps `Env.PmbAnchorsHidden`**, under
     valid lifetimes and `hidden_wf`, given that a pin goes along a bottom-free path (`hpin`). A
     Reorg-EndLifetimes step is returned in the right disjunct with its `ReorgEnd` phase and closing
@@ -69,16 +93,24 @@ theorem DirectReorg.pmbAnchorsHidden {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω
   | addIfThenElseFalse _ hp' _ _ _ hw hΓ =>
       subst hΓ
       exact .inl <| h.addIfThenElse hp'.read_at_output hw
-  | fold hp hf hγ _ _ hw hΓ =>
-      subst hΓ
-      exact .inl <| h.fold hp.read_at_output hf hγ hw
-  | unfold hp _ _ _ _ hρ _ hw =>
-      subst hρ
-      exact .inl <| h.unfold hval hp.read_at_output hw
-  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne _ hlive _ _ _ hw hΓ =>
-      subst hΓ hH
-      exact .inl <| h.forgetMutBorrow hp.read_at_output
-        (ForgetSteps.of_rule hlenPi hlenγ hlenv hlenu hlenu' h0 hsteps hne) hlive hw
+  | fold hp hf hγ _ _ _ hw _ hΩ hΓ =>
+      subst hΩ hΓ
+      exact .inl <| pmbAnchorsHidden_of_live_sub (h.fold hp.read_at_output hf hγ hw) rfl subset_rfl
+  | unfold hp _ _ _ _ hρ _ _ hw hΩ =>
+      subst hρ hΩ
+      exact .inl <| pmbAnchorsHidden_of_live_sub (h.unfold hval hp.read_at_output hw) rfl subset_rfl
+  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne _ hlive _ _ _ _ hw _ hΩ hΓ =>
+      subst hΓ hH hΩ
+      refine .inl <| pmbAnchorsHidden_of_live_sub
+        (h.forgetMutBorrow hp.read_at_output
+          (ForgetSteps.of_rule hlenPi hlenγ hlenv hlenu hlenu' h0 hsteps hne) hlive hw)
+        rfl ?_
+      classical
+      unfold BC.LftCtx.extendConstraints
+      rw [BC.LftCtx.extend_eq_killSet]
+      intro x hx
+      have hx' := (Finset.mem_filter.mp hx).1
+      simpa [BC.LftCtx.extendPre] using hx'
   | @renameHidden ρ _ _ _ hΓ hΩ =>
       subst hΓ hΩ
       exact .inl <| h.rename ρ hval

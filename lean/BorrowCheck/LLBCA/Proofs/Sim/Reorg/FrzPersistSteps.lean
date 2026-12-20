@@ -235,21 +235,23 @@ theorem DirectReorg.reach_persist {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' :
   | addIfThenElseFalse _ hp' _ _ _ hw hΓ =>
       subst hΓ
       exact hid (EnvWrite.anchors_keep hw hp'.read_at_output (by simp [Value.anchorList, Value.folds]))
-  | fold hp hf _ _ _ hw hΓ =>
-      subst hΓ
+  | fold hp hf _ _ _ _ hw _ hΩ hΓ =>
+      subst hΩ hΓ
       cases hf with
       | value hv₀ hv₁ =>
           subst hv₀ hv₁
-          exact hid (EnvWrite.anchors_keep hw hp.read_at_output
-            (by simp [Value.anchorList, Value.folds, foldAnchors]))
-  | unfold hp hdead _ _ _ hρ hΓ hw =>
-      subst hρ hΓ
-      exact ⟨id, fun _ _ => rfl, by
-        rw [Finset.image_id]; exact Env.reach_persist_unfold hZ hhw hp.read_at_output hdead hw⟩
-  | forgetMutBorrow hp hlenPi hlenγ _ hlenv hlenu hlenu' h0 hsteps hne _ _ _ _ _ hw hΓ =>
-      subst hΓ
+          exact hid (fun p hp' => EnvWrite.anchors_keep hw hp.read_at_output
+            (by simp [Value.anchorList, Value.folds, foldAnchors]) p hp')
+  | unfold hp hdead _ _ _ hρ _ hΓ hw hΩ =>
+      subst hρ hΓ hΩ
+      have hsub := Env.reach_persist_unfold hZ hhw hp.read_at_output hdead hw
+      refine ⟨id, fun _ _ => rfl, ?_⟩
+      rw [Finset.image_id]
+      exact hsub
+  | forgetMutBorrow hp hlenPi hlenγ _ hlenv hlenu hlenu' h0 hsteps hne _ _ _ _ _ _ hw _ hΩ hΓ =>
+      subst hΩ hΓ
       have hs := ForgetSteps.of_rule hlenPi hlenγ hlenv hlenu hlenu' h0 hsteps hne
-      refine hid (hw.anchors_sub hp.read_at_output ?_)
+      refine hid (fun p hp' => hw.anchors_sub hp.read_at_output ?_ p hp')
       simp only [Value.anchorList, Value.folds]
       exact (List.sublist_append_left _ _).subperm.trans hs.hidden_anchors.2.symm.subperm
   | @renameHidden ρ hinj hfixΓ _ hΓ hΩ =>

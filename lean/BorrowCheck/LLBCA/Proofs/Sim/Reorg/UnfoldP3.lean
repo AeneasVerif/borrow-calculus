@@ -55,6 +55,23 @@ theorem Env.TrackedUncrossableD.of_unfold {D : BC.DeclCtx} {Γ : LftCtx} {γs : 
   · refine .inr ⟨a, rfl, ((BC.LftCtx.extend_nil_live Γ γs a).mp hl).resolve_right (hα a rfl), ?_⟩
     rwa [hfz] at hf
 
+/-- **`tracked_uncrossable` across the plain unfold** in `extendUp Γ γs U`. -/
+theorem Env.TrackedUncrossableD.of_unfold_extendUp {D : BC.DeclCtx} {Γ : LftCtx}
+    {γs : List Lifetime} {U : Finset BC.LftConstraint} {Ω Ω' : Env}
+    (hU : ∀ c ∈ U, c.shorter ∈ γs.toFinset ∧ c.longer ∈ Γ.live)
+    (h : Env.TrackedUncrossableD D (fun _ => Γ.live) (fun _ => Γ.frozen) Ω)
+    (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hoF : Ω'.outFrames = Ω.outFrames) (hU1 : Env.UnfoldNoOuterRevealed Ω' γs) :
+    Env.TrackedUncrossableD D (fun _ => (extendUp Γ γs U).live)
+      (fun _ => (extendUp Γ γs U).frozen) Ω' := by
+  have hlive : (extendUp Γ γs U).live = (Γ.extend γs []).live := by
+    ext a
+    rw [extendUp_live hU, Finset.mem_union, List.mem_toFinset, BC.LftCtx.extend_nil_live]
+  have hfrz : (extendUp Γ γs U).frozen = (Γ.extend γs []).frozen := by
+    rw [extendUp_frozen hU, BC.LftCtx.extend_nil_frozen]
+  rw [hlive, hfrz]
+  exact h.of_unfold hcur hoF hU1
+
 end BorrowCheck.LLBCA
 
 end

@@ -191,7 +191,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     Env.CyclicResPairsUnderVar.envWrite_no_var hinv.cyclicResPairsUnderVar hinv.wellFormed hwf'
       hread hwrite hnoVar hpayloads,
     hstep.borrowDepAcyclic hinv.borrowDepAcyclic,
-    hhw', hpinLinks', hstep.anchorsAcyclicW hinv.anchorsAcyclic⟩,
+    hhw', hpinLinks', hstep.anchorsAcyclicW hinv.anchorsAcyclic, hstep.upWfPair hinv.upWf⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

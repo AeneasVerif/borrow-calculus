@@ -34,9 +34,12 @@ open BorrowCheck.BC (LftCtx)
     are live in neither (twin: `Env.hctx_le` with `BC.Ctx.Le.extend_nil_mono` and the anchor pairs
     kept). -/
 theorem Env.hctx_le_mono {Γ Γ' : LftCtx} {Ω : Env} (h : BC.Ctx.Le Γ Γ')
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live) :
-    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) := by
-  exact Env.hctx_le (BC.Ctx.Le.extend_nil_mono h hX hX') fun _ _ hp _ => .inl hp
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hX' : ∀ x ∈ Ω.hidden, x ∉ Γ'.live)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live) :
+    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) :=
+  Env.hctx_le (BC.Ctx.Le.extend_nil_mono h hX hX') (fun _ _ hp _ => .inl hp)
+    (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun _ hx => .inl hx)
+      (fun c hc hl hnh => ⟨hup_live c hc hl, hnh⟩))
 
 end BorrowCheck.LLBCA
 
@@ -50,7 +53,7 @@ open BorrowCheck.BC (LftCtx)
     kills every lifetime that is neither live in `Γ` nor hidden. -/
 theorem Env.hctx_leExcept_hidden (Γ : LftCtx) (Ω : Env) :
     BC.Ctx.LeExcept Ω.hidden.toFinset Γ (Env.hctx Γ Ω) := by
-  refine ⟨fun c hc => BC.LftLe.assum (α := c.shorter) (Finset.mem_union_left _ hc), ?_⟩
+  refine ⟨fun c hc => BC.LftLe.assum (α := c.shorter) (Env.mem_hctx_constraints.mpr (.inl hc)), ?_⟩
   intro x hx hl
   refine .dead rfl fun hm => ?_
   rcases Finset.mem_union.mp hm with hm | hm
@@ -131,16 +134,20 @@ open BorrowCheck.BC (LftCtx)
     extensions, when the hidden lifetimes are not live in `Γ` (`hidden_wf`). Generalises
     `Env.hctx_le_hctx_killSet` (`Γ' = Γ.kill Α`). -/
 theorem Env.hctx_le_of_le {Γ Γ' : LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    (hle : BC.Ctx.Le Γ Γ') : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) :=
+    (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live) :
+    BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω) :=
   Env.hctx_le_mono hle hhw.not_live
-    (fun z hz hl => hhw.not_live z hz (BC.Ctx.Le.mem_live_of_live hle hl))
+    (fun z hz hl => hhw.not_live z hz (BC.Ctx.Le.mem_live_of_live hle hl)) hup_live
 
 /-- A form in `Γ^Ω` transfers to `Γ'^Ω` for every weakening `Γ'` of `Γ`. -/
 theorem HasType.hctx_of_le {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     {Α : BC.LftSet} {w : Value} {τ : BC.Ty} (hhw : Env.HiddenWf Γ Ω)
-    (hle : BC.Ctx.Le Γ Γ') (h : HasType D Δ (Env.hctx Γ Ω) Α w τ) :
+    (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
+    (h : HasType D Δ (Env.hctx Γ Ω) Α w τ) :
     HasType D Δ (Env.hctx Γ' Ω) Α w τ :=
-  HasType.mono (Env.hctx_le_of_le hhw hle) h
+  HasType.mono (Env.hctx_le_of_le hhw hle hup_live) h
 
 end BorrowCheck.LLBCA
 
@@ -1344,6 +1351,7 @@ theorem adt_twoState_ex {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
     lifetime, so that its obligation lifts to `Γ'^E`), or the residue. -/
 theorem Env.form_fold_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ E ad) (hhw : Env.HiddenWf Γ E) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ E.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {b : Binder} {root : Value} (hm : (b, root) ∈ E.bindings) {Pa : PathElems} {T : String}
     {m : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
@@ -1374,7 +1382,7 @@ theorem Env.form_fold_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E
   have hkτ : k < (T_d.fieldTypesExists m αs τs (ηs.map some)).length := hlenf ▸ hkv
   have htie := hhas trivial k hkv hkτ
   simp only [BC.LftCtx.killOpt, hvk] at htie
-  have htie' := HasType.hctx_of_le hhw hle htie
+  have htie' := HasType.hctx_of_le hhw hle hup_live htie
   have hτfw := BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hd hlenτ.symm hτsw k hkτ
   have hwfv := Values.WellFormed.get hvals k hkv
   rw [hvk] at hwfv
@@ -1536,6 +1544,7 @@ def Env.FoldViaResidue (D : BC.DeclCtx) (T : String) (m : Nat) (αs' : List (Opt
     headers Endable-Adt checks (`BC.Ty.Endable.adt_fieldHeader` at `T<αs', τs'>`). -/
 theorem Env.form_fold_via {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ E ad) (hhw : Env.HiddenWf Γ E) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ E.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {b : Binder} {root : Value} (hm : (b, root) ∈ E.bindings) {Pa : PathElems} {T : String}
     {m : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {φ : Bool}
@@ -1572,7 +1581,7 @@ theorem Env.form_fold_via {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E 
   simp only [BC.LftCtx.killOpt, hvk] at htie
   obtain ⟨Α₁, hf₁⟩ := hfs T_d hd k hkτ hkτ'
   have htie' : HasType D Δ (Env.hctx Γ' E) _ c (T_d.fieldTypesExists m αs' τs' (ηs.map some))[k] :=
-    HasType.hctx_of_le hhw hle (BC.Subtype.trans
+    HasType.hctx_of_le hhw hle hup_live (BC.Subtype.trans
       (BC.Subtype.mono_alpha htie Finset.subset_union_left)
       (BC.Subtype.mono_alpha hf₁ Finset.subset_union_right))
   have hτfw := BC.TypeDecl.fieldTypesExists_wellFormed_of_args (n := m) (αs := αs')
@@ -1606,6 +1615,7 @@ theorem Env.form_fold_via {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E 
     names no hidden lifetime (`endable` and the lifetimes reach the fold's BC view along `Pa`). -/
 theorem Env.form_fold_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ E ad) (hhw : Env.HiddenWf Γ E) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ E.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {b : Binder} {root : Value} (hm : (b, root) ∈ E.bindings)
     (hEr : BC.Ty.Endable D Δ.toBC Γ' root.toBC)
     (hHF : ∀ z ∈ E.hidden, z ∉ root.toBC.lifetimes) {Pa : PathElems}
@@ -1615,7 +1625,7 @@ theorem Env.form_fold_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E :
     (hk : vs[k]? = some c) {Pb : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hr : Read c Pb (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     HasType D Δ (Env.hctx Γ' E) ∅ w τ_p ∨ Env.FoldImageResidue D T m hdr τs ηs k c Pb :=
-  Env.form_fold_core hwf hhw hle hm hn
+  Env.form_fold_core hwf hhw hle hup_live hm hn
     (Value.AnchorsHidden.read_visible (hhw.2.2.2 _ root hm) hvis hn).1
     (DeadFormsImage.endable_of_visible Pa root hEr hvis hn)
     (fun z hz hl => hHF z hz (Read.toBC_lifetimes_subset hn hvis hl)) hk hr
@@ -1637,6 +1647,7 @@ def Env.ArlImageResidue (τ_f : BC.Ty) (c : Value) (P : PathElems) : Prop :=
     Endable-ReservedLoan, read by `DeadFormsImage.form_of_arlContent`. -/
 theorem Env.form_arl_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ E ad) (hhw : Env.HiddenWf Γ E) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ E.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {b : Binder} {root : Value} (hm : (b, root) ∈ E.bindings)
     (hEr : BC.Ty.Endable D Δ.toBC Γ' root.toBC)
     (hHF : ∀ z ∈ E.hidden, z ∉ root.toBC.lifetimes) {Pa : PathElems}
@@ -1669,7 +1680,7 @@ theorem Env.form_arl_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {E : 
     simp only [BC.Ty.lifetimes, Finset.mem_union]
     exact .inr hl))
   have htr := DeadFormsImage.MirrorTransfer.hctx_nl hD hX hτfw hτHF
-  have htie' := HasType.hctx_of_le hhw hle htie
+  have htie' := HasType.hctx_of_le hhw hle hup_live htie
   have hσc : (Value.fakeMutLoan γ v).toBC.Closed := hwvl.toBC_closed
   have hwu := hwvl.toBC.toWF hσc
   have hτc := (BC.Subtype.closed_iff hD htie').mp hσc
@@ -3930,6 +3941,7 @@ theorem fold_adt_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
     the fold mirror goes through `T<αs', τs'>` (`Env.form_fold_via`). -/
 theorem fold_adt_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {b : Binder} {root : Value} (hm : (b, root) ∈ Ω.bindings)
     {Pn : PathElems} {T' : String} {m : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
@@ -3948,7 +3960,7 @@ theorem fold_adt_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
         Env.FoldViaResidue D T' m αs' τs' ηs k c' Pb := by
   obtain ⟨αs, θ₀, αs', rfl, rfl, hfs⟩ := fold_adt_fields hwf hm hrn hζ hσ hsub
   subst hζ
-  exact (Env.form_fold_via hwf hhw hle hm hrn hVe hVw hVH hfs hk hr).imp_right
+  exact (Env.form_fold_via hwf hhw hle hup_live hm hrn hVe hVw hVH hfs hk hr).imp_right
     fun h => ⟨αs', rfl, h⟩
 
 /-- **The WF tie of a field of an unanchored fold** (round 34): the field `k` is tied in `Γ^Ω` to
@@ -4112,6 +4124,7 @@ theorem invisibleChild_cases_e2 {y c : Value} {e : PathElem} (hc : y.childAt e =
     forgettability source, its WF `Forgettable` gives the form (`Env.wfForgettableDeadForm`). -/
 theorem bcForgettable_descend_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {i : Nat} {b : Binder} {root : Value} (hb : Ω.bindings[i]? = some (b, root))
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value} :
     ∀ (Q : PathElems) {Py : PathElems} {y : Value} {Α : BC.LftSet} {inside : Bool},
@@ -4136,12 +4149,12 @@ theorem bcForgettable_descend_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
       have hwyBC := hwy.toBC.toWF hwy.toBC_closed
       have hrec : e ≠ .bot → (∃ Α' i', BC.Forgettable D Δ.toBC (Env.hctx Γ' Ω) Α' i' c.toBC) →
           HasType D Δ (Env.hctx Γ' Ω) ∅ w τ_p := fun hnb ⟨Α', i', hf'⟩ =>
-        bcForgettable_descend_e2 hwf hhw hle hb Q hyc hf' (hanc.childAt_e2 hc hnb) hnvQ hrc
+        bcForgettable_descend_e2 hwf hhw hle hup_live hb Q hyc hf' (hanc.childAt_e2 hc hnb) hnvQ hrc
       /- a content tied (WF, in `Γ^Ω`) to a forgettable type of `Γ'^Ω` is forgettable -/
       have hsub : ∀ {Α₁ Α₂ : BC.LftSet} {i₂ : Bool} {τ : BC.Ty},
           HasType D Δ (Env.hctx Γ Ω) Α₁ c τ → BC.Forgettable D Δ.toBC (Env.hctx Γ' Ω) Α₂ i₂ τ →
           ∃ Α' i', BC.Forgettable D Δ.toBC (Env.hctx Γ' Ω) Α' i' c.toBC := fun ht hτ =>
-        ⟨_, _, .subtype (BC.Subtype.mono_alpha (HasType.hctx_of_le hhw hle ht)
+        ⟨_, _, .subtype (BC.Subtype.mono_alpha (HasType.hctx_of_le hhw hle hup_live ht)
           Finset.subset_union_left) (hτ.mono_alpha Finset.subset_union_right)⟩
       cases hv : y.visibleChildAt e with
       | some c₁ =>
@@ -4154,7 +4167,7 @@ theorem bcForgettable_descend_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
           exact hrec hnb (Value.toBC_forgettable_visibleChild_e2 hD hwyBC hv hf)
       | none =>
           by_cases hfs : ForgetShape y
-          · exact (HasType.hctx_of_le hhw hle (Env.wfForgettableDeadForm hwf
+          · exact (HasType.hctx_of_le hhw hle hup_live (Env.wfForgettableDeadForm hwf
               (π := ⟨i, Py ++ e :: Q⟩) (P₁ := Py) (e := e) (P₂ := Q) rfl
               (EnvRead.iff_bindings.mpr ⟨_, root, hb, hy⟩) hfs
               (EnvRead.iff_bindings.mpr ⟨_, root, hb, Read.append hy hr⟩) hnvQ))
@@ -4212,6 +4225,7 @@ theorem bcForgettable_descend_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
     generic peel runs (`structPath_peelG` with `FieldGood.peelGoodIn`, round 30). -/
 theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {ko : Bool} (hall : ko = false → Env.AllValidLifetimes Γ Ω)
     {b : Binder} {root : Value} (hm : (b, root) ∈ Ω.bindings)
     {Pc Pa Pb : PathElems} {e : PathElem} {c n c' : Value} {T : BC.Ty} {Α : BC.LftSet}
@@ -4226,7 +4240,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
       ∃ Α' U, HasType D Δ (Env.hctx Γ Ω) Α' c' U ∧ FieldGood D Δ Γ' Ω U := by
   have hD := hwf.declsWf
   have hGP := FieldGood.peelGoodIn (Δ := Δ) (Γ' := Γ') (Ω := Ω) hD (Env.hctx Γ Ω)
-  have hleK := Env.hctx_le_of_le (Ω := Ω) hhw hle
+  have hleK := Env.hctx_le_of_le (Ω := Ω) hhw hle hup_live
   have hwfc := (hwf.bindingsWf _ hm).read_at hc
   have hrn : Read root (Pc ++ Pa) n := Read.append hc hn
   have hwn := (hwf.bindingsWf _ hm).read_at hrn hD
@@ -4244,7 +4258,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
   have hbcf : ko = false → (∃ Α₀ i₀, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₀ i₀ n.toBC) →
       HasType D Δ (Env.hctx Γ' Ω) ∅ w τ_p := fun hko hk => by
     obtain ⟨Α₀, i₀, hf⟩ := hk
-    refine HasType.hctx_of_le hhw hle (Env.form_of_bcForgettable hwf (hall hko) hm hrn hancn hf
+    refine HasType.hctx_of_le hhw hle hup_live (Env.form_of_bcForgettable hwf (hall hko) hm hrn hancn hf
       (Q := e :: Pb) ?_ (Read.cons_iff.mpr ⟨c', hc', hr'⟩))
     intro e' he'
     rcases List.mem_cons.mp he' with rfl | he'
@@ -4300,11 +4314,11 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
                     simp only [Value.toBC] at hst
                     rcases hnk with ⟨γ, rfl⟩ | ⟨ℓ', α, rfl⟩
                     · simp only [Value.toBC] at hσ₁'
-                      exact .inl (.inl (HasType.hctx_of_le hhw hle (kill_form hD
+                      exact .inl (.inl (HasType.hctx_of_le hhw hle hup_live (kill_form hD
                         (forgetAt_of_structAt hσ₁' (.mutLoan hst.forgetAt)) (hσ₁.wellFormed hwσ)
                         ⟨_, _, hf⟩)))
                     · simp only [Value.toBC] at hσ₁'
-                      exact .inl (.inl (HasType.hctx_of_le hhw hle (kill_form hD
+                      exact .inl (.inl (HasType.hctx_of_le hhw hle hup_live (kill_form hD
                         (forgetAt_of_structAt hσ₁' (.shrLoan hst.forgetAt)) (hσ₁.wellFormed hwσ)
                         ⟨_, _, hf⟩)))
                   · exact .inl (.inr (.inl (.pathHdr rfl hs hn hc' hns hps hfs
@@ -4352,7 +4366,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
               have hrm : Read n (e :: Pb) (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) :=
                 Read.cons_iff.mpr ⟨c', hc', hr'⟩
               obtain ⟨ib, hbi⟩ := List.mem_iff_getElem?.mp hm
-              exact .inl (.inl (bcForgettable_descend_e2 hwf hhw hle hbi (e :: Pb) hrn hfn hancn
+              exact .inl (.inl (bcForgettable_descend_e2 hwf hhw hle hup_live hbi (e :: Pb) hrn hfn hancn
                 (fun e' he' => (List.mem_cons.mp he').elim (fun h => h ▸ hev) (hnvb e')) hrm))
   rcases hpre with hres | ⟨τu, Α₀, hsub, hGu, hstK⟩
   · exact hres
@@ -4380,7 +4394,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
     · by_cases hsP : c'.StructAlong Pb
       · have hst := Read.structAt_toBC hr' hsP
         simp only [Value.toBC] at hst
-        exact .inl (HasType.hctx_of_le hhw hle (kill_form hD (.mutLoan hst.forgetAt) hwnBC hk))
+        exact .inl (HasType.hctx_of_le hhw hle hup_live (kill_form hD (.mutLoan hst.forgetAt) hwnBC hk))
       · exact (hkill (by simpa only [Value.toBC] using hk) hbl (.inr hsP)).imp_right .inl
   · cases vis with
     | true =>
@@ -4391,7 +4405,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
         · by_cases hsP : c'.StructAlong Pb
           · have hst := Read.structAt_toBC hr' hsP
             simp only [Value.toBC] at hst
-            exact .inl (HasType.hctx_of_le hhw hle
+            exact .inl (HasType.hctx_of_le hhw hle hup_live
               (kill_form hD (.shrLoan hst.forgetAt) hwnBC hk))
           · exact (hkill (by simpa only [Value.toBC] using hk) hbl (.inr hsP)).imp_right .inl
     | false =>
@@ -4415,7 +4429,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
               ⟨.trans hcp (hce.wf_compat hD hwc'), hwp, hce.wf_fwd hD hwc', trivial⟩
           have hh := hfe.forgetHead hD hwm
           simp only [BC.ForgetHead] at hh
-          exact .inl (HasType.hctx_of_le hhw hle (Env.form_of_bcForgettable hwf (hall rfl) hm
+          exact .inl (HasType.hctx_of_le hhw hle hup_live (Env.form_of_bcForgettable hwf (hall rfl) hm
             hrc' (hancn.childAt_e2 hc' (childAt_ne_bot hc' hfs))
             (BC.Forgettable.subtype hce hh.2.change_alpha_inside) hnvb hr'))
     · exact (hkill (by simpa only [Value.toBC] using hk) hbl (.inl ⟨nofun, nofun⟩)).imp_right
@@ -4467,7 +4481,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
           ∃ Α' U, HasType D Δ (Env.hctx Γ Ω) Α' c' U ∧ FieldGood D Δ Γ' Ω U :=
       fun ⟨Α₁, i₁, hσf⟩ => by
         obtain ⟨ib, hbi⟩ := List.mem_iff_getElem?.mp hm
-        exact .inl (bcForgettable_descend_e2 hwf hhw hle hbi (.field k :: Pb) hrn hσf hancn
+        exact .inl (bcForgettable_descend_e2 hwf hhw hle hup_live hbi (.field k :: Pb) hrn hσf hancn
           (fun e' he' => (List.mem_cons.mp he').elim (fun h => h ▸ hev) (hnvb e'))
           (Read.cons_iff.mpr ⟨c', hc', hr'⟩))
     have hexs : ∀ V, (∃ Α', BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α'
@@ -4481,7 +4495,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
     rcases hinv.2.2.2.2.2.1 _ _ _ hσ with hGσ | ⟨hkf, hbl⟩ | ⟨V, Α₃, hσV, hGV, hV⟩
     · rcases hGσ.view hD with ⟨hen, -, hl⟩ |
           ⟨T₀, T_d₀, m', αs₀, τs₀, g, K₀, i₀, Α₀', -, -, -, -, -, hv, heqV⟩
-      · rcases Env.form_fold_core hwf hhw hle hm hrn hζ hen hl
+      · rcases Env.form_fold_core hwf hhw hle hup_live hm hrn hζ hen hl
             hk hr' with hf | hres
         · exact .inl hf
         · exact .inr (.inl (.fold rfl hs hn hk hres))
@@ -4504,7 +4518,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
       · rcases hGV.view hD with ⟨hVe, hVw, hVh⟩ |
             ⟨T₀, T_d₀, m', αs₀, τs₀, g, K₀, i₀, Α₀', -, -, -, -, -, hv, heqV⟩
         · rw [hσ] at hσV
-          rcases fold_adt_tie hwf hhw hle hm hrn hζ hk hr' hσ hσV hVe hVw hVh with
+          rcases fold_adt_tie hwf hhw hle hup_live hm hrn hζ hk hr' hσ hσV hVe hVw hVh with
             hf | ⟨αs', -, hres⟩
           · exact .inl hf
           · exact .inr (.inl (.foldVia rfl hs hn hk hres))
@@ -4563,7 +4577,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
           FieldGood.variants hD hGV (BC.Variants.lookup_mem hl') (List.getElem_mem hk')⟩)
       · rcases FieldGood.adt hD hGV with hFV | hfg
         · obtain ⟨ib, hbi⟩ := List.mem_iff_getElem?.mp hm
-          exact .inl (bcForgettable_descend_e2 hwf hhw hle hbi (.field k :: Pb) hrn
+          exact .inl (bcForgettable_descend_e2 hwf hhw hle hup_live hbi (.field k :: Pb) hrn
             (.subtype (BC.Subtype.mono hleK hσV.toSubtype)
               (hFV.mono_alpha (Finset.empty_subset _))) hancn
             (fun e' he' => (List.mem_cons.mp he').elim (fun h => h ▸ hev) (hnvb e'))
@@ -4593,6 +4607,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
     binding, and the path nodes are composed too, `node_tie`, by recursion on the length of `P`.) -/
 theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {ko : Bool} (hall : ko = false → Env.AllValidLifetimes Γ Ω) {π : Path}
     {b : Binder} {root : Value} (hb : Ω.bindings[π.pos]? = some (b, root))
     (hnv : ∀ e ∈ π.projs, e ≠ .var) {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
@@ -4618,7 +4633,7 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
       simp only [Value.toBC] at hst
       have hσc : c.toBC.Closed := hwfc.toBC_closed
       have hwσ : c.toBC.WellFormed D Δ.toBC := hwfc.toBC.toWF hσc
-      have htieL := HasType.hctx_of_le hhw hle htie
+      have htieL := HasType.hctx_of_le hhw hle hup_live htie
       have hτc : T.Closed := (BC.Subtype.closed_iff hD htieL).mp hσc
       rcases structPath_peelG hG (PathElems.toBCS P) hst hwσ
           (BC.Subtype.toTransFreeRec hD hwσ hσc hτc htieL) hFG with
@@ -4665,14 +4680,14 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
           · cases ko with
             | false =>
                 have hancn : n.AnchorsHidden := hanc.read_visible (structAlong_visible_e2 hs) hn
-                exact .inl (HasType.hctx_of_le hhw hle (Env.form_of_bcForgettable hwf (hall rfl) hm
+                exact .inl (HasType.hctx_of_le hhw hle hup_live (Env.form_of_bcForgettable hwf (hall rfl) hm
                   hrn hancn hf (Q := e :: Pb) (fun e' he' => hnv e' (by
                     rw [hπ, hP]
                     exact List.mem_append_right _ (List.mem_append_right _ he')))
                   (Read.cons_iff.mpr ⟨c', hc', hr'⟩)))
             | true =>
                 exact .inr (.deadRight hP hs hn
-                  ⟨Α₀, i₀, hf.mono (Env.hctx_le_of_le (Ω := Ω) hhw hle)⟩ rfl)
+                  ⟨Α₀, i₀, hf.mono (Env.hctx_le_of_le (Ω := Ω) hhw hle hup_live)⟩ rfl)
           obtain ⟨Α₂, hC⟩ := hC
           obtain ⟨Α₁, htie'⟩ := pinnedStored_tie hps ((hwf.bindingsWf _ hm).read_at hrn)
           have htie'' : HasType D Δ (Env.hctx Γ Ω) (Α₁ ∪ Α₂) c' C :=
@@ -4685,7 +4700,7 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
           have hanc' : c'.AnchorsHidden :=
             (hanc.read_visible (structAlong_visible_e2 hs) hn).childAt_e2 hc'
               (childAt_ne_bot hc' (pinnedStored_not_forget hps))
-          rcases form_chain hwf hhw hle hall hb hnv Pb (by simp [hπ, hP]) hrc' htie'' hFC hanc'
+          rcases form_chain hwf hhw hle hup_live hall hb hnv Pb (by simp [hπ, hP]) hrc' htie'' hFC hanc'
               hr' with
               hf | hres
           · exact .inl hf
@@ -4695,7 +4710,7 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
         · have hrr : Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
             rw [hπ]
             exact Read.append hc hr
-          exact .inl (HasType.hctx_of_le hhw hle
+          exact .inl (HasType.hctx_of_le hhw hle hup_live
             (Env.wfForgettableDeadForm hwf (P₁ := Pc ++ Pa) (e := e) (P₂ := Pb)
             (by rw [hπ, hP, List.append_assoc]) (EnvRead.iff_bindings.mpr ⟨_, root, hb, hrn⟩) hfs
             (EnvRead.iff_bindings.mpr ⟨_, root, hb, hrr⟩)
@@ -4708,7 +4723,7 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
           have hnvb : ∀ e' ∈ Pb, e' ≠ .var := fun e' he' => hnv e' (by
             rw [hπ, hP]
             exact List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ he')))
-          rcases node_tie hwf hhw hle hall hm hc htie hFG hanc hs hn hc' hns hps hfs hev
+          rcases node_tie hwf hhw hle hup_live hall hm hc htie hFG hanc hs hn hc' hns hps hfs hev
               hnvb hr' with
             hf | hres | ⟨Α', U, htie', hGU⟩
           · exact .inl hf
@@ -4719,7 +4734,7 @@ theorem form_chain {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
             have hanc' : c'.AnchorsHidden :=
               (hanc.read_visible (structAlong_visible_e2 hs) hn).childAt_e2 hc'
                 (childAt_ne_bot hc' hfs)
-            rcases form_chain hwf hhw hle hall hb hnv Pb (by simp [hπ, hP]) hrc' htie' hGU
+            rcases form_chain hwf hhw hle hup_live hall hb hnv Pb (by simp [hπ, hP]) hrc' htie' hGU
                 hanc' hr' with hf | hres
             · exact .inl hf
             · exact .inr (.step hP hs hn hc' hns hres)
@@ -4788,6 +4803,7 @@ inductive NestResidueG (D : BC.DeclCtx) (Δb : BC.TyVarCtx) (K : LftCtx) (ko : B
     falls into a `NestResidueG` (at `ko`). -/
 theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
     {ko : Bool} (hall : ko = false → Env.AllValidLifetimes Γ Ω)
     (hE : BC.Env.Endable D Δ.toBC Γ' Ω.toBC) {π : Path} {x : String} {root : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -4818,7 +4834,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
             exact .inr hl)⟩
         rw [h0] at hzm
         exact absurd hzm (Finset.notMem_empty z)
-      rcases form_chain hwf hhw hle hall hb hnv Pb (Pc := Pa ++ [e]) (by simp [hP])
+      rcases form_chain hwf hhw hle hup_live hall hb hnv Pb (Pc := Pa ++ [e]) (by simp [hP])
           (Read.append hn (Read.cons_iff.mpr ⟨c', hc', .base rfl rfl⟩))
           htie (.endable (endable_mutBorrow_cur hen) (pinnedStored_wf hps hwn) hτ)
           ((Value.AnchorsHidden.read_visible (hhw.2.2.2 _ root hm) hvis hn).childAt_e2 hc'
@@ -4826,7 +4842,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
       · exact .inl hf
       · exact .inr (.chain hP hvis hn hc' hps hres)
     · by_cases hfs : ForgetShape n
-      · exact .inl (HasType.hctx_of_le hhw hle (Env.wfForgettableDeadForm hwf (P₁ := Pa) hP
+      · exact .inl (HasType.hctx_of_le hhw hle hup_live (Env.wfForgettableDeadForm hwf (P₁ := Pa) hP
           (EnvRead.iff_bindings.mpr ⟨_, root, hb, hn⟩) hfs
           (EnvRead.iff_bindings.mpr ⟨_, root, hb, hr⟩)
           (fun e' he' => hnv e' (by
@@ -4859,7 +4875,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
                 · exact .inl (.inl (.inr hl)))⟩
             rw [h0] at hzm
             exact absurd hzm (Finset.notMem_empty z)
-          rcases form_chain hwf hhw hle hall hb hnv Pb (Pc := Pa ++ [e]) (by simp [hP])
+          rcases form_chain hwf hhw hle hup_live hall hb hnv Pb (Pc := Pa ++ [e]) (by simp [hP])
               (Read.append hn (Read.cons_iff.mpr ⟨c', hc', .base rfl rfl⟩))
               htie (.endable hendT hTw hτ)
               ((Value.AnchorsHidden.read_visible (hhw.2.2.2 _ root hm) hvis hn).childAt_e2 hc'
@@ -4877,7 +4893,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
                     Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hz, hl⟩
                   rw [h0] at hzm
                   exact absurd hzm (Finset.notMem_empty z)
-                rcases Env.form_fold_at hwf hhw hle hm
+                rcases Env.form_fold_at hwf hhw hle hup_live hm
                     (hE _ _ (DeadFormsImage.mem_toBC_of_named_cur hb hcur)) hHFr hvis hn hc' hr' with
                   hf | hres
                 · exact .inl hf
@@ -4900,7 +4916,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
               | loan =>
                   by_cases hsh : ∃ γ v P', c' = .fakeMutLoan γ v ∧ Pb = .loan :: P' ∧
                       v.StructAlong P'
-                  · rcases Env.form_arl_at hwf hhw hle hm
+                  · rcases Env.form_arl_at hwf hhw hle hup_live hm
                         (hE _ _ (DeadFormsImage.mem_toBC_of_named_cur hb hcur)) hHFr hvis hn hr' with
                       hf | hres | hres
                     · exact .inl hf
@@ -4915,7 +4931,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
                     simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at hen hsubN hwBC htie
                     obtain ⟨-, hτfend, -⟩ := BC.Ty.Endable_resLoan.mp hen
                     obtain ⟨-, -, -, -, hτfw, -, hβc⟩ := BC.Ty.WellFormed.resLoan_iff.mp hwBC
-                    rcases form_chain hwf hhw hle hall hb hnv Pb (Pc := Pa ++ [.loan]) (by simp [hP])
+                    rcases form_chain hwf hhw hle hup_live hall hb hnv Pb (Pc := Pa ++ [.loan]) (by simp [hP])
                         (Read.append hn (Read.cons_iff.mpr ⟨c', hc', .base rfl rfl⟩))
                         htie (.endable (BC.Ty.Endable_mutLoan.mpr hτfend)
                           (BC.Ty.WellFormed.mutLoan_iff.mpr ⟨hτfw, hβc⟩)

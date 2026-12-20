@@ -206,7 +206,8 @@ theorem Env.VisibleAnchorCollapse.moves_live (hvac : Env.VisibleAnchorCollapse �
     below `Γ_0`** (the hidden-extension counterpart of `BC.LftCtx.withCollapse_image_le`). -/
 theorem BC.LftCtx.withCollapse_image_le_hctx (hvac : Env.VisibleAnchorCollapse ρ Γ₀ Ω)
     (hAP : ∀ a b, Env.AnchorPair Ω a b ↔ (a, b) ∈ Ω'.anchors)
-    (hnd : Ω'.hidden.Nodup) (hΓ : ∀ x ∈ Γ₀.live, x ∉ Ω'.hidden) {hX hρ} :
+    (hnd : Ω'.hidden.Nodup) (hΓ : ∀ x ∈ Γ₀.live, x ∉ Ω'.hidden) (hup : Env.UpWf Γ₀ Ω')
+    {hX hρ} :
     BC.Ctx.Le ((BC.LftCtx.withCollapse (Env.hctx Γ₀ Ω') Ω'.hidden ρ hX hρ).substLifetimes ρ)
       Γ₀ := by
   have hfix : ∀ x ∈ Γ₀.live, ρ x = x := fun x hx => by
@@ -216,14 +217,26 @@ theorem BC.LftCtx.withCollapse_image_le_hctx (hvac : Env.VisibleAnchorCollapse �
   · obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc
     rcases Finset.mem_union.mp hc₀ with hc₀ | hc₀
     · rcases Finset.mem_union.mp hc₀ with hc₁ | hc₁
-      · obtain ⟨hs, hl⟩ := Γ₀.liveValid c₀ hc₁
-        simp only [BC.LftConstraint.substLifetimes, hfix _ hs, hfix _ hl]
-        exact .assum hc₁
-      · obtain ⟨hc₂, hs⟩ := Finset.mem_filter.mp hc₁
-        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hc₂)
-        obtain ⟨hp, -⟩ := List.mem_filter.mp hp
-        simp only [BC.LftConstraint.substLifetimes]
-        exact hvac.anchor_lftLe hAP hnd hΓ hp hs
+      · rcases Finset.mem_union.mp hc₁ with hc₂ | hc₂
+        · obtain ⟨hs, hl⟩ := Γ₀.liveValid c₀ hc₂
+          simp only [BC.LftConstraint.substLifetimes, hfix _ hs, hfix _ hl]
+          exact .assum hc₂
+        · obtain ⟨hc₃, hs⟩ := Finset.mem_filter.mp hc₂
+          obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hc₃)
+          obtain ⟨hp, -⟩ := List.mem_filter.mp hp
+          simp only [BC.LftConstraint.substLifetimes]
+          exact hvac.anchor_lftLe hAP hnd hΓ hp hs
+      · obtain ⟨hc₂, hsh, hl, -⟩ := Env.mem_hctxUp.mp hc₁
+        simp only [BC.LftConstraint.substLifetimes, hfix _ hl]
+        by_cases hR : ∃ r ∈ Γ₀.live, Relation.TransGen (Env.AnchorPair Ω) r c₀.shorter
+        · obtain ⟨hρl, -, hρr⟩ := (hvac c₀.shorter).1 hR
+          have hreach : c₀.shorter ∈ Env.reach Ω' {ρ c₀.shorter} := by
+            refine Env.mem_reach.mpr ⟨ρ c₀.shorter, Finset.mem_singleton_self _, ?_⟩
+            exact Relation.TransGen.mono (fun a b h =>
+              ⟨(hAP a b).mp h, Env.mem_hidden_of_mem_anchors ((hAP a b).mp h)⟩) _ _ hρr
+          exact hup.2.2 (ρ c₀.shorter) hρl c₀ hc₂ hreach
+        · rw [(hvac c₀.shorter).2 hR]
+          exact .deadLe (.dead rfl fun hlive => hΓ c₀.shorter hlive hsh)
     · obtain ⟨η, hη, hc⟩ := Finset.mem_biUnion.mp hc₀
       obtain ⟨hηX, hne⟩ := Finset.mem_filter.mp hη
       have hρρ : ρ (ρ η) = ρ η := hfix _ (hvac.moves_live hne)
@@ -248,7 +261,7 @@ theorem Value.WellFormed.fnPtr_collapse_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     {τ_fn τ_fn_0 : BC.Ty} (hD : D.WellFormed)
     (hvac : Env.VisibleAnchorCollapse ρ Γ₀ Ω)
     (hAP : ∀ a b, Env.AnchorPair Ω a b ↔ (a, b) ∈ Ω'.anchors)
-    (hnd : Ω'.hidden.Nodup) (hΓ : ∀ x ∈ Γ₀.live, x ∉ Ω'.hidden)
+    (hnd : Ω'.hidden.Nodup) (hΓ : ∀ x ∈ Γ₀.live, x ∉ Ω'.hidden) (hup : Env.UpWf Γ₀ Ω')
     (hwf : (Value.fnPtr f τs τ_fn τ_fn_0).WellFormed D Δ (Env.hctx Γ₀ Ω') ∅)
     (hvalid : (Value.fnPtr f τs τ_fn τ_fn_0).AllValidLifetimes (Γ₀.extend Ω'.hidden []))
     (hτfn : τ_fn.ValidLifetimes Γ₀) :
@@ -301,7 +314,7 @@ theorem Value.WellFormed.fnPtr_collapse_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       hγ, BC.SubtypeM.trans hpin hback, hw₀, hshape.2⟩
   -- erased in `Γ_0`, as by EndValue-FnPtr
   have hleT : BC.Ctx.Le (Ξ.substLifetimes ρ) Γ₀ :=
-    BC.LftCtx.withCollapse_image_le_hctx hvac hAP hnd hΓ
+    BC.LftCtx.withCollapse_image_le_hctx hvac hAP hnd hΓ hup
   have hw₁ : (Value.fnPtr f (τs.map (BC.Ty.substLifetimes ρ)) τ_fn
       (τ_fn_0.substLifetimes ρ)).WellFormed D Δ Γ₀ ∅ true :=
     (hT.to_allowDead hD).mono hD hleT

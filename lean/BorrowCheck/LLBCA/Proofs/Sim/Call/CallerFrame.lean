@@ -77,14 +77,14 @@ theorem NamedView.not_mem_initLfts {F : Finset Lifetime} {u u' : Value} (h : Nam
     initial lifetimes the callee keeps (`NamedView`), possibly followed by the write, at a visible
     path, of a value satisfying `Pv` (the call's output, written at the destination); the binding
     before that write satisfies `Pb` in the final environment. -/
-def OutcomeCallerFrame (F : Finset Lifetime) (Pv : Value → Prop) (Pb : Env → Value → Prop)
-    (Ω : Env) (out : Outcome) : Prop :=
+def OutcomeCallerFrame (F : Finset Lifetime) (Pv : Value → Prop)
+    (Pb : BC.LftCtx → Env → Value → Prop) (Ω : Env) (out : Outcome) : Prop :=
   match out with
   | .outOfFuel | .abort => True
-  | .state _ _ Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
+  | .state _ Ξ' Ω' => ∀ {x : String} {u' : Value}, (.named x, u') ∈ Ω'.curFrame.bindings →
       ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
-        ((NamedView F u_m u' ∧ Pb Ω' u') ∨
-          ∃ u_c P v, NamedView F u_m u_c ∧ Pb Ω' u_c ∧ Pv v ∧ u_c.VisibleAlong P ∧
+        ((NamedView F u_m u' ∧ Pb Ξ' Ω' u') ∨
+          ∃ u_c P v, NamedView F u_m u_c ∧ Pb Ξ' Ω' u_c ∧ Pv v ∧ u_c.VisibleAlong P ∧
             Write u_c P v u')
 
 /-- Proof-only: a value that the call `f[αs, τs]` may write at its
@@ -94,8 +94,8 @@ def OutcomeCallerFrame (F : Finset Lifetime) (Pv : Value → Prop) (Pb : Env →
 def CallOutputValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (ν : SymbolicId → SymbolicId) (f : String) (αs : List Lifetime) (τs : List BC.Ty)
     (v : Value) : Prop :=
-  (∃ Ω : Env,
-    v.WellFormed D Δ (Env.hctx Γ Ω) ∅ ∧ v.AllValidLifetimes (Γ.extend Ω.hidden [])) ∧
+  (∃ (Γ_out : BC.LftCtx) (Ω : Env), Γ.live ⊆ Γ_out.live ∧
+    v.WellFormed D Δ (Env.hctx Γ_out Ω) ∅ ∧ v.AllValidLifetimes (Γ_out.extend Ω.hidden [])) ∧
     ∀ f_d, D.HasFunDecl f f_d →
       v.toBCWithSymbolicIds ν =
         BC.Ty.substFunDecl f_d αs (τs.map (BC.Ty.substSymbolicIds ν)) f_d.output
@@ -117,17 +117,17 @@ private theorem related_curFrame {R : (Binder × Value) → (Binder × Value) �
     (hr : List.Forall₂ R Ω.bindings Ω'.bindings) :
     List.Forall₂ R Ω.curFrame.bindings Ω'.curFrame.bindings := by
   cases Ω with
-  | mk es =>
+  | mk es _ =>
       induction es generalizing Ω' with
       | nil =>
           cases Ω' with
-          | mk es' =>
+          | mk es' _ =>
               cases es' with
               | nil => exact .nil
               | cons e es => simp [Env.frames] at hf
       | cons e es ih =>
           cases Ω' with
-          | mk es' =>
+          | mk es' _ =>
               cases es' with
               | nil => simp [Env.frames] at hf
               | cons e' es' =>
@@ -143,11 +143,11 @@ private theorem related_curFrame {R : (Binder × Value) → (Binder × Value) �
                           cases hr with
                           | cons hhead htail =>
                               exact .cons hhead
-                                (ih (Ω' := ⟨es'⟩) (by simpa [Env.frames] using hf) htail)
+                                (ih (Ω' := ⟨es', ∅⟩) (by simpa [Env.frames] using hf) htail)
 
 private theorem popFrameElems_named : ∀ (es : List EnvElem) {x : String} {u : Value},
-    (.named x, u) ∈ (Env.mk (Env.popFrameElems es)).curFrame.bindings →
-      (.named x, u) ∈ (Env.mk es).outFrames.curFrame.bindings
+    (.named x, u) ∈ (Env.mk (Env.popFrameElems es) ∅).curFrame.bindings →
+      (.named x, u) ∈ (Env.mk es ∅).outFrames.curFrame.bindings
   | [], _, _, h => by simp [Env.popFrameElems, Env.curFrame, Env.bindings] at h
   | .frame :: es, x, u, h => by
       simpa [Env.popFrameElems, Env.outFrames] using h
@@ -511,18 +511,19 @@ theorem CallerTransport.of_chain {Ωs : Nat → Env} {held : Nat → List Value}
     caller's frame was transported to the arguments' environment, then by the
     callee to the frame below the callee's, and the output was written at the
     destination; the overwritten value is pushed as an anonymous binding. -/
-theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop} {Pb : Env → Value → Prop}
-    {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
+theorem OutcomeCallerFrame.of_return_mem {Pv : Value → Prop}
+    {Pb : BC.LftCtx → Env → Value → Prop}
+    {Ξ' : BC.LftCtx} {Ω Ω_m Ω_r Ω_dest : Env} {π : Path} {v v_dest : Value}
     {F : Finset Lifetime}
     (hargs : CallerTransport Ω Ω_m) (hcallee : FrameTransportOn F Ω_m Ω_r.outFrames)
     (hw : EnvWrite Ω_r.popFrame π v Ω_dest) (hvis : Ω_r.popFrame.VisiblePath π) (hv : Pv v)
     (hPb : ∀ {x : String} {u : Value}, (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
-      Pb (Ω_dest.pushAnon v_dest) u)
+      Pb Ξ' (Ω_dest.pushAnon v_dest) u)
     {x : String} {u' : Value}
     (hmem : (.named x, u') ∈ (Ω_dest.pushAnon v_dest).curFrame.bindings) :
     ∃ u, (.named x, u) ∈ Ω.curFrame.bindings ∧ ∃ u_m, ErasedValidTransport u u_m ∧
-      ((NamedView F u_m u' ∧ Pb (Ω_dest.pushAnon v_dest) u') ∨
-        ∃ u_c P v, NamedView F u_m u_c ∧ Pb (Ω_dest.pushAnon v_dest) u_c ∧ Pv v ∧
+      ((NamedView F u_m u' ∧ Pb Ξ' (Ω_dest.pushAnon v_dest) u') ∨
+        ∃ u_c P v, NamedView F u_m u_c ∧ Pb Ξ' (Ω_dest.pushAnon v_dest) u_c ∧ Pv v ∧
           u_c.VisibleAlong P ∧ Write u_c P v u') := by
   obtain ⟨u_c, hmid, hu⟩ := EnvWrite.named_mem_vis hw hvis (Env.pushAnon_named_mem.mp hmem)
   obtain ⟨ρ, hρ, hcb⟩ := hcallee.bindings

@@ -26,6 +26,20 @@ def ReorgSimWithSymbolicIds (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     ∃ σ' : SymbolicId → SymbolicId, Function.Injective σ' ∧
       Ω'.toBCWithSymbolicIds σ' = Ω_r'
 
+/-- Decoupled reorganization result target with `ConservativeExt`, matching frozen
+    lifetimes, `UpIsolated`, and `FrozenElimPreserved`. -/
+def ReorgSimDecoupled (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_l : LftCtx)
+    (Ω : Env) (Γ'_bc : LftCtx) (Ω_r' : BC.Env) : Prop :=
+  ∃ (Γ'_l : LftCtx) (Ω' : Env),
+    Reorg D Δ Γ_l Ω Γ'_l Ω' ∧
+    Env.SimInvariant D Δ Γ'_l [] Ω' ∧
+    BC.LftCtx.ConservativeExt Γ'_bc Γ'_l ∧
+    Γ'_l.frozen = Γ'_bc.frozen ∧
+    Env.UpIsolated Γ'_bc Γ'_l Ω' ∧
+    BC.LftCtx.FrozenElimPreserved Γ_bc Γ_l Γ'_bc Γ'_l ∧
+    ∃ σ' : SymbolicId → SymbolicId, Function.Injective σ' ∧
+      Ω'.toBCWithSymbolicIds σ' = Ω_r'
+
 end BorrowCheck.LLBCA
 
 end

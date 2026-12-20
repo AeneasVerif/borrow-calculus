@@ -126,6 +126,30 @@ theorem Env.ifhc_killStep_of_reach_m297A {Γ : LftCtx} {Ω : Env}
   exact Env.killStep_forgetBlocked_m279I hwf hhw hac hvf hpmb hget hrv
     (Env.mem_reach.mp hR).mem_hidden (Value.forgetBlockedAlong_of_bot_mem_m279I hrv hbotb)
 
+/-- **Inside a fold hiding the view's chain, a reached view has its kill-step at its view**. -/
+theorem Env.ifhc_killStep_of_reach_view_m297A {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hpmb : Env.PmbAnchorsHidden Γ Ω) {F : Finset Lifetime} (hFh : ∀ z ∈ F, z ∉ Ω.hidden)
+    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} (hr : EnvRead Ω π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) (hR : a ∈ Ω.reach F)
+    (hc : Ω.InsideFoldedHidingChain π a) :
+    HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p := by
+  obtain ⟨π_f, e, S, Tf, nf, αsf, τsf, υsf, ηs, ζ, φf, hpos, hprojs, hrf, hmem⟩ := hc
+  obtain ⟨z, rfl⟩ := Env.ifhc_anchored_of_reach_m297A hhw.1 hFh hR hrf hmem
+  obtain ⟨b, v, hget, hrv⟩ := EnvRead.iff_bindings.mp hr
+  obtain ⟨bf, vf, hgetf, hrvf⟩ := EnvRead.iff_bindings.mp hrf
+  rw [hpos, hget] at hgetf
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hgetf)
+  have hbot : PathElem.bot ∈ π_f.projs :=
+    hhw.bot_mem_of_anchored_m279I (List.mem_of_getElem? hget) hrvf
+  have hbotb : PathElem.bot ∈ π.projs := by
+    rw [hprojs]
+    exact List.mem_append_left _ hbot
+  exact Env.killStep_forgetBlocked_view_m279I hwf hhw hac hvf hpmb hget hrv
+    (.inr ⟨a, rfl, (Env.mem_reach.mp hR).mem_hidden⟩)
+    (Value.forgetBlockedAlong_of_bot_mem_m279I hrv hbotb)
+
 /-- **The reach-tracked forms at a state of the invariant** (round m297A): at the subjects reached
     from live lifetimes `F` that `Γ` does not freeze, with `H` the hidden lifetimes. The entry of the
     body carry at a call (`F` the caller's live lifetimes the callee freezes). -/
@@ -135,38 +159,46 @@ theorem Env.SimInvariant.rForms_m297A {Γ : LftCtx} {held : List Value} {Ω : En
     Env.RFormsS_m297A D Δ ((Env.consAnonList held Ω).reach F)
       (Env.consAnonList held Ω).hidden.toFinset
       (Env.hctx Γ (Env.consAnonList held Ω)) (Env.consAnonList held Ω) := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hR
   have hwf := h.core.wellFormedAndLive
   have hnl : ∀ x ∈ (Env.consAnonList held Ω).hidden, x ∉ Γ.live := h.hiddenWf.not_live
   have hFh : ∀ z ∈ F, z ∉ (Env.consAnonList held Ω).hidden := fun z hz hzh => hnl z hzh (hF hz)
-  have hh : α₀ ∈ (Env.consAnonList held Ω).hidden := (Env.mem_reach.mp hR).mem_hidden
-  have hp : α₀ ∈ Env.prot Γ (Env.consAnonList held Ω) := Env.reach_mono hF hR
-  have hnf : α₀ ∉ Γ.frozen ∪ Env.frz Γ (Env.consAnonList held Ω) := by
-    intro hm
-    rcases Finset.mem_union.mp hm with hm | hm
-    · exact hnl α₀ hh (Γ.frozenLive hm)
-    · obtain ⟨z, hzF, hzG⟩ := Env.reach_inter_m297A h.hiddenWf.1 hFh
-        (fun z hz hzh => hnl z hzh (Γ.frozenLive hz)) hR hm
-      exact hFf z hzF hzG
-  have hviewLe := hwf.toWellFormed.viewLe_m107B hr
-  by_cases hc : (Env.consAnonList held Ω).InsideFoldedHidingChain π α₀
-  · have hv := Env.ifhc_killStep_of_reach_m297A hwf h.hiddenWf h.anchorsContained h.varFrozen
-      h.pmbAnchorsHidden hFh hr hR hc
-    by_cases ha : a ∈ (Env.consAnonList held Ω).hidden.toFinset
-    · rwa [Env.rSel_of_mem_m297A ha]
-    · rw [Env.rSel_of_not_mem_m297A ha]
+  refine ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hR => ?_,
+    fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout haR => ?_⟩
+  · have hh : α₀ ∈ (Env.consAnonList held Ω).hidden := (Env.mem_reach.mp hR).mem_hidden
+    have hp : α₀ ∈ Env.prot Γ (Env.consAnonList held Ω) := Env.reach_mono hF hR
+    have hnf : α₀ ∉ Γ.frozen ∪ Env.frz Γ (Env.consAnonList held Ω) := by
+      intro hm
+      rcases Finset.mem_union.mp hm with hm | hm
+      · exact hnl α₀ hh (Γ.frozenLive hm)
+      · obtain ⟨z, hzF, hzG⟩ := Env.reach_inter_m297A h.hiddenWf.1 hFh
+          (fun z hz hzh => hnl z hzh (Γ.frozenLive hz)) hR hm
+        exact hFf z hzF hzG
+    have hviewLe := hwf.toWellFormed.viewLe_m107B hr
+    by_cases hc : (Env.consAnonList held Ω).InsideFoldedHidingChain π α₀
+    · have hv := Env.ifhc_killStep_of_reach_m297A hwf h.hiddenWf h.anchorsContained h.varFrozen
+        h.pmbAnchorsHidden hFh hr hR hc
       exact (Env.estPair_of_killStep_m107B hviewLe hv).2 (Option.some_ne_none _)
-  · by_cases ha : a ∈ (Env.consAnonList held Ω).hidden.toFinset
-    · rw [Env.rSel_of_mem_m297A ha]
-      by_cases hne : a = α₀
-      · subst hne
-        exact h.outerProtKillForms π ℓ a a τ_p_0 τ_p w hr hc hout hnv
-          (List.mem_toFinset.mpr hh) hp hnf
-      · exact h.outerProtKillFormsH π ℓ α₀ a τ_p_0 τ_p w hr hc hout hnv
-          (List.mem_toFinset.mpr hh) hp hnf ha hne
-    · rw [Env.rSel_of_not_mem_m297A ha]
-      exact h.outerProtKillForms π ℓ α₀ a τ_p_0 τ_p w hr hc hout hnv (List.mem_toFinset.mpr hh)
+    · exact h.outerProtKillForms π ℓ α₀ a τ_p_0 τ_p w hr hc hout hnv (List.mem_toFinset.mpr hh)
         hp hnf
+  · have hah : a ∈ (Env.consAnonList held Ω).hidden := (Env.mem_reach.mp haR).mem_hidden
+    have hap : a ∈ Env.prot Γ (Env.consAnonList held Ω) := Env.reach_mono hF haR
+    have hanf : a ∉ Env.frz Γ (Env.consAnonList held Ω) := fun hm => by
+      obtain ⟨z, hzF, hzG⟩ := Env.reach_inter_m297A h.hiddenWf.1 hFh
+        (fun z hz hzh => hnl z hzh (Γ.frozenLive hz)) haR hm
+      exact hFf z hzF hzG
+    by_cases hne : a = α₀
+    · subst hne
+      have hnf : a ∉ Γ.frozen ∪ Env.frz Γ (Env.consAnonList held Ω) := fun hm => by
+        rcases Finset.mem_union.mp hm with hm | hm
+        · exact hnl a hah (Γ.frozenLive hm)
+        · exact hanf hm
+      by_cases hc : (Env.consAnonList held Ω).InsideFoldedHidingChain π a
+      · exact Env.ifhc_killStep_of_reach_m297A hwf h.hiddenWf h.anchorsContained h.varFrozen
+          h.pmbAnchorsHidden hFh hr haR hc
+      · exact h.outerProtKillForms π ℓ a a τ_p_0 τ_p w hr hc hout hnv
+          (List.mem_toFinset.mpr hah) hap hnf
+    · exact h.outerProtKillFormsH π ℓ α₀ a τ_p_0 τ_p w hr hout hnv
+        (List.mem_toFinset.mpr hah) hap hanf hne
 
 end BorrowCheck.LLBCA
 

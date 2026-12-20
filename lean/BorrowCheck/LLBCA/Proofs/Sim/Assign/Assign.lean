@@ -25,6 +25,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FormTransfer
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SimKitOuter
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.LandedWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FksCorr208
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UpIsolated
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.RvalueCarry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CarryR262
 
 @[expose] public section
 
@@ -71,9 +74,10 @@ private theorem Env.AnchorsContained.assign {Γ : LftCtx} {Ω : Env} {i : Nat}
     Env.AnchorsContained Γ ((Ω.update i out).pushAnon v) := by
   have hK : Env.hctx Γ ((Ω.update i out).pushAnon v) = Env.hctx Γ (Env.consAnon nt Ω) := by
     apply Env.hctx_eq_of_folds_perm
-    have h := Env.folds_swap_perm hl hr hw
-    simp only [Env.folds, Env.bindings_pushAnon, Env.bindings_consAnon, List.flatMap_cons] at h ⊢
-    exact h
+    · have h := Env.folds_swap_perm hl hr hw
+      simp only [Env.folds, Env.bindings_pushAnon, Env.bindings_consAnon, List.flatMap_cons] at h ⊢
+      exact h
+    · simp [Env.pushAnon, Env.consAnon]
   have hnt : nt.AnchorsContained (Env.hctx Γ (Env.consAnon nt Ω)) :=
     h .anon nt (List.mem_cons_self ..)
   have hΩ : ∀ b w, (b, w) ∈ Ω.bindings →
@@ -663,7 +667,7 @@ theorem Env.FrozenKillStepsHeld2.assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : E
               · exact (hw.visiblePath_append S).mpr ⟨hvis, hv⟩
             · exact absurd hl Env.not_revealablePathHeld_zero
         · exact absurd (hprefix hπ hr₁).1 hnv₁
-  · intro π' ℓ α₀ α τ_p_0 τ_p w hr' hnv ho hh
+  · intro π' ℓ α₀ α τ_p_0 τ_p w hr' hnv ho hh hhα
     obtain ⟨k, Q⟩ := π'
     cases k with
     | zero => exact absurd ho Env.not_outsideCurFrame_consAnon_zero
@@ -676,7 +680,8 @@ theorem Env.FrozenKillStepsHeld2.assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : E
             fun hvis₀ => hnv₁ (hv.mpr (Env.visiblePath_consAnon_succ.mp hvis₀)),
             Env.outsideCurFrame_consAnon_succ.mpr
               (hoc.mp (Env.outsideCurFrame_consAnon_succ.mp ho)),
-            fun hm => hh ((hHf _).mpr hm)⟩
+            fun hm => hh ((hHf _).mpr hm),
+            fun hm => hhα ((hHf _).mpr hm)⟩
         · exfalso
           have hq : (⟨k, Q⟩ : Path) = ⟨i_l, P ++ S⟩ := hQ
           injection hq with hk hQS
@@ -691,19 +696,92 @@ theorem Env.FrozenKillStepsHeld2.assign {Δ : TyVarCtx} {Γ : LftCtx} {Ω₁ : E
 /-- Realize assignment using namespaced rvalue choices on the original runtime.
 The destination write retains that same physical map and the proof-local
 endpoint property, including arbitrary frozen-frame evidence. -/
-theorem assign_sim_realization_core_of_namespace
+private theorem EvalOp.upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {op : BC.Operand} {v : Value} (h : EvalOp D Δ Γ Ω op v Ω') :
+    Ω'.upConstraints = Ω.upConstraints := by
+  induction h with
+  | move _ _ _ _ hw =>
+      cases hw with | base _ _ hΩ => subst hΩ; rfl
+  | copy _ _ _ hΩ | lit _ _ hΩ | literalValue _ _ hΩ =>
+      exact congrArg Env.upConstraints hΩ
+  | @tuple _ _ _ _ ops _ Ωs _ _ henvs h0 hlast _ _ ih =>
+      subst h0 hlast
+      have aux : ∀ k (hk : k < Ωs.length), Ωs[k].upConstraints = Ωs[0].upConstraints := by
+        intro k
+        induction k with
+        | zero => intro _; rfl
+        | succ k ihk =>
+            intro hk
+            have hs := ih k (by omega)
+            simp only [Env.upConstraints_consAnonList] at hs
+            exact hs.trans (ihk (by omega))
+      exact aux ops.length (by omega)
+  | @cons _ _ _ _ _ _ _ ops _ Ωs _ _ _ _ henvs h0 _ _ _ _ _ _ _ _ _ hlast ih =>
+      subst h0 hlast
+      have aux : ∀ k (hk : k < Ωs.length), Ωs[k].upConstraints = Ωs[0].upConstraints := by
+        intro k
+        induction k with
+        | zero => intro _; rfl
+        | succ k ihk =>
+            intro hk
+            have hs := ih k (by omega)
+            simp only [Env.upConstraints_consAnonList] at hs
+            exact hs.trans (ihk (by omega))
+      exact aux ops.length (by omega)
+
+private theorem EvalRv.upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value} (h : EvalRv D Δ Γ Ω rv v Ω') :
+    Ω'.upConstraints = Ω.upConstraints := by
+  cases h with
+  | op _ hop | boolNot _ hop _ _ | intNot _ hop _ _ | intNeg _ hop _ _ _
+  | intCast _ hop _ _ | boolCast _ hop _ _ | new _ hop _ =>
+      exact EvalOp.upConstraints_eq hop
+  | binOpArith _ h1 _ h2 _ _ _ | binOpCmp _ h1 _ h2 _ _ | binOpBoolCmp _ h1 _ h2 _ _
+  | binOpBit _ h1 _ h2 _ _ | binOpBoolBit _ h1 _ h2 _ _ | binOpShift _ h1 _ h2 _ _ =>
+      exact (EvalOp.upConstraints_eq h2).trans (EvalOp.upConstraints_eq h1)
+  | mutBorrow _ _ _ _ _ _ _ hw _ | resBorrow _ _ _ _ _ _ _ _ _ _ hw _
+  | shrBorrowFresh _ _ _ _ _ _ _ hw _ =>
+      cases hw with | base _ _ hΩ => subst hΩ; rfl
+  | shrBorrowBorrow _ hc _ _ _ _ _ _ _ _ hw _ | shrBorrowLoan _ hc _ _ _ _ _ _ _ hw _ =>
+      have h1 : _ = _ := hc.cyclicSetsEq.upConstraints
+      cases hw with | base _ _ hΩ => subst hΩ; exact h1
+  | fnPtr =>
+      rename_i hΩ
+      exact congrArg Env.upConstraints hΩ
+
+/-- BC rvalue evaluation preserves `BC.Env.ValidLifetimes`. -/
+theorem BC.EvalRv.validLifetimes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {Ω Ω' : BC.Env} {rv : BC.Rvalue} {τ : BC.Ty}
+    (hrv : BC.EvalRv D Δ Γ Ω rv τ Ω') (hΩ : BC.Env.ValidLifetimes Γ Ω) :
+    BC.Env.ValidLifetimes Γ Ω' := by
+  cases hrv with
+  | op _ hop | boolNot _ hop _ | intNot _ hop _ | intNeg _ hop _ _ | intCast _ hop _
+  | boolCast _ hop _ | new _ hop _ =>
+      exact (BC.EvalOp.freshBelow (γ := ⟨""⟩) hop hΩ).2
+  | binOpArith _ h1 h2 _ | binOpCmp _ h1 h2 _ | binOpBoolCmp _ h1 h2 _
+  | binOpBit _ h1 h2 _ | binOpBoolBit _ h1 h2 _ | binOpShift _ h1 h2 _ =>
+      exact (BC.EvalOp.freshBelow (γ := ⟨""⟩) h2 (BC.EvalOp.freshBelow (γ := ⟨""⟩) h1 hΩ).2).2
+  | mutBorrow _ _ _ hvp hβ hge hw _ =>
+      exact hw.allValid hΩ (.mutLoan rfl (BC.LftValid_some.mpr (hge.live hβ)) hvp)
+  | resBorrow _ hacc hα hle _ _ hvp hvf hw _ =>
+      exact hw.allValid hΩ (.resLoan rfl (BC.LftValid_some.mpr hα)
+        (BC.LftValid_some.mpr (hle.live hα)) hvp (Call.envAccess_allValid hΩ hacc) hvf)
+  | shrBorrowFresh _ hacc hβ hge _ hw _ =>
+      exact hw.allValid hΩ (.shrLoan rfl (BC.LftValid_some.mpr (hge.live hβ))
+        (Call.envAccess_allValid hΩ hacc))
+  | shrBorrowBorrow | shrBorrowLoan | fnPtr => exact hΩ
+
+/-- Single-step assignment realization from unpacked BC premises at a fixed rvalue choice. -/
+theorem assign_sim_realization_step_of_namespace
     {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    {τ_rv : BC.Ty} {Ω_r₁ : BC.Env} {τ_dest : BC.Ty} {π_dest : BC.Path} {Ω_r₂ : BC.Env}
     {P : Env → Prop} {ν : SymbolicId → SymbolicId} {Q : Value → Env → Prop}
     (hinj : Function.Injective ν)
-    (hchoose : ∀ {Ω rv τ Ω_r'},
-      BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (rvalueWithSymbolicIds ν rv) τ Ω_r' →
-      RvalueFnArgsSymbolFree rv →
-      Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Env.HeldPinned Γ [v] Ω' ∧ Q v Ω' ∧
-        Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = τ ∧
-        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv)
+    (hchoose : (∃ Ω' v, EvalRv D Δ Γ Ω rv₀ v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      Env.HeldPinned Γ [v] Ω' ∧ Q v Ω' ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r₁ ∧ v.toBCWithSymbolicIds ν = τ_rv ∧
+      P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv₀)
     (hpin2 : ∀ {Ω₁ : Env} {v_rv : Value} {i : Nat} {root out v_dest : Value} {Pi : PathElems},
       Env.SimInvariant D Δ Γ [v_rv] Ω₁ → Q v_rv Ω₁ → Ω₁.lookup i = some root →
       Read root Pi v_dest → Write root Pi v_rv out →
@@ -711,224 +789,223 @@ theorem assign_sim_realization_core_of_namespace
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
-    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
-    Env.SimInvariant D Δ Γ [] Ω →
-    ∀ Out, BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
-      (statementWithSymbolicIds ν s) Out → P Ω →
-      (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
-        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
-        BC.Outcome.state .unit Γ (Ω'.toBCWithSymbolicIds ν) ∈ Out ∧ P Ω') ∨
-        EvalStmt D Δ Γ Ω n s .abort := by
-  intro hinv Out hbc hP
+    (hs : s = .assign p₀ rv₀) (hD : D.WellFormed)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hrv : BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (rvalueWithSymbolicIds ν rv₀) τ_rv Ω_r₁)
+    (hacc : BC.Env.PlaceProj Γ Ω_r₁ p₀ .mut τ_dest π_dest)
+    (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
+    (hcompat : BC.Compat D τ_rv τ_dest)
+    (hwr : BC.Env.Write Ω_r₁ π_dest τ_rv Ω_r₂)
+    (hup_out : ∀ c ∈ Ω.upConstraints, ∀ γ, BC.LftLe Γ (some c.longer) (some γ) →
+      ∀ x τ', (x, τ') ∈ Ω_r₂.bindings → γ ∉ τ'.lifetimes) :
+    (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
+      Env.SimInvariant D Δ Γ [] Ω' ∧
+      Ω'.upConstraints = Ω.upConstraints ∧
+      (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
+      (∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) ∧
+      Ω'.toBCWithSymbolicIds ν = Ω_r₂ ∧ P Ω') ∨
+      EvalStmt D Δ Γ Ω n s .abort := by
   by_cases habort : EvalRvAbort D Δ Γ Ω rv₀
   · exact Or.inr (.assignAbort hs habort rfl)
   refine Or.inl ?_
-  have hs_bc : statementWithSymbolicIds ν s = .assign p₀ (rvalueWithSymbolicIds ν rv₀) := by
-    simp only [hs, statementWithSymbolicIds]
-  cases hbc with
-  | switchSymbolic hs' => exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @abort _ _ _ _ hs' _ => exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @nop _ _ _ _ hs' _ => exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @«return» _ _ _ _ hs' _ => exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @«break» _ _ _ _ _ hs' _ => exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @«continue» _ _ _ _ _ hs' _ => exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @free _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @switch _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | matchCons hs' _ _ _ _ =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | matchAdt hs' _ _ _ _ _ _ _ =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | matchVariants hs' _ _ _ _ _ _ _ =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @loop _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | call hs' =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | callPtr hs' =>
-      exact absurd (hs_bc.symm.trans hs') (by simp)
-  | @assign _ _ _ _ p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
-      hs' hrv hacc hdrop hcompat hwr hOut =>
-      have he := hs_bc.symm.trans hs'
-      injection he with hp hrv_eq
-      subst p
-      subst rv
-      subst hOut
-      obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hheld₁, hQ₁, hΩ₁, hto_rv, hP₁⟩ :=
-        (hchoose hrv hsym hinv hP).resolve_right habort
-      rw [← hΩ₁] at hacc hwr
-      obtain ⟨τ_dest₀, Ω_r₀, hacc, hdrop, hcompat, hwr, hback⟩ :=
-        assign_destination_of_namespace hinj hinv₁ hto_rv hacc hdrop hcompat hwr
-      have hto_rv₀ : v_rv.toBC = v_rv.toBC := rfl
-      have hcore₁ := hinv₁.core
-      have hvf₁ := hinv₁.varFrozen
-      have hclosed₁ :
-          Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
-      obtain ⟨hwf₁, hanon₁, hfrozen₁, hanch₁⟩ := hcore₁
-      replace hfrozen₁ := hfrozen₁.stored
-      replace hanch₁ := hanch₁.stored
-      obtain ⟨i, Pi⟩ := π_dest
-      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
-        access_toBC_mut_held_supported (held := [v_rv]) hwf₁ hinv₁.hiddenWf
-          (Env.ClosedCycles.tail_consAnon hclosed₁) hacc
-      have hfindOut := hpl.findVarPos_of_closed (Env.ClosedCycles.tail_consAnon hclosed₁)
-      cases hpl with
-      | base hfind hlook_dest hpe =>
-          rename_i rootPos root
-          have hpos := Option.some.inj (hfind.symm.trans hfindOut)
-          change rootPos = i_l at hpos
-          subst rootPos
-          have hread_dest := place_mut_read hmut hlook_dest
-          have hvisDest : Ω₁.VisiblePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=
-            Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi)
-          have hcurDest := Env.lt_curFrame_length_of_findVarPos hfind
-          have hlookHeld :
-              (Env.consAnon v_rv Ω₁).lookup (i_l + 1) =
-                some _ :=
-            (consAnon_lookup_succ v_rv Ω₁ i_l).trans
-              hlook_dest
-          have hreadHeld :
-              EnvRead (Env.consAnonList [v_rv] Ω₁)
-                ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest := by
-            change EnvRead (Env.consAnon v_rv Ω₁)
-              ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest
-            exact EnvRead.base hlookHeld hread_dest.toRead
-          -- A `.mut` place never enters a shared loan, so the accessed value is
-          -- well formed at the *ambient* index `∅`, not merely at some index;
-          -- `Forgettable.of_toBC` ties the two indices, and `hdrop` is at `∅`.
-          have hwf_dest : v_dest.WellFormed D Δ
-              (Env.hctx Γ (Env.consAnonList [v_rv] Ω₁)) ∅ := by
-            obtain ⟨p, hget, hvalue⟩ :=
-              Option.map_eq_some_iff.mp hlook_dest
-            have hrootWf := hwf₁.bindingsWf p (by
-              simp only [Env.consAnonList, Env.consAnon,
-                Env.bindings_cons_binding, List.mem_cons]
-              exact Or.inr (List.mem_of_getElem? hget))
-            rw [hvalue] at hrootWf
-            exact hrootWf.mutRead hread_dest
-          have hvis_dest := BC.EnvAccess.not_mem_hidden hinv₁.hiddenWf hacc
-          have hforget_dest :
-              Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v_rv] Ω₁)) ∅ false v_dest :=
-            Forgettable.of_toBC_hctx hD hwf_dest (hwf₁.allLive_read hreadHeld)
-              hvis_dest hto_dest hdrop (hreadHeld.hiddenLive_hctx Γ)
-              (hreadHeld.anchorsDead_of_hiddenWf hinv₁.hiddenWf
-                (BC.PathElems.bot_not_mem_toLLBCA Pi))
-          have hover_dest := hinv₁.overwritable_held_place_hctx
-            (.base hfind hlook_dest hpe) hforget_dest
-          have hcompat_l : Compat D v_rv v_dest := by
-            simpa only [Compat, hto_dest] using hcompat
-          obtain ⟨Ω₂, hwl⟩ :=
-            writeExists_of_place
-              (.base hfind hlook_dest hpe) v_rv
-          have hΩ₂ :=
-            envWrite_toBC
-              (.base hfind hlook_dest hpe)
-              hacc hwl hwr hto_rv₀
-              hclosed₁.tail_consAnon hmut hup
-          obtain ⟨Ω_b, hbot⟩ :=
-            writeExists_of_place
-              (.base hfind hlook_dest hpe)
-              (.bot none τ_dest₀)
-          have hbotHeld :=
-            hbot.consAnonList (held := [v_rv])
-          have hwfMoved :
-              Env.WellFormedAndLive D Δ Γ
-                (Env.consAnon v_dest
-                  (Env.consAnon v_rv Ω_b)) := by
-            change WellFormedVal D Δ Γ v_dest
-              (Env.consAnonList [v_rv] Ω_b)
-            exact wf_move_relocate hwf₁
-              hto_dest (BC.Compat.refl) (hto_dest ▸ (hwf_dest.weak hD).toBCWF) hbotHeld
-              (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
-              (hmut.consAnonList (held := [v_rv]))
-              (BC.PathElems.bot_not_mem_toLLBCA Pi)
-          have hwfSwapped := hwfMoved.swap_heads
-          cases hwl with
-          | @base old_new out_new hlook_new
-              hwrite_new hΩ₂ =>
-              have hrootNew :=
+  obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hheld₁, hQ₁, hΩ₁, hto_rv, hP₁⟩ :=
+    hchoose.resolve_right habort
+  rw [← hΩ₁] at hacc hwr
+  obtain ⟨τ_dest₀, Ω_r₀, hacc, hdrop, hcompat, hwr, hback⟩ :=
+    assign_destination_of_namespace hinj hinv₁ hto_rv hacc hdrop hcompat hwr
+  have hto_rv₀ : v_rv.toBC = v_rv.toBC := rfl
+  have hcore₁ := hinv₁.core
+  have hvf₁ := hinv₁.varFrozen
+  have hclosed₁ :
+      Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
+  obtain ⟨hwf₁, hanon₁, hfrozen₁, hanch₁⟩ := hcore₁
+  replace hfrozen₁ := hfrozen₁.stored
+  replace hanch₁ := hanch₁.stored
+  obtain ⟨i, Pi⟩ := π_dest
+  obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
+    access_toBC_mut_held_supported (held := [v_rv]) hwf₁ hinv₁.hiddenWf
+      (Env.ClosedCycles.tail_consAnon hclosed₁) hacc
+  have hfindOut := hpl.findVarPos_of_closed (Env.ClosedCycles.tail_consAnon hclosed₁)
+  cases hpl with
+  | base hfind hlook_dest hpe =>
+      rename_i rootPos root
+      have hpos := Option.some.inj (hfind.symm.trans hfindOut)
+      change rootPos = i_l at hpos
+      subst rootPos
+      have hread_dest := place_mut_read hmut hlook_dest
+      have hvisDest : Ω₁.VisiblePath ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=
+        Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi)
+      have hcurDest := Env.lt_curFrame_length_of_findVarPos hfind
+      have hlookHeld :
+          (Env.consAnon v_rv Ω₁).lookup (i_l + 1) =
+            some _ :=
+        (consAnon_lookup_succ v_rv Ω₁ i_l).trans
+          hlook_dest
+      have hreadHeld :
+          EnvRead (Env.consAnonList [v_rv] Ω₁)
+            ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest := by
+        change EnvRead (Env.consAnon v_rv Ω₁)
+          ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest
+        exact EnvRead.base hlookHeld hread_dest.toRead
+      -- A `.mut` place never enters a shared loan, so the accessed value is
+      -- well formed at the *ambient* index `∅`, not merely at some index;
+      -- `Forgettable.of_toBC` ties the two indices, and `hdrop` is at `∅`.
+      have hwf_dest : v_dest.WellFormed D Δ
+          (Env.hctx Γ (Env.consAnonList [v_rv] Ω₁)) ∅ := by
+        obtain ⟨p, hget, hvalue⟩ :=
+          Option.map_eq_some_iff.mp hlook_dest
+        have hrootWf := hwf₁.bindingsWf p (by
+          simp only [Env.consAnonList, Env.consAnon,
+            Env.bindings_cons_binding, List.mem_cons]
+          exact Or.inr (List.mem_of_getElem? hget))
+        rw [hvalue] at hrootWf
+        exact hrootWf.mutRead hread_dest
+      have hvis_dest := BC.EnvAccess.not_mem_hidden hinv₁.hiddenWf hacc
+      have hforget_dest :
+          Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v_rv] Ω₁)) ∅ false v_dest :=
+        Forgettable.of_toBC_hctx hD hwf_dest (hwf₁.allLive_read hreadHeld)
+          hvis_dest hto_dest hdrop (hreadHeld.hiddenLive_hctx Γ)
+          (hreadHeld.anchorsDead_of_hiddenWf hinv₁.hiddenWf
+            (BC.PathElems.bot_not_mem_toLLBCA Pi))
+      have hover_dest := hinv₁.overwritable_held_place_hctx
+        (.base hfind hlook_dest hpe) hforget_dest
+      have hcompat_l : Compat D v_rv v_dest := by
+        simpa only [Compat, hto_dest] using hcompat
+      obtain ⟨Ω₂, hwl⟩ :=
+        writeExists_of_place
+          (.base hfind hlook_dest hpe) v_rv
+      have hΩ₂ :=
+        envWrite_toBC
+          (.base hfind hlook_dest hpe)
+          hacc hwl hwr hto_rv₀
+          hclosed₁.tail_consAnon hmut hup
+      obtain ⟨Ω_b, hbot⟩ :=
+        writeExists_of_place
+          (.base hfind hlook_dest hpe)
+          (.bot none τ_dest₀)
+      have hbotHeld :=
+        hbot.consAnonList (held := [v_rv])
+      have hwfMoved :
+          Env.WellFormedAndLive D Δ Γ
+            (Env.consAnon v_dest
+              (Env.consAnon v_rv Ω_b)) := by
+        change WellFormedVal D Δ Γ v_dest
+          (Env.consAnonList [v_rv] Ω_b)
+        exact wf_move_relocate hwf₁
+          hto_dest (BC.Compat.refl) (hto_dest ▸ (hwf_dest.weak hD).toBCWF) hbotHeld
+          (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
+          (hmut.consAnonList (held := [v_rv]))
+          (BC.PathElems.bot_not_mem_toLLBCA Pi)
+      have hwfSwapped := hwfMoved.swap_heads
+      cases hwl with
+      | @base old_new out_new hlook_new
+          hwrite_new hΩ₂ =>
+          have hrootNew :=
+            Option.some.inj
+              (hlook_dest.symm.trans hlook_new)
+          subst hrootNew
+          cases hbot with
+          | @base old_bot out_bot hlook_bot
+              hwrite_bot hΩ_b =>
+              have hrootBot :=
                 Option.some.inj
-                  (hlook_dest.symm.trans hlook_new)
-              subst hrootNew
-              cases hbot with
-              | @base old_bot out_bot hlook_bot
-                  hwrite_bot hΩ_b =>
-                  have hrootBot :=
-                    Option.some.inj
-                      (hlook_dest.symm.trans hlook_bot)
-                  subst hrootBot
-                  subst hΩ₂
-                  subst hΩ_b
-                  have hreadNew :
-                      MutRead out_new (BC.PathElems.toLLBCA Pi) v_rv :=
-                    hread_dest.write_new hwrite_new
-                  have hlookNew :
+                  (hlook_dest.symm.trans hlook_bot)
+              subst hrootBot
+              subst hΩ₂
+              subst hΩ_b
+              have hreadNew :
+                  MutRead out_new (BC.PathElems.toLLBCA Pi) v_rv :=
+                hread_dest.write_new hwrite_new
+              have hlookNew :
+                  (Env.consAnon v_dest
+                    (Ω₁.update i_l out_new)).lookup
+                      (i_l + 1) = some out_new :=
+                (consAnon_lookup_succ v_dest
+                  (Ω₁.update i_l out_new) i_l).trans
+                  (Env.lookup_update_self hlook_dest)
+              have hwriteRestore :
+                  Write out_new (BC.PathElems.toLLBCA Pi)
+                    (.bot none τ_dest₀) out_bot :=
+                hwrite_new.replace hwrite_bot
+              have hrestore :
+                  EnvWrite
+                    (Env.consAnon v_dest
+                      (Ω₁.update i_l out_new))
+                    ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩
+                    (.bot none τ_dest₀)
+                    (Env.consAnon v_dest
+                      (Ω₁.update i_l out_bot)) := by
+                exact EnvWrite.base hlookNew
+                  hwriteRestore
+                  (calc
+                    Env.consAnon v_dest
+                        (Ω₁.update i_l out_bot) =
+                      Env.consAnon v_dest
+                        ((Ω₁.update i_l out_new).update
+                          i_l out_bot) := by
+                            rw [Env.update_override]
+                    _ =
                       (Env.consAnon v_dest
-                        (Ω₁.update i_l out_new)).lookup
-                          (i_l + 1) = some out_new :=
-                    (consAnon_lookup_succ v_dest
-                      (Ω₁.update i_l out_new) i_l).trans
-                      (Env.lookup_update_self hlook_dest)
-                  have hwriteRestore :
-                      Write out_new (BC.PathElems.toLLBCA Pi)
-                        (.bot none τ_dest₀) out_bot :=
-                    hwrite_new.replace hwrite_bot
-                  have hrestore :
-                      EnvWrite
-                        (Env.consAnon v_dest
-                          (Ω₁.update i_l out_new))
-                        ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩
-                        (.bot none τ_dest₀)
-                        (Env.consAnon v_dest
-                          (Ω₁.update i_l out_bot)) := by
-                    exact EnvWrite.base hlookNew
-                      hwriteRestore
-                      (calc
-                        Env.consAnon v_dest
-                            (Ω₁.update i_l out_bot) =
-                          Env.consAnon v_dest
-                            ((Ω₁.update i_l out_new).update
-                              i_l out_bot) := by
-                                rw [Env.update_override]
-                        _ =
-                          (Env.consAnon v_dest
-                            (Ω₁.update i_l out_new)).update
-                              (i_l + 1) out_bot :=
-                          (update_consAnon v_dest
-                            (Ω₁.update i_l out_new)
-                            i_l out_bot).symm)
-                  have hwfRestored :=
-                    wf_move_restore hwfSwapped hlookNew
-                      hreadNew hto_rv₀
-                      (BC.Compat.toShape hcompat).symm
-                      hrestore (BC.PathElems.bot_not_mem_toLLBCA Pi)
-                      (Value.UnfoldedPath.write hwrite_new
-                        (hup _ hlook_dest))
-                  have hPOut := hfinish hinv₁ hP₁
-                    (.base hfind hlook_dest hpe)
-                    (EnvWrite.base hlook_new hwrite_new rfl)
-                  have hmem : BC.Outcome.state .unit Γ
-                      (((Ω₁.update i_l out_new).pushAnon v_dest).toBCWithSymbolicIds ν) ∈
-                      ({BC.Outcome.state .unit Γ Ω_r₂} : Set BC.Outcome) := by
-                    simp only [Set.mem_singleton_iff, BC.Outcome.state.injEq, true_and]
-                    change ((Ω₁.update i_l out_new).pushAnon v_dest).toBC.substSymbolicIds ν =
-                      Ω_r₂
-                    have hraw : ((Ω₁.update i_l out_new).pushAnon v_dest).toBC = Ω_r₀ := by
-                      simpa using hΩ₂
-                    rw [hraw]
-                    exact hback
-                  refine ⟨
-                    (Ω₁.update i_l out_new).pushAnon v_dest,
-                    EvalStmt.assign hs hrv_l
-                      (.base hfind hlook_dest hpe)
-                      (hforget_dest.mono (Env.hctx_le_hctx _ _) fun η _ hη =>
-                        (Env.hctx_live_iff _ _ η).mpr
-                          ((BC.LftCtx.extend_nil_live _ _ η).mpr ((Env.hctx_live_mem_iff _ _ η).mp hη)))
-                      hover_dest hcompat_l
-                      (EnvWrite.base hlook_new hwrite_new rfl)
-                      rfl rfl,
-                    ⟨?_, ν, hinj, hmem⟩, hmem, hPOut⟩
+                        (Ω₁.update i_l out_new)).update
+                          (i_l + 1) out_bot :=
+                      (update_consAnon v_dest
+                        (Ω₁.update i_l out_new)
+                        i_l out_bot).symm)
+              have hwfRestored :=
+                wf_move_restore hwfSwapped hlookNew
+                  hreadNew hto_rv₀
+                  (BC.Compat.toShape hcompat).symm
+                  hrestore (BC.PathElems.bot_not_mem_toLLBCA Pi)
+                  (Value.UnfoldedPath.write hwrite_new
+                    (hup _ hlook_dest))
+              have hPOut := hfinish hinv₁ hP₁
+                (.base hfind hlook_dest hpe)
+                (EnvWrite.base hlook_new hwrite_new rfl)
+              have hfinal_bc :
+                  ((Ω₁.update i_l out_new).pushAnon v_dest).toBCWithSymbolicIds ν = Ω_r₂ := by
+                change ((Ω₁.update i_l out_new).pushAnon v_dest).toBC.substSymbolicIds ν = Ω_r₂
+                have hraw : ((Ω₁.update i_l out_new).pushAnon v_dest).toBC = Ω_r₀ := by
+                  simpa using hΩ₂
+                rw [hraw]
+                exact hback
+              refine ⟨
+                (Ω₁.update i_l out_new).pushAnon v_dest,
+                EvalStmt.assign hs hrv_l
+                  (.base hfind hlook_dest hpe)
+                  (hforget_dest.mono (Env.hctx_le_hctx _ _) fun η _ hη =>
+                    (Env.hctx_live_iff _ _ η).mpr
+                      ((BC.LftCtx.extend_nil_live _ _ η).mpr ((Env.hctx_live_mem_iff _ _ η).mp hη)))
+                  hover_dest hcompat_l
+                  (EnvWrite.base hlook_new hwrite_new rfl)
+                  rfl rfl,
+                ?_,
+                by
+                  have h1 : Ω₁.upConstraints = Ω.upConstraints := EvalRv.upConstraints_eq hrv_l
+                  simpa [Env.pushAnon, Env.consAnon] using h1,
+                by
+                  intro a ha
+                  have hhidSwap := Env.mem_hidden_swap hlook_dest hread_dest.toRead hwrite_new
+                  have ha₁ : a ∈ (Env.consAnon v_rv Ω₁).hidden :=
+                    (hhidSwap a).mp (by simpa [Env.hidden_pushAnon, Env.hidden_consAnon] using ha)
+                  exact Call.EvalRv.hidden_mem hinv.core.wellFormedAndLive.toWellFormed
+                    hinv.closedCycles hrv_l a ha₁,
+                by
+                  have hA₁ : ∀ q ∈ (Env.consAnon v_rv Ω₁).anchors, q ∈ Ω.anchors :=
+                    Env.anchors_sub_of_folds_m262B
+                      (by simpa only [Env.consAnonList] using hinv₁.hiddenWf.1)
+                      (Call.EvalRv.folds_mem hinv.core.wellFormedAndLive.toWellFormed
+                        hinv.closedCycles hrv_l)
+                      (Call.EvalRv.hidden_mem hinv.core.wellFormedAndLive.toWellFormed
+                        hinv.closedCycles hrv_l)
+                  intro q hq
+                  apply hA₁ q
+                  have hperm := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                  simp only [Env.anchors, Env.folds_consAnon]
+                  exact (hperm.flatMap_right _).mem_iff.mp (by
+                    simpa only [Env.anchors, Env.folds, Env.bindings_pushAnon,
+                      List.flatMap_cons] using hq),
+                hfinal_bc, hPOut⟩
+              ·
                   have hhidSwap := Env.mem_hidden_swap hlook_dest hread_dest.toRead hwrite_new
                   have hW : Env.hctx Γ ((Ω₁.update i_l out_new).pushAnon v_dest) =
                       Env.hctx Γ (Env.consAnon v_rv Ω₁) :=
@@ -1067,7 +1144,7 @@ theorem assign_sim_realization_core_of_namespace
                           hread_dest.toRead, hvd⟩)
                         (.inl ⟨0, .anon, v_rv, [], by simp [Env.bindings_consAnon], .base rfl rfl,
                           Value.visibleAlong_nil _⟩)
-                    exact hinv₁.fksViewHidUnprot.of_corr_m208A hinv₁.hiddenPinned hHs hAs hc
+                    exact hinv₁.fksViewHidUnprot.of_corr_m208A hinv₁.hiddenPinned hinv₁.hiddenWf hHs hAs hc
                   /- `outer_unexposed` (round m248B, R2 of `reports/bc3-wI-m238.md`): the store
                      writes in the current frame; frames below and anchor pairs kept. -/
                   have houT : Env.MembersUnexposed_m210C D Γ
@@ -1110,6 +1187,10 @@ theorem assign_sim_realization_core_of_namespace
                         have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
                         simp only [Env.anchors, Env.folds_consAnon, Env.consAnonList]
                         exact (h.flatMap_right _).mem_iff))
+                    (hpin2V := by
+                      simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using
+                        hinv₁.curHiddenPinned2V.assign hinv₁.heldHiddenPinned2V hlook_dest
+                          hread_dest.toRead hwrite_new)
                     (hvf := by
                     have hvf₀ : Env.VarPayloadsFrozen Γ Ω₁ := hvf₁.of_consAnon
                     have hvw := hvf₀.write (EnvWrite.base hlook_new hwrite_new rfl)
@@ -1207,7 +1288,102 @@ theorem assign_sim_realization_core_of_namespace
                         rw [e2]
                         exact h.subset hf,
                       Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.assign hlook_dest
-                        hread_dest hwrite_new hvisDest hcurDest hinv₁.hiddenPinned hinv₁.fks2)⟩
+                        hread_dest hwrite_new hvisDest hcurDest hinv₁.hiddenPinned hinv₁.fks2),
+                      by
+                        have hup₁ := hinv₁.upWf
+                        have hU₁ : Ω₁.upConstraints = Ω.upConstraints := by
+                          have h1 := EvalRv.upConstraints_eq hrv_l
+                          exact h1
+                        have hU_out : (Env.consAnonList [] ((Ω₁.update i_l out_new).pushAnon v_dest)).upConstraints =
+                            Ω₁.upConstraints := by simp
+                        have hAs : ∀ p, p ∈ ((Ω₁.update i_l out_new).pushAnon v_dest).anchors ↔
+                            p ∈ (Env.consAnon v_rv Ω₁).anchors := fun p => by
+                          have h := Env.folds_swap_perm hlook_dest hread_dest.toRead hwrite_new
+                          simp only [Env.anchors, Env.folds_consAnon]
+                          exact (h.flatMap_right _).mem_iff
+                        refine ⟨fun c hc => ?_, fun c hc γ hle x v hb => ?_, fun γ hγ c hc hr => ?_⟩
+                        · have hc₁ : c ∈ (Env.consAnonList [v_rv] Ω₁).upConstraints := by
+                            simpa only [hU_out, Env.upConstraints_consAnonList] using hc
+                          exact ⟨List.mem_toFinset.mpr ((hhidSwap c.shorter).mpr
+                              (List.mem_toFinset.mp (hup₁.1 c hc₁).1)), (hup₁.1 c hc₁).2⟩
+                        · have hc₁ : c ∈ (Env.consAnonList [v_rv] Ω₁).upConstraints := by
+                            simpa only [hU_out, Env.upConstraints_consAnonList] using hc
+                          have hcΩ : c ∈ Ω.upConstraints := by
+                            simpa only [Env.upConstraints_consAnonList, hU₁] using hc₁
+                          rw [Env.consAnonList_nil] at hb
+                          rw [Env.bindings_eq_curFrame_append, List.mem_append] at hb
+                          rcases hb with hcur | hout
+                          · have hmem₂ : (x, v.toBC.substSymbolicIds ν) ∈ Ω_r₂.bindings := by
+                              rw [← hfinal_bc]
+                              simp only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds, Env.toBC,
+                                bindingsToBC, List.mem_map, List.mem_filterMap]
+                              exact ⟨(x, v.toBC), ⟨(BC.Binder.named x, v), hcur, rfl⟩, rfl⟩
+                            have hnot := hup_out c hcΩ γ hle x (v.toBC.substSymbolicIds ν) hmem₂
+                            rwa [BC.Ty.lifetimes_substSymbolicIds] at hnot
+                          · rw [← Env.outFrames_bindings] at hout
+                            have ho' : ((Ω₁.update i_l out_new).pushAnon v_dest).outFrames.bindings =
+                                (Env.consAnonList [v_rv] Ω₁).outFrames.bindings :=
+                              congrArg Env.bindings hoFE
+                            rw [ho'] at hout
+                            exact hup₁.2.1 c hc₁ γ hle x v (Env.mem_bindings_of_mem_outFrames hout)
+                        · have hc₁ : c ∈ (Env.consAnonList [v_rv] Ω₁).upConstraints := by
+                            simpa only [hU_out, Env.upConstraints_consAnonList] using hc
+                          exact hup₁.2.2 γ hγ c hc₁ (Env.reach_mono_of_anchors (Finset.Subset.refl _)
+                            (fun p hp => (hAs p).mp hp) hr)⟩
+
+theorem assign_sim_realization_core_of_namespace
+    {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
+    {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    {P : Env → Prop} {ν : SymbolicId → SymbolicId} {Q : Value → Env → Prop}
+    (hinj : Function.Injective ν)
+    (hchoose : ∀ {τ Ω_r'},
+      BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (rvalueWithSymbolicIds ν rv₀) τ Ω_r' →
+      RvalueFnArgsSymbolFree rv₀ →
+      Env.SimInvariant D Δ Γ [] Ω → P Ω →
+      (∃ Ω' v, EvalRv D Δ Γ Ω rv₀ v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+        Env.HeldPinned Γ [v] Ω' ∧ Q v Ω' ∧
+        Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = τ ∧
+        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv₀)
+    (hpin2 : ∀ {Ω₁ : Env} {v_rv : Value} {i : Nat} {root out v_dest : Value} {Pi : PathElems},
+      Env.SimInvariant D Δ Γ [v_rv] Ω₁ → Q v_rv Ω₁ → Ω₁.lookup i = some root →
+      Read root Pi v_dest → Write root Pi v_rv out →
+      Env.HiddenPinned2W Γ (Env.consAnonList [] ((Ω₁.update i out).pushAnon v_dest)))
+    (hfinish : ∀ {Ω Ω' p v old π},
+      Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
+      Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
+    Env.SimInvariant D Δ Γ [] Ω →
+    ∀ Out, BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
+      (statementWithSymbolicIds ν s) Out →
+      (∀ r Γ' Ω_r', BC.Outcome.state r Γ' Ω_r' ∈ Out →
+        ∀ c ∈ Ω.upConstraints, ∀ γ, BC.LftLe Γ (some c.longer) (some γ) →
+        ∀ x τ', (x, τ') ∈ Ω_r'.bindings → γ ∉ τ'.lifetimes) →
+      P Ω →
+      (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
+        Env.SimInvariant D Δ Γ [] Ω' ∧
+        Ω'.upConstraints = Ω.upConstraints ∧
+        (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
+        (∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) ∧
+        BC.Outcome.state .unit Γ (Ω'.toBCWithSymbolicIds ν) ∈ Out ∧ P Ω') ∨
+        EvalStmt D Δ Γ Ω n s .abort := by
+  intro hinv Out hbc hup_out hP
+  have hs_bc : statementWithSymbolicIds ν s = .assign p₀ (rvalueWithSymbolicIds ν rv₀) := by
+    simp only [hs, statementWithSymbolicIds]
+  cases hbc with
+  | switchSymbolic hs' | abort hs' | nop hs' | «return» hs' | «break» hs' | «continue» hs'
+  | free hs' | switch hs' | matchCons hs' | matchAdt hs' | matchVariants hs' | loop hs'
+  | call hs' | callPtr hs' => exact absurd (hs_bc.symm.trans hs') (by simp)
+  | @assign _ _ _ _ p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
+      hs' hrv hacc hdrop hcompat hwr hOut =>
+      have he := hs_bc.symm.trans hs'
+      injection he with hp hrv_eq
+      subst p rv hOut
+      rcases assign_sim_realization_step_of_namespace hinj (hchoose hrv hsym hinv hP)
+          hpin2 hfinish hs hD hinv hrv hacc hdrop hcompat hwr
+          (hup_out .unit Γ Ω_r₂ (Set.mem_singleton _)) with
+        ⟨Ω', he', hi', hup', hhid', hanc', hbc', hP'⟩ | habort
+      · exact Or.inl ⟨Ω', he', hi', hup', hhid', hanc', by rw [hbc']; exact Set.mem_singleton _, hP'⟩
+      · exact Or.inr habort
 
 /-- `assign_sim_realization_core_of_namespace` with clause 2 (P33) of the assigned value: the
     target's L7.2 is real (`Env.HiddenPinned2.assign`). -/
@@ -1216,23 +1392,30 @@ theorem assign_sim_realization2_of_namespace
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
     {P : Env → Prop} {ν : SymbolicId → SymbolicId}
     (hinj : Function.Injective ν)
-    (hchoose : ∀ {Ω rv τ Ω_r'},
-      BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (rvalueWithSymbolicIds ν rv) τ Ω_r' →
-      RvalueFnArgsSymbolFree rv →
+    (hchoose : ∀ {τ Ω_r'},
+      BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν) (rvalueWithSymbolicIds ν rv₀) τ Ω_r' →
+      RvalueFnArgsSymbolFree rv₀ →
       Env.SimInvariant D Δ Γ [] Ω → P Ω →
-      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+      (∃ Ω' v, EvalRv D Δ Γ Ω rv₀ v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Env.HeldPinned Γ [v] Ω' ∧ Env.HeldPinned2 Γ [v] Ω' ∧
         Ω'.toBCWithSymbolicIds ν = Ω_r' ∧ v.toBCWithSymbolicIds ν = τ ∧
-        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv)
+        P (Env.consAnon v Ω')) ∨ EvalRvAbort D Δ Γ Ω rv₀)
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
     (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
     Env.SimInvariant D Δ Γ [] Ω →
     ∀ Out, BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds ν)
-      (statementWithSymbolicIds ν s) Out → P Ω →
+      (statementWithSymbolicIds ν s) Out →
+      (∀ r Γ' Ω_r', BC.Outcome.state r Γ' Ω_r' ∈ Out →
+        ∀ c ∈ Ω.upConstraints, ∀ γ, BC.LftLe Γ (some c.longer) (some γ) →
+        ∀ x τ', (x, τ') ∈ Ω_r'.bindings → γ ∉ τ'.lifetimes) →
+      P Ω →
       (∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
-        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧
+        Env.SimInvariant D Δ Γ [] Ω' ∧
+        Ω'.upConstraints = Ω.upConstraints ∧
+        (∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) ∧
+        (∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) ∧
         BC.Outcome.state .unit Γ (Ω'.toBCWithSymbolicIds ν) ∈ Out ∧ P Ω') ∨
         EvalStmt D Δ Γ Ω n s .abort :=
   assign_sim_realization_core_of_namespace (Q := fun v Ω' => Env.HeldPinned2 Γ [v] Ω') hinj
@@ -1240,48 +1423,118 @@ theorem assign_sim_realization2_of_namespace
     (fun hinv₁ hQ hl hr hw => Env.HiddenPinned2W.ofReal
       (Env.HiddenPinned2.assign hinv₁.hiddenPinned2.real hQ hl hr hw)) hfinish hs hsym hD
 
-/-- **`Eval-Assign` simulates.**
-
-    BC statement evaluation produces a *set* of outcomes
-    (`doc/BC/14-statements.typ`), and an assignment always succeeds with the
-    singleton `{((), Γ, Ω₂)}`; the LLBC^α rule produces the single outcome
-    `((), Γ, Ω')`, so the obligation is to land on that one BC outcome —
-    unless the rvalue is a division or remainder that aborts in LLBC^α
-    (Eval-Assign-Abort), an outcome every BC outcome set accepts.
-
-    The hypothesis `hs` pins `s` down to an assignment, and the remaining BC
-    statement rules are discharged by contradiction. The fuel index `n` is
-    irrelevant here: an assignment neither loops nor calls. -/
-theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
+/-- Single-step **`Eval-Assign` simulation** under decoupled `(Γ_bc, Γ_l)`, given both the
+    BC rvalue step in `Γ_bc` and its forward transfer in `Γ_l`. -/
+theorem assign_sim_step_decoupled {Δ : TyVarCtx} {Γ_bc Γ_l : LftCtx} {n : Nat} {Ω : Env}
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
-    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
-    StmtSim D Δ Γ n Ω s := by
-  intro ν hinj hinv Out hbc
+    {τ_rv : BC.Ty} {Ω_r₁ : BC.Env} {τ_dest : BC.Ty} {π_dest : BC.Path} {Ω_r₂ : BC.Env}
+    (η : Equiv.Perm SymbolicId)
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed)
+    (hcons : BC.LftCtx.ConservativeExt Γ_bc Γ_l) (hfrz : Γ_l.frozen = Γ_bc.frozen)
+    (hiso : Env.UpIsolated Γ_bc Γ_l Ω)
+    (hvalidη : BC.Env.ValidLifetimes Γ_bc (Ω.toBCWithSymbolicIds η))
+    (hinv : Env.SimInvariant D Δ Γ_l [] Ω)
+    (hrv_bc : BC.EvalRv D Δ.toBC Γ_bc (Ω.toBCWithSymbolicIds η) rv₀ τ_rv Ω_r₁)
+    (hrv_l : BC.EvalRv D Δ.toBC Γ_l (Ω.toBCWithSymbolicIds η) rv₀ τ_rv Ω_r₁)
+    (hacc_bc : BC.Env.PlaceProj Γ_bc Ω_r₁ p₀ .mut τ_dest π_dest)
+    (hdrop_bc : BC.Forgettable D Δ.toBC Γ_bc ∅ false τ_dest)
+    (hcompat_bc : BC.Compat D τ_rv τ_dest)
+    (hwr_bc : BC.Env.Write Ω_r₁ π_dest τ_rv Ω_r₂) :
+    ∃ out : Outcome, EvalStmt D Δ Γ_l Ω n s out ∧
+      Outcome.Sim D Δ {BC.Outcome.state .unit Γ_bc Ω_r₂} out := by
+  have hvalid₁ : BC.Env.ValidLifetimes Γ_bc Ω_r₁ := BC.EvalRv.validLifetimes hrv_bc hvalidη
+  have hτ_rv_valid : τ_rv.ValidLifetimes Γ_bc := Call.evalRv_value_allValid hD hrv_bc hvalidη
+  have hvalid₂ : BC.Env.ValidLifetimes Γ_bc Ω_r₂ := hwr_bc.allValid hvalid₁ hτ_rv_valid
+  have hΩ₁_av : ∀ z ∈ Γ_l.live \ Γ_bc.live, z ∉ Ω_r₁.lifetimes := by
+    intro z hz hm
+    obtain ⟨⟨x, τ⟩, hmem, hzτ⟩ := BC.Env.mem_lifetimes_iff.mp hm
+    exact (Finset.mem_sdiff.mp hz).2
+      (BC.Ty.allValidLifetimes_iff_lifetimes.mp (hvalid₁ x τ hmem) z hzτ)
+  obtain ⟨hacc_l, hdest_sub⟩ := hcons.placeProj_env_forward hacc_bc hΩ₁_av (fun _ hc => by cases hc)
+  rcases rvalue_sim_pinned_of_permutation η hrv_l hinv hsym (hiso.hup_r' hvalid₁) with
+    ⟨Ω₁, v_rv, hrv_ev, hinv₁, hheld₁, hheld2₁, hΩ₁_eq, hto_rv⟩ | habort
+  · have hdest_wf : τ_dest.WellFormedL D Δ.toBC :=
+      assign_target_wellFormed_of_namespace hinv₁ (hΩ₁_eq.symm ▸ hacc_l)
+    have hdest_cl : τ_dest.Closed := by
+      have hvalue := hinv₁.core.wellFormedAndLive.bindingsWf (.anon, v_rv)
+        (by simp [Env.consAnonList, Env.consAnon])
+      have hrv_cl : τ_rv.Closed := by
+        rw [← hto_rv]
+        exact BC.Ty.ClosedIn.substSymbolicIds η (hvalue.weak hD).toBC_closed
+      exact (hcompat_bc.closed_iff hD).mp hrv_cl
+    have hdrop_l : BC.Forgettable D Δ.toBC Γ_l ∅ false τ_dest :=
+      hcons.forgettable_forward hD hdest_wf hdest_cl hdrop_bc
+        (fun z hz hm => hΩ₁_av z hz (hdest_sub hm))
+        (fun _ _ hm => by simp [BC.LftSet.lifetimes] at hm)
+    rcases assign_sim_realization_step_of_namespace (Q := fun v Ω' => Env.HeldPinned2 Γ_l [v] Ω')
+        (P := fun _ => True) η.injective
+        (Or.inl ⟨Ω₁, v_rv, hrv_ev, hinv₁, hheld₁, hheld2₁, hΩ₁_eq, hto_rv, trivial⟩)
+        (fun hinv₁ hQ hl hr hw => Env.HiddenPinned2W.ofReal
+          (Env.HiddenPinned2.assign hinv₁.hiddenPinned2.real hQ hl hr hw))
+        (fun _ _ _ _ => trivial) hs hD hinv
+        (by rwa [rvalueWithSymbolicIds_eq_self]) hacc_l hdrop_l hcompat_bc hwr_bc
+        (hiso.hup_r' hvalid₂) with
+      ⟨Ω', he', hi', hup', hhid', hanc', hbc_eq, -⟩ | habort
+    · exact ⟨.state .unit Γ_l Ω', he', hi', Γ_bc, η, hcons, hfrz,
+        hiso.of_anchors_hidden hup' hhid' hanc', hbc_eq.symm ▸ hvalid₂, η.injective,
+        by rw [hbc_eq]; exact Set.mem_singleton _⟩
+    · exact ⟨.abort, habort, trivial⟩
+  · exact ⟨.abort, .assignAbort hs habort rfl, trivial⟩
+
+/-- **`Eval-Assign` simulates** under decoupled `(Γ_bc, Γ_l)`, given a BC rvalue transfer
+    `hfwd` (discharged by `ConservativeExt.evalRv_forward_nonFnPtr` for non-`fnPtr` rvalues,
+    and by identity when `Γ_l = Γ_bc`). -/
+theorem assign_sim_of_evalRv_forward {Δ : TyVarCtx} {Γ_bc Γ_l : LftCtx} {n : Nat} {Ω : Env}
+    {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed)
+    (hfwd : ∀ {Ω_bc τ Ω_bc'},
+      BC.EvalRv D Δ.toBC Γ_bc Ω_bc rv₀ τ Ω_bc' →
+      (∀ z ∈ Γ_l.live \ Γ_bc.live, z ∉ Ω_bc.lifetimes) →
+      BC.EvalRv D Δ.toBC Γ_l Ω_bc rv₀ τ Ω_bc') :
+    StmtSim D Δ Γ_bc Γ_l n Ω s := by
+  intro ν hinj hcons hfrz hiso hvalid_bc hinv Out hbc
   obtain ⟨η, hη⟩ := exists_namespace_permutation hinj Ω.symbolicIds
   have hinput : Ω.toBCWithSymbolicIds η = Ω.toBCWithSymbolicIds ν :=
     Ω.toBCWithSymbolicIds_congr_of_symbolicIds hη
-  have hbcη : BC.EvalStmt D Δ.toBC Γ (Ω.toBCWithSymbolicIds η)
-      (statementWithSymbolicIds η s) Out := by
-    simpa only [hs, hinput, statementWithSymbolicIds, rvalueWithSymbolicIds_eq_self] using hbc
-  have hchoose : ∀ {Ω rv τ Ω_r'},
-      BC.EvalRv D Δ.toBC Γ (Ω.toBCWithSymbolicIds η) (rvalueWithSymbolicIds η rv) τ Ω_r' →
-      RvalueFnArgsSymbolFree rv →
-      Env.SimInvariant D Δ Γ [] Ω → True →
-      (∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Env.HeldPinned Γ [v] Ω' ∧ Env.HeldPinned2 Γ [v] Ω' ∧
-        Ω'.toBCWithSymbolicIds η = Ω_r' ∧ v.toBCWithSymbolicIds η = τ ∧ True) ∨
-        EvalRvAbort D Δ Γ Ω rv := by
-    intro Ω rv τ Ω_r' hb hsymrv hi hp
-    rw [rvalueWithSymbolicIds_eq_self] at hb
-    rcases rvalue_sim_pinned_of_permutation η hb hi hsymrv with
-      ⟨Ω', v, he, hi', hheld, hheld2, hb', ht⟩ | habort
-    · exact Or.inl ⟨Ω', v, he, hi', hheld, hheld2, hb', ht, trivial⟩
-    · exact Or.inr habort
-  rcases assign_sim_realization2_of_namespace
-    (P := fun _ => True) η.injective hchoose (fun _ _ _ _ => trivial)
-    hs hsym hD hinv Out hbcη trivial with ⟨Ω', he, hi, hm, hp⟩ | habort
-  · exact ⟨_, he, hi⟩
-  · exact ⟨.abort, habort, trivial⟩
+  have hvalidη : BC.Env.ValidLifetimes Γ_bc (Ω.toBCWithSymbolicIds η) := hinput.symm ▸ hvalid_bc
+  have hΩ_av : ∀ z ∈ Γ_l.live \ Γ_bc.live, z ∉ (Ω.toBCWithSymbolicIds η).lifetimes := by
+    intro z hz hm
+    obtain ⟨⟨x, τ⟩, hmem, hzτ⟩ := BC.Env.mem_lifetimes_iff.mp hm
+    exact (Finset.mem_sdiff.mp hz).2
+      (BC.Ty.allValidLifetimes_iff_lifetimes.mp (hvalidη x τ hmem) z hzτ)
+  have hs_bc : statementWithSymbolicIds ν s = .assign p₀ (rvalueWithSymbolicIds ν rv₀) := by
+    simp only [hs, statementWithSymbolicIds]
+  cases hbc with
+  | assign hseq hrv_bc hacc_bc hdrop_bc hcompat_bc hwr_bc hOut =>
+      have hpr := hs_bc.symm.trans hseq
+      injection hpr with hp0 hrv0
+      subst hp0
+      rw [rvalueWithSymbolicIds_eq_self] at hrv0
+      subst hrv0 hOut
+      rw [← hinput] at hrv_bc
+      exact assign_sim_step_decoupled η hs hsym hD hcons hfrz hiso hvalidη hinv
+        hrv_bc (hfwd hrv_bc hΩ_av) hacc_bc hdrop_bc hcompat_bc hwr_bc
+  | abort hs' | nop hs' | «return» hs' | «break» hs' | «continue» hs' | free hs'
+  | switch hs' | switchSymbolic hs' | matchCons hs' | matchAdt hs' | matchVariants hs'
+  | loop hs' | call hs' | callPtr hs' => exact absurd (hs_bc.symm.trans hs') (by simp)
+
+/-- **`Eval-Assign` simulates** for every non-`fnPtr` rvalue under decoupled `(Γ_bc, Γ_l)`. -/
+theorem assign_sim_nonFnPtr {Δ : TyVarCtx} {Γ_bc Γ_l : LftCtx} {n : Nat} {Ω : Env}
+    {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed)
+    (hnon : ∀ f k αs τs, rv₀ ≠ .fnPtr f k αs τs) :
+    StmtSim D Δ Γ_bc Γ_l n Ω s := by
+  intro ν hinj hcons hfrz hiso hvalid_bc hinv Out hbc
+  exact assign_sim_of_evalRv_forward hs hsym hD
+    (fun hrv hΩ => hcons.evalRv_forward_nonFnPtr hrv hnon hΩ)
+    ν hinj hcons hfrz hiso hvalid_bc hinv Out hbc
+
+/-- **`Eval-Assign` simulates** for any rvalue when `Γ_bc = Γ_l`. -/
+theorem assign_sim_same_ctx {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
+    {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    (hs : s = .assign p₀ rv₀) (hsym : RvalueFnArgsSymbolFree rv₀) (hD : D.WellFormed) :
+    StmtSim D Δ Γ Γ n Ω s :=
+  assign_sim_of_evalRv_forward hs hsym hD (fun hrv _ => hrv)
 
 end BorrowCheck.LLBCA
 

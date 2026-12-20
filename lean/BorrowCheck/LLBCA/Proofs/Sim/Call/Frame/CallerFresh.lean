@@ -531,10 +531,10 @@ theorem Env.AvoidsViewB.toView {a : Lifetime} {Ω : Env} (h : Ω.AvoidsViewB a) 
     `reports/bc3-wC-m300.md`): for the sets of lifetimes FRESH at the call
     (`Env.FreshAtCall_m304A`: also named by no fold header of a named binding of `Ω`), the only
     sets the one consumer (`CallPtr`, `F = {γ}`, `γ` fresh) instantiates. -/
-def CallerFreshFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
-    Prop :=
+def CallerFreshFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (Γ' : BC.LftCtx) (Ω' : Env) (u : Value) : Prop :=
   ∀ F : Finset Lifetime, F ⊆ Γ.live → Disjoint F Γ.frozen →
-    (∀ a ∈ F, Env.FreshAtCall_m304A a Ω) → u.FreshCovered D Δ (Env.hctx Γ Ω') F
+    (∀ a ∈ F, Env.FreshAtCall_m304A a Ω) → u.FreshCovered D Δ (Env.hctx Γ' Ω') F
 
 end BorrowCheck.LLBCA.Call
 

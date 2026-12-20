@@ -111,7 +111,7 @@ private theorem read_leaf {v w : Value} {P : PathElems}
 
 private theorem head_read_cases {x : String} {v w : Value} {Ω : Env} {π : Path}
     (hleaf : ∀ e, v.childAt e = none)
-    (h : EnvRead ⟨.binding (.named x) v :: Ω.elems⟩ π w) :
+    (h : EnvRead ⟨.binding (.named x) v :: Ω.elems, Ω.upConstraints⟩ π w) :
     (π = ⟨0, []⟩ ∧ w = v) ∨
       ∃ i, π = ⟨i + 1, π.projs⟩ ∧ EnvRead Ω ⟨i, π.projs⟩ w := by
   obtain ⟨i, P⟩ := π
@@ -130,8 +130,8 @@ private theorem head_read_cases {x : String} {v w : Value} {Ω : Env} {π : Path
 private theorem head_read_transfer {x : String} {v v' w : Value}
     {Ω : Env} {π : Path} (hleaf : ∀ e, v.childAt e = none)
     (hne : w ≠ v)
-    (h : EnvRead ⟨.binding (.named x) v :: Ω.elems⟩ π w) :
-    EnvRead ⟨.binding (.named x) v' :: Ω.elems⟩ π w := by
+    (h : EnvRead ⟨.binding (.named x) v :: Ω.elems, Ω.upConstraints⟩ π w) :
+    EnvRead ⟨.binding (.named x) v' :: Ω.elems, Ω.upConstraints⟩ π w := by
   rcases head_read_cases hleaf h with ⟨hp, hw⟩ | ⟨i, hp, hr⟩
   · exact (hne hw).elim
   · cases hr with
@@ -141,10 +141,10 @@ private theorem head_read_transfer {x : String} {v v' w : Value}
 
 private theorem head_symbol_origin {x : String} {lv lv' : Literal}
     {s t : SymbolicId} {vis : Bool} {Ω : Env} {π : Path}
-    (h : EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ π
+    (h : EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ π
       (.lit (some (s, vis)) lv')) :
     (s = t ∧ lv' = lv) ∨
-      EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ π
+      EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ π
         (.lit (some (s, vis)) lv') := by
   rcases head_read_cases (fun e => by simp [Value.childAt]) h with
     ⟨hp, he⟩ | ⟨i, hp, hr⟩
@@ -158,25 +158,25 @@ private theorem head_symbol_origin {x : String} {lv lv' : Literal}
 private theorem freshSymbolic_head_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {x : String} {lv : Literal} {Ω : Env} {t : SymbolicId}
     (hwf : Env.WellFormedAndLive D Δ Γ
-      ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩)
-    (ht : t ∉ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).symbolicIds) :
+      ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩)
+    (ht : t ∉ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints).symbolicIds) :
     Env.WellFormedAndLive D Δ Γ
-      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ := by
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ := by
   have back {π : Path} {v : Value} (hne : v ≠ .lit (some (t, true)) lv)
-      (hr : EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ π v) :
-      EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ π v :=
+      (hr : EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ π v) :
+      EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ π v :=
     head_read_transfer (fun e => by simp [Value.childAt]) hne hr
   have forward {π : Path} {v : Value} (hne : v ≠ .lit none lv)
-      (hr : EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ π v) :
-      EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ π v :=
+      (hr : EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ π v) :
+      EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ π v :=
     head_read_transfer (fun e => by simp [Value.childAt]) hne hr
   have noSymbol {π : Path} {lv' : Literal} {vis : Bool}
-      (hr : EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ π
+      (hr : EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ π
         (.lit (some (t, vis)) lv')) : False :=
     ht (hr.symbolicIds_subset (by simp [Value.symbolicIds]))
-  have hhid := (show (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)).hidden = (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).hidden from by simp [Env.hidden, Env.bindings, Value.hidden])
-  have hW : Env.hctx Γ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)) =
-      Env.hctx Γ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)) :=
+  have hhid := (show (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems) Ω.upConstraints).hidden = (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints).hidden from by simp [Env.hidden, Env.bindings, Value.hidden])
+  have hW : Env.hctx Γ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems) Ω.upConstraints) =
+      Env.hctx Γ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints) :=
     id (Env.hctx_eq_of_folds (by simp [Env.folds, Env.bindings, Value.folds]))
   refine {
     declsWf := hwf.declsWf
@@ -294,31 +294,37 @@ private theorem Env.selfrefFields_retag {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
 theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {x : String} {lv : Literal} {Ω : Env} {t : SymbolicId}
     (hinv : Env.SimInvariant D Δ Γ []
-      ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩)
-    (ht : t ∉ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).symbolicIds) :
+      ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩)
+    (ht : t ∉ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints).symbolicIds) :
     Env.SimInvariant D Δ Γ []
-      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ := by
-  have hr : EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ := by
+  have hr : EnvRead ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩
       ⟨0, []⟩ (.lit none lv) := .base rfl (.base rfl rfl)
-  have hw : EnvWrite ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩
+  have hw : EnvWrite ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩
       ⟨0, []⟩ (.lit (some (t, true)) lv)
-      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ :=
     .base rfl (.base rfl rfl) rfl
   have hsel := Env.selfrefFields_retag hr hw ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
     ⟨hinv.hiddenPinned, hinv.pinnedLinks, hinv.frozenKillSteps⟩
   have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList []
-      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩) := by
-    have hvf₀ : Env.VarPayloadsFrozen Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ := by
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩) := by
+    have hvf₀ : Env.VarPayloadsFrozen Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ := by
       simpa [Env.consAnonList] using hinv.varFrozen
     simpa [Env.consAnonList] using hvf₀.write hw (by simp) (by simp [Call.varPayloads])
   have hwf' := freshSymbolic_head_wellFormed hinv.core.wellFormedAndLive ht
-  have hL72 : Env.HiddenPinned2 Γ ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
+  have hL72 : Env.HiddenPinned2 Γ ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ :=
     hinv.hiddenPinned2.real.write hw
       (Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ _ _ _ _ h => by cases h))
       (fun a => by rw [hw.hidden_eq hr (by simp only [Value.hidden])]; exact Iff.rfl)
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
-  have hob : Env.OtherBindingStep Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩
-      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ 0 :=
+  have hP2V : Env.CurHiddenPinned2V Γ ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ :=
+    (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩).write hw
+      (Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) (fun _ _ _ _ _ _ h => by cases h))
+      (fun a => by rw [hw.hidden_eq hr (by simp only [Value.hidden])])
+      (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  have hob : Env.OtherBindingStep Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ 0 :=
     ⟨fun j hj => by
         cases j with
         | zero => exact absurd rfl hj
@@ -328,7 +334,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       EnvWrite.hctx_eq hw hr (by simp [Value.folds]),
       by simp [Env.curFrame]⟩
   have hi0 : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-      ¬ EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ ⟨0, P⟩
+      ¬ EnvRead ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ ⟨0, P⟩
         (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) := by
     intro P ℓ α₀ τ_p_0 τ_p w hr'
     obtain ⟨b, u, hb, hrd⟩ := EnvRead.iff_bindings.mp hr'
@@ -337,7 +343,7 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact absurd (Read.leaf_eq (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl) hrd) (by simp)
   -- TU and the kill-step kit: a retag in the current frame, keeping `hidden` and the anchors
   have hoF := EnvWrite.outFrames_of_lt_kst hw (by simp [Env.curFrame, Env.bindings])
-  have hks : Env.SimKitKS D Δ Γ [] ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩ :=
+  have hks : Env.SimKitKS D Δ Γ [] ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩ :=
     Env.SimKitKS.of_outFramesB hinv (congrArg Env.bindings hoF)
       (fun a => by
         rw [Env.consAnonList_nil, Env.consAnonList_nil,
@@ -347,6 +353,18 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
     Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
     (fun a => by rw [hw.hidden_eq hr (by simp only [Value.hidden])])
     (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]))
+  have hup' : Env.UpWf Γ (Env.consAnonList []
+      ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩) := by
+    rw [Env.consAnonList_nil]
+    refine (by simpa only [Env.consAnonList_nil] using hinv.upWf :
+        Env.UpWf Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩).congr subset_rfl
+      (fun a ha => by rwa [hw.hidden_eq hr (by simp only [Value.hidden])])
+      (fun p hp => (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) p).mp hp)
+      (fun y v₂ hv₂ β hβ => ?_)
+    rcases List.mem_cons.mp hv₂ with he | hm
+    · cases he
+      simp [Value.toBC, BC.Ty.lifetimes] at hβ
+    · exact ⟨y, v₂, List.mem_cons_of_mem _ hm, hβ⟩
   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hvf := hvf)
     (hks := hks) (hlo := hkits.1) (hplo := hkits.2)
     /- round m268B: `outer_unexposed` (the retag writes in the current frame; formerly the
@@ -369,19 +387,21 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
        as the sibling retag below; formerly the builder default, row `Env.SimKitOpen.fksVA`) -/
     (hfva := by
       rw [Env.consAnonList_nil]
-      have hH : ∀ a, a ∈ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems)).hidden ↔
-          a ∈ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).hidden := fun a => by
+      have hH : ∀ a, a ∈ (Env.mk (.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems) Ω.upConstraints).hidden ↔
+          a ∈ (Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints).hidden := fun a => by
         rw [hw.hidden_eq hr (by simp only [Value.hidden])]
       have hA := hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds])
-      exact (show Env.FksViewHidUnprot_m112D D Δ Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ by
+      exact (show Env.FksViewHidUnprot_m112D D Δ Γ ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ by
           simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
-        (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hH hA
+        (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned)
+        (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hH hA
         (Env.fksCorr_envWritePlace_m208A hw ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
           (.inr fun S ℓ α₀ a τ_p_0 τ_p w h => absurd h
             (Read.no_mutBorrow_of_leaf (nt := .lit (some (t, true)) lv)
               (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
               (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ (some a) τ_p_0 τ_p w))
           (Env.chain_congr_perm hH hA)))
+    (hpin2V := by simpa only [Env.consAnonList_nil] using hP2V)
     (hdo := .of_deadFormsOuter (hinv.deadFormsOuter.of_otherBinding hob hi0))
     (hk := hinv.kitB.leafWrite hw hr ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩
       (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
@@ -411,14 +431,15 @@ theorem Env.SimInvariant.freshSymbolic_head {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq),
     Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf hr hw
       ⟨x, .lit none lv, rfl, Value.visibleAlong_nil _⟩ (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
-      (fun he => by cases he) rfl)⟩
+      (fun he => by cases he) rfl),
+    hup'⟩
   · intro b v hm hb
     rcases List.mem_cons.mp hm with he | hm
     · cases he
       cases hb
     · rw [Env.consAnonList_nil, Env.hctx_eq_of_folds
-        (Ω₁ := ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems⟩)
-        (Ω₂ := ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩)
+        (Ω₁ := ⟨.binding (.named x) (.lit (some (t, true)) lv) :: Ω.elems, Ω.upConstraints⟩)
+        (Ω₂ := ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩)
         (by simp [Env.folds, Env.bindings, Value.folds])]
       exact hinv.core.anonDroppable (List.mem_cons_of_mem _ hm) hb
   · apply hinv.closedCycles.envWrite hw Value.ClosedCycles.lit
@@ -446,13 +467,13 @@ theorem freshSymbolic_head_simWithSymbolicIds {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {x : String} {lv : Literal} {Ω : Env}
     {σ : SymbolicId → SymbolicId} {s : SymbolicId}
     (hinv : Env.SimInvariant D Δ Γ []
-      ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩)
+      ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩)
     (hinj : Function.Injective σ)
     (hs : s ∉
-      ((Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).toBCWithSymbolicIds σ).symbolicIds) :
+      ((Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints).toBCWithSymbolicIds σ).symbolicIds) :
     ReorgSimWithSymbolicIds D Δ Γ
-      ⟨.binding (.named x) (.lit none lv) :: Ω.elems⟩ Γ
-      (((Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems)).toBCWithSymbolicIds σ).update
+      ⟨.binding (.named x) (.lit none lv) :: Ω.elems, Ω.upConstraints⟩ Γ
+      (((Env.mk (.binding (.named x) (.lit none lv) :: Ω.elems) Ω.upConstraints).toBCWithSymbolicIds σ).update
         0 (.symbolic s lv.toBC)) := by
   obtain ⟨t, σ', ht, hi, he, hsource, hstep, htarget⟩ :=
     DirectReorg.freshSymbolic_headWithSymbolicIds D Δ Γ x lv Ω hinj hs
@@ -1105,6 +1126,13 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
           (fun a => by
             rw [hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])]; exact Iff.rfl)
           (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]))
+      have hP2V : Env.CurHiddenPinned2V Γ (Ω.update π.pos out) :=
+        (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+            Env.CurHiddenPinned2V Γ Ω).write hew
+          (Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+            (fun _ _ _ _ _ _ h => by cases h))
+          (fun a => by rw [hew.hidden_eq (.base hl hread) (by simp only [Value.hidden])])
+          (hew.anchors_mem_iff (.base hl hread) (by simp [Value.anchorList, Value.folds]))
       /- The stored E2 conjuncts: the retagged leaf holds no mutable borrow, so every subject is
          the source's (`Env.e2Corr_writeLeaf_w2`). -/
       have hkB : Env.SimKitB D Δ Γ (Env.consAnonList [] (Ω.update π.pos out)) :=
@@ -1133,7 +1161,8 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
         rw [Env.consAnonList_nil]
         exact (show Env.FksViewHidUnprot_m112D D Δ Γ Ω by
             simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot).of_corr_m208A
-          (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned) hHw hAw
+          (by simpa only [Env.consAnonList_nil] using hinv.hiddenPinned)
+          (by simpa only [Env.consAnonList_nil] using hinv.hiddenWf) hHw hAw
           (Env.fksCorr_envWritePlace_m208A hew (Env.visiblePath_of_mutable hfind hm hu hn)
             (.inr fun S ℓ α₀ a τ_p_0 τ_p w h => absurd h
               (Read.no_mutBorrow_of_leaf (nt := .lit (some (t, true)) lv)
@@ -1141,9 +1170,32 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
                 (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ (some a) τ_p_0 τ_p w))
             (Env.chain_congr_perm hHw hAw))
       have hoF := EnvWrite.outFrames_of_lt_kst hew (Env.lt_curFrame_length_of_findVarPos hfind)
+      have hup' : Env.UpWf Γ (Env.consAnonList [] (Ω.update π.pos out)) := by
+        rw [Env.consAnonList_nil]
+        refine (by simpa only [Env.consAnonList_nil] using hinv.upWf : Env.UpWf Γ Ω).congr
+          (by rw [Env.upConstraints_update]) (fun a ha => (hHw a).mpr ha)
+          (fun q hq => (hAw q).mp hq) (fun y v₂ hv₂ β hβ => ?_)
+        obtain ⟨q, hq, hqv⟩ := Option.map_eq_some_iff.mp hl
+        obtain ⟨b, w⟩ := q
+        change w = root at hqv
+        subst hqv
+        have hget : Ω.bindings[π.pos]? = some (b, w) := by simpa using hq
+        rw [Env.bindings_update Ω π.pos out hget] at hv₂
+        rcases List.mem_or_eq_of_mem_set hv₂ with h | h
+        · exact ⟨y, v₂, h, hβ⟩
+        · obtain ⟨hb_eq, rfl⟩ := Prod.mk.inj h
+          rw [← hb_eq] at hget
+          have hlifts : v₂.toBC.lifetimes = w.toBC.lifetimes :=
+            hw.toBC_lifetimes_congr hread (by
+              rcases tag with _ | ⟨s, _ | _⟩
+              · simp [Value.toBC, BC.Ty.lifetimes]
+              · simp [Value.toBC, BC.Ty.lifetimes]
+              · simp [Value.toBC, BC.Ty.lifetimes])
+          exact ⟨y, w, List.mem_of_getElem? hget, hlifts ▸ hβ⟩
       refine ⟨Ω.update π.pos out, hew,
         Env.SimInvariant.PreFlip.toSimBO_m90I (hkh := hkh) (hhh := Env.HeldHiddenWf.nil _)
           (hfva := hfvaR)
+          (hpin2V := by simpa only [Env.consAnonList_nil] using hP2V)
           (hlo := (hinv.outerCut_m98I (.base hl hread) hew Value.lit_cut_m16.1
             Value.lit_cut_m16.2.1 Value.lit_cut_m16.2.2 (fun _ _ _ _ _ _ he => by cases he)
             hHw hAw).1)
@@ -1189,7 +1241,8 @@ private theorem freshSymbolic_place_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
               hq),
           Env.FrozenKillSteps2W.ofReal (hinv.fks2.replaceLeaf (.base hl hread) hew
             (Env.visiblePath_of_mutable hfind hm hu hn) (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
-            (fun he => by cases he) rfl)⟩⟩
+            (fun he => by cases he) rfl),
+          hup'⟩⟩
       rotate_left 6
       · exact freshSymbolic_hiddenWf hinv.hiddenWf hl (hm root hl) hw
       · exact hwf'
@@ -1609,6 +1662,56 @@ theorem freshSymbolic_simWithSymbolicIds {D : BC.DeclCtx} {Δ : TyVarCtx}
     envWrite_toBCWithSymbolicIds (hp.findVarPos_of_closed hinv.closedCycles)
       hacc' hw hwrite' hm hu⟩
 
+/-- Same as `freshSymbolic_simWithSymbolicIds`, also exposing that `upConstraints`, `hidden`,
+    and `anchors` are unchanged. -/
+theorem freshSymbolic_simWithSymbolicIds_up {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {σ : SymbolicId → SymbolicId}
+    {p : BC.Place} {τ : BC.Literal.Ty} {π : BC.Path}
+    {s : SymbolicId} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinj : Function.Injective σ)
+    (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ) p .mut (.lit τ) π)
+    (hs : s ∉ (Ω.toBCWithSymbolicIds σ).symbolicIds)
+    (hwrite : BC.Env.Write (Ω.toBCWithSymbolicIds σ) π (.symbolic s τ) Ω_r') :
+    ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
+      Ω'.upConstraints = Ω.upConstraints ∧
+      (∀ x ∈ Ω'.hidden, x ∈ Ω.hidden) ∧ (∀ q ∈ Ω'.anchors, q ∈ Ω.anchors) ∧
+      ∃ σ', Function.Injective σ' ∧ Ω'.toBCWithSymbolicIds σ' = Ω_r' := by
+  obtain ⟨i_r, Pi⟩ := π
+  have hacc₀ := access_of_namespace hinj hacc
+  obtain ⟨v, i_l, hp, hto, -, hu, hm⟩ :=
+    access_toBC_mut_supported (Ω := Ω) hinv.core.wellFormedAndLive hinv.hiddenWf
+      hinv.closedCycles hacc₀
+  have hr : EnvRead Ω ⟨i_l, Pi.toLLBCA⟩ v := by
+    cases hp with
+    | base hf hl hi => exact placeEval_mut_envRead (.base hl (.base rfl rfl)) hi rfl
+  obtain ⟨tag, lv, rfl, htag, hτ⟩ :=
+    literal_of_mutable_image (hm.wellFormed hinv.core.wellFormedAndLive.bindingsWf hr)
+      (hinv.core.wellFormedAndLive.allLive_read_hctx hr) hinv.closedCycles
+      (BC.PathElems.cycle_not_mem_toLLBCA Pi) hr hto
+  obtain ⟨t, σ', ht, hi, he, -, hsource⟩ :=
+    Ω.fresh_toBCWithSymbolicIds hinj (Finset.Subset.refl _) hs
+  obtain ⟨Ω', hw, hinv'⟩ :=
+    freshSymbolic_place_invariant hinv hp htag hu hm
+      (BC.PathElems.bot_not_mem_toLLBCA Pi) ht
+  have hnew : (Value.lit (some (t, true)) lv).toBCWithSymbolicIds σ' = .symbolic s τ := by
+    simp only [Value.toBCWithSymbolicIds, Value.toBC, BC.Ty.substSymbolicIds, he, hτ]
+  have hacc' : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds σ') p .mut (.lit τ) ⟨i_r, Pi⟩ := by
+    rw [hsource]; exact hacc
+  have hwrite' :
+      BC.Env.Write (Ω.toBCWithSymbolicIds σ') ⟨i_r, Pi⟩
+        ((Value.lit (some (t, true)) lv).toBCWithSymbolicIds σ') Ω_r' := by
+    rw [hsource, hnew]; exact hwrite
+  have hupEq : Ω'.upConstraints = Ω.upConstraints := by
+    cases hw with | base _ _ h => subst h; exact Env.upConstraints_update ..
+  have hhid : ∀ x ∈ Ω'.hidden, x ∈ Ω.hidden := fun x hx => by
+    rwa [hw.hidden_eq hr (by simp only [Value.hidden])] at hx
+  have hanc : ∀ q ∈ Ω'.anchors, q ∈ Ω.anchors := fun q hq =>
+    (hw.anchors_mem_iff hr (by simp [Value.anchorList, Value.folds]) q).mp hq
+  exact ⟨Ω', .single (.freshSymbolic ht hp htag hw rfl), hinv', hupEq, hhid, hanc, σ', hi,
+    envWrite_toBCWithSymbolicIds (hp.findVarPos_of_closed hinv.closedCycles)
+      hacc' hw hwrite' hm hu⟩
+
 /-- Exact identity-namespace realization when the chosen BC name is also
 fresh in full runtime support. Visible-only freshness needs preparation. -/
 theorem freshSymbolic_sim_of_runtime_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -1651,7 +1754,7 @@ private def namespaceRegressionEnv : Env := ⟨[
   .binding (.named "x") (.box (.lit none ⟨true, .bool true⟩)),
   .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool true⟩),
   .frame,
-  .binding .anon (.lit (some (⟨0⟩, true)) ⟨false, .bool true⟩)]⟩
+  .binding .anon (.lit (some (⟨0⟩, true)) ⟨false, .bool true⟩)], ∅⟩
 
 private theorem namespaceRegression_read {π : Path} {v : Value}
     (hr : EnvRead namespaceRegressionEnv π v) :
@@ -1884,6 +1987,7 @@ private theorem namespaceRegression_invariant :
     (hrb := by
       rw [Env.consAnonList_nil]
       exact fun π res ℓ a₀ α τ_p τs b₀ β g f hr _ => absurd hr (hnrb π res ℓ a₀ α τ_p τs b₀ β g f))
+    (hpin2V := fun _ _ _ _ _ _ _ hr _ _ _ => absurd hr (hnmb _ _ _ _ _ _ _))
     ⟨⟨hfull, ?_, ?_, ?_⟩, ?_, ?_, ?_, hpin, hlinks, Env.frozenKillStepsHeld_zero.mpr hfks, ?_,
     ?_,
     Env.HiddenPinned2W.ofReal (fun _ _ _ _ _ _ _ hr _ _ => by
@@ -1899,7 +2003,8 @@ private theorem namespaceRegression_invariant :
       · cases h
       · cases h
       · cases h
-      · cases h)⟩
+      · cases h),
+    Env.UpWf.empty rfl⟩
   · intro b v hm he
     subst b
     simp only [namespaceRegressionEnv, Env.bindings, List.filterMap_cons,
@@ -1966,7 +2071,7 @@ theorem freshSymbolic_namespace_regression :
       .binding (.named "x") (.box (.lit none ⟨true, .bool true⟩)),
       .binding (.named "visible") (.lit (some (⟨1⟩, true)) ⟨false, .bool true⟩),
       .frame,
-      .binding .anon (.lit (some (⟨0⟩, true)) ⟨false, .bool true⟩)]⟩
+      .binding .anon (.lit (some (⟨0⟩, true)) ⟨false, .bool true⟩)], ∅⟩
     let σ : SymbolicId → SymbolicId := fun s => ⟨s.id + 1⟩
     let target : BC.Env := ⟨[
       ("x", .box (.symbolic ⟨1⟩ (.val (.bool true)))),

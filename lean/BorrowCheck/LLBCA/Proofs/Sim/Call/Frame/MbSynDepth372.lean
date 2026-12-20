@@ -29,12 +29,17 @@ variable {D : BC.DeclCtx}
 theorem Env.MbSynN_m372B.endLifetimes_m372B {n : Nat} {g : Lifetime → Prop} {G : BC.LftCtx}
     {E Ω Ω' : Env} (h : Env.MbSynN_m372B n g E Ω) (hE : Env.EndLifetimes D G Ω Ω') :
     Env.MbSynN_m372B n g E Ω' := by
-  refine h.of_forall₂_m372B hE.2 fun v v' hv hsyn P ℓ α₀ α τ_p_0 τ_p w hr hg => ?_
+  refine h.of_forall₂_m372B hE.2.1 fun v v' hv hsyn P ℓ α₀ α τ_p_0 τ_p w hr => ?_
   obtain ⟨r, hr₀, hrel⟩ := Value.EndLifetimes.read_back_tu P hv hr
   obtain ⟨τ₁, τ₂, w₀, rfl⟩ := Value.EndLifetimes.mutBorrow_back_tu hrel
-  rcases hsyn P ℓ α₀ α τ₁ τ₂ w₀ hr₀ hg with hns | hfc
-  · exact .inl fun hsp => hns (hv.foldedSpineAlong_back_tu P hsp)
-  · exact .inr (hfc.endShape hv fun _ _ h => h)
+  have h' := hsyn P ℓ α₀ α τ₁ τ₂ w₀ hr₀
+  refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+  · rcases h'.1 hg with hns | hfc
+    · exact .inl fun hsp => hns (hv.foldedSpineAlong_back_tu P hsp)
+    · exact .inr (hfc.endShape hv fun _ _ h => h)
+  · rcases h'.2 a ha hg with hns | hfc
+    · exact .inl fun hsp => hns (hv.foldedSpineAlong_back_tu P hsp)
+    · exact .inr (hfc.endShape hv fun _ _ h => h)
 
 /-- **Across the dead-hidden cleanup.** -/
 theorem Env.MbSynN_m372B.dropDeadHidden_m372B {n : Nat} {g : Lifetime → Prop} {E Ω : Env}
@@ -46,11 +51,15 @@ theorem Env.MbSynN_m372B.dropDeadHidden_m372B {n : Nat} {g : Lifetime → Prop} 
   subst hvv'
   have key : ∀ {a b : Value}, Relation.ReflTransGen Value.SlRemoveTuD a b →
       (∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w : Value), Read a P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-        ¬ a.FoldedSpineAlong P ∨ a.InsideFoldedHidingChainAlong E P α₀) →
+        (w : Value), Read a P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        (g α₀ → ¬ a.FoldedSpineAlong P ∨ a.InsideFoldedHidingChainAlong E P α₀) ∧
+        (∀ a', α = some a' → g a' →
+          ¬ a.FoldedSpineAlong P ∨ a.InsideFoldedHidingChainAlong E P a')) →
       ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-        (w : Value), Read b P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-        ¬ b.FoldedSpineAlong P ∨ b.InsideFoldedHidingChainAlong E P α₀ := by
+        (w : Value), Read b P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        (g α₀ → ¬ b.FoldedSpineAlong P ∨ b.InsideFoldedHidingChainAlong E P α₀) ∧
+        (∀ a', α = some a' → g a' →
+          ¬ b.FoldedSpineAlong P ∨ b.InsideFoldedHidingChainAlong E P a') := by
     intro a b hab
     induction hab with
     | refl => exact fun h => h
@@ -132,18 +141,27 @@ theorem Env.PostWalkStep.frames_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-! ### The End run (round m402A) -/
 
-/-- The depth form is the plain run form at the subjects `Value.MbAt_m402A`. -/
+/-- The depth form's initial-lifetime clause is the plain run form at `Value.MbAt_m402A`. -/
 theorem Env.MbSynN_m372B.toPlain_m402A {n : Nat} {g : Lifetime → Prop} {E Ω : Env}
     (h : Env.MbSynN_m372B n g E Ω) : Env.SynPlainG_m402A n Value.MbAt_m402A g E Ω := by
   intro i x root P a hi hb hs hg
   obtain ⟨ℓ, α, τ_p_0, τ_p, w, hr⟩ := hs
-  exact h i x root P ℓ a α τ_p_0 τ_p w hi hb hr hg
+  exact (h i x root P ℓ a α τ_p_0 τ_p w hi hb hr).1 hg
 
-/-- Back from the plain run form at the subjects `Value.MbAt_m402A`. -/
+/-- The depth form's view-lifetime clause is the plain run form at `Value.MbViewAt_m625A`. -/
+theorem Env.MbSynN_m372B.toPlainV_m625A {n : Nat} {g : Lifetime → Prop} {E Ω : Env}
+    (h : Env.MbSynN_m372B n g E Ω) : Env.SynPlainG_m402A n Value.MbViewAt_m625A g E Ω := by
+  intro i x root P a hi hb hs hg
+  obtain ⟨ℓ, α₀, τ_p_0, τ_p, w, hr⟩ := hs
+  exact (h i x root P ℓ α₀ (some a) τ_p_0 τ_p w hi hb hr).2 a rfl hg
+
+/-- Back from the plain run forms at `Value.MbAt_m402A` and `Value.MbViewAt_m625A`. -/
 theorem Env.SynPlainG_m402A.toMbN_m402A {n : Nat} {g : Lifetime → Prop} {E Ω : Env}
-    (h : Env.SynPlainG_m402A n Value.MbAt_m402A g E Ω) : Env.MbSynN_m372B n g E Ω :=
-  fun i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg =>
-    h i x root P α₀ hi hb ⟨ℓ, α, τ_p_0, τ_p, w, hr⟩ hg
+    (h : Env.SynPlainG_m402A n Value.MbAt_m402A g E Ω)
+    (hV : Env.SynPlainG_m402A n Value.MbViewAt_m625A g E Ω) : Env.MbSynN_m372B n g E Ω :=
+  fun i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr =>
+    ⟨fun hg => h i x root P α₀ hi hb ⟨ℓ, α, τ_p_0, τ_p, w, hr⟩ hg,
+     fun a ha hg => hV i x root P a hi hb ⟨ℓ, α₀, τ_p_0, τ_p, w, ha ▸ hr⟩ hg⟩
 
 /-- **The depth form across the End's runtime part** (the hard shared-borrow batch and the checked
     run, from `sim_inv` at the End's entry; round m402A): through the run form with the pending
@@ -159,7 +177,9 @@ theorem Env.MbSynN_m372B.endRun_m402A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : 
     Env.MbSynN_m372B n g E Ω_f ∧ Ω_f.curFrame.bindings.length = Ω.curFrame.bindings.length :=
   let h' := Env.endRunPlain_m402A Env.subjNodeMb_m402A hinv hgroup hchecked hnone hn
     h.toPlain_m402A
-  ⟨h'.1.toMbN_m402A, h'.2⟩
+  let hV' := Env.endRunPlain_m402A Env.subjNodeMbView_m625A hinv hgroup hchecked hnone hn
+    h.toPlainV_m625A
+  ⟨h'.1.toMbN_m402A hV'.1, h'.2⟩
 
 /-- **Across ReorgEnd/Rv-EnlargeCyclicSets** (round m402A: through the run form at no exemption,
     `EnlargeCyclicSets.synRunG_m402A`). -/
@@ -169,6 +189,9 @@ theorem EnlargeCyclicSets.mbSynN_m372B {n : Nat} {g : Lifetime → Prop} {G : BC
   Env.SynPlainG_m402A.toMbN_m402A
     ((EnlargeCyclicSets.synRunG_m402A Env.subjNodeMb_m402A h
       (Env.SynRunG_m402A.of_plain (fun _ => False) hM.toPlain_m402A)).to_plain
+      fun _ _ _ _ _ _ _ _ _ _ _ _ _ hd => hd)
+    ((EnlargeCyclicSets.synRunG_m402A Env.subjNodeMbView_m625A h
+      (Env.SynRunG_m402A.of_plain (fun _ => False) hM.toPlainV_m625A)).to_plain
       fun _ _ _ _ _ _ _ _ _ _ _ _ _ hd => hd)
 
 /-! ### At the walk's states -/
@@ -198,9 +221,7 @@ theorem Env.OuterMbSyn_m353I.walkState_m366A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hbatch := Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω₀)
     (fun _ hα => BC.LftDead.dead rfl hα) Ω₀
   have hM₀ : Env.MbSynN_m372B Ω₀.curFrame.bindings.length
-      (fun a => a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω₀) Ω₀ Ω₀ :=
-    fun i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg =>
-      hmb i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hg.1 hg.2
+      (fun a => a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω₀) Ω₀ Ω₀ := hmb.toN_m372B
   obtain ⟨hMf, hlf⟩ := hM₀.endRun_m402A hinv hgroup hsteps hnone le_rfl
   have hM₁ := (hMf.endLifetimes_m372B hend).dropDeadHidden_m372B
   have hfr : Ω.dropDeadHidden.frames = Ω_f.frames :=
@@ -229,11 +250,9 @@ theorem Env.OuterMbSyn_m353I.walkState_m366A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) fun p => ha.mem_iff
   have hlen : Ω₁.curFrame.bindings.length = Ω₀.curFrame.bindings.length :=
     (Env.curLen_of_frames_m372B (hwF Ω₁ hwalk).symm).trans hlf
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hf hfz'
-  rcases hM₂ i x root P ℓ α₀ α τ_p_0 τ_p w (by rw [← hlen]; exact hi) hb hr
-      ⟨fun h' => hf (by rw [hfz]; exact h'), fun h' => hfz' (hfrz h')⟩ with hns | hfc
-  · exact .inl hns
-  · exact .inr (hfc.of_chain_m354A fun a => (hC₀ a).trans (hC₁ a))
+  exact hM₂.toMb_m372B (le_of_eq hlen.symm)
+    (fun a hf hfz' => ⟨fun h' => hf (by rw [hfz]; exact h'), fun h' => hfz' (hfrz h')⟩)
+    (fun a => (hC₀ a).trans (hC₁ a))
 
 end BorrowCheck.LLBCA
 

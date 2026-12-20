@@ -77,6 +77,7 @@ def Env.PassActLeaf_m576A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     X.ResKept X' ∧
     (∀ T' n' h τs' vs' ηs' ζ' φ', X = .adt T' n' false h τs' vs' ηs' ζ' φ' →
       ηs' = [] ∨ ∃ T'' n'' h' τs'' vs'' ζ'' φ'', X' = .adt T'' n'' false h' τs'' vs'' ηs' ζ'' φ'') ∧
+    (∀ H, X.PinBlocks H → X'.PinBlocks H) ∧
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c₀'.toBC τ_s ∧
     i < Ω.curFrame.bindings.length ∧ Ω' = Ω.update i out
 
@@ -92,7 +93,7 @@ theorem Env.PassActLeaf_m576A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨x, root, out, Q, u₀, c₀, c₀', τ_s, S, X, X', hget, hQ, hrK, hwK, hs, hc, hwfK, hS, hrc,
-    hwP, hleafSub, hleafWf, hleafVal, hch, hnmb, hnsb, -, -, -, hak, -, -, hre₀, -, rfl⟩ := h
+    hwP, hleafSub, hleafWf, hleafVal, hch, hnmb, hnsb, -, -, -, hak, -, -, -, hre₀, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hD : D.WellFormed := hwf.declsWf
   set Γh := Env.hctx Γ Ω
@@ -156,7 +157,7 @@ theorem fold_pass_actLeaf_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hancEq⟩ :=
     h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, X, X', hget, hQ, hrK, hwK, hs, hc, -, hS, hrc, hwP,
-    -, -, -, hch, hnmb, -, hnvar, hcmb, hcrl, -, hresX, hfold, -, hcur, rfl⟩ := h
+    -, -, -, hch, hnmb, -, hnvar, hcmb, hcrl, -, hresX, hfold, hpb, -, hcur, rfl⟩ := h
   obtain ⟨hrAll, hwAll, hru, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
@@ -200,13 +201,18 @@ theorem fold_pass_actLeaf_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancEq]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       (hmb.toK_m126D _)
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).sameChild_m216A hget hrAll hwAll hch hpb
+        (fun ℓ α₀ a τ0 τp w => hnmb ℓ α₀ (some a) τ0 τp w) hhid (fun p => by rw [hancEq]))
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -360,8 +366,16 @@ theorem fold_pass_drStepA_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   obtain ⟨out, hwK⟩ := read_write_exists hrK (K.actSet c')
   have hstep : Env.PassActLeaf_m576A D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) :=
     ⟨x, root, out, QK, K, cK, c', τK, SX, X, _, hget, hQs, hrK, hwK, hsK, hcK, hwfu, hS, hrX, hwP,
-      hleaf, hleafWf, hleafVal, hch, hnmb, hnsb, hnvar, hcmb, hcrl, hak, hres, hfold, hacc c' hwP,
-      hcur, rfl⟩
+      hleaf, hleafWf, hleafVal, hch, hnmb, hnsb, hnvar, hcmb, hcrl, hak, hres, hfold,
+      (fun _ h => by
+        cases X with
+        | activatedResBorrow | activatedResLoan =>
+            simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h
+        | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+          | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt
+          | bot | fnPtr | ifThenElse => simp [Value.actStored] at hsX),
+      hacc c' hwP, hcur, rfl⟩
   obtain ⟨hstep', hrl, hmb⟩ := fold_pass_actLeaf_m576A hinv hdvp hstep
   obtain ⟨hrAll, hwAll, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hsK hcK hrX hwP
   have hget₁ : (Ω.update π_b.pos out).bindings[π_b.pos]? = some (.named x, out) := by
@@ -934,7 +948,9 @@ theorem fold_pass_drRunF_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     existentials of a fold of the pass are not NormBad for a pass subject). -/
 theorem fold_pass_drRunFH_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γs : List Lifetime} (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Ω : Env}
-    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) (hdvp : Env.DeadVisiblePinnedP A Ω)
+    (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω)
+    (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hdvp : Env.DeadVisiblePinnedP A Ω)
     {π_b : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value}
     (hAr : α₀ ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
@@ -964,7 +980,8 @@ theorem fold_pass_drRunFH_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀) :=
     hwf.toWellFormed.view_le_init (.base hl hrr)
   exact fold_pass_drRunF_m576A hinv hdvp hcur hget hrr hpa hπ hrK hf hP hrX
-    fun _ _ hk' => Env.foldPass_fieldType_not_normBad hh hhw hAr hnp haα hfolds hK hk'
+    fun _ _ hk' => Env.foldPass_fieldType_not_normBad hh hhw (hcons ▸ hinv.upWf) hγ_up hAr hnp haα
+      hfolds hK hk'
 
 end BorrowCheck.LLBCA
 

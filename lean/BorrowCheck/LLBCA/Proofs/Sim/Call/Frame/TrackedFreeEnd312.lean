@@ -638,7 +638,7 @@ theorem Env.TrackedFree_m312A.endLifetimes_m312A {L Φ : Nat → Finset Lifetime
   have hoff : ∀ d, Call.Env.outOffset d Ω' = Call.Env.outOffset d Ω := fun d =>
     Call.Env.outOffset_of_frames d h.1
   refine hP3.of_pointwise_m312A hoff fun k j x v' _ hb S y' a hr hn _ _ hx => ?_
-  obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hR⟩ := List.Forall₂.exists_of_getElem?_right h.2 hb
+  obtain ⟨⟨b₀, v⟩, hsrc, hb₀, hR⟩ := List.Forall₂.exists_of_getElem?_right h.2.1 hb
   simp only at hb₀
   subst hb₀
   obtain ⟨r, hr₀, hrel⟩ := hR.read_back_tu _ hr

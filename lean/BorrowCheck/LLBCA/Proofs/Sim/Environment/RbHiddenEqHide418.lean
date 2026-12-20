@@ -129,72 +129,54 @@ theorem BC.lftLe_from_m418B {G : LftCtx} {S : Finset Lifetime} {x : Lifetime}
 
 theorem Env.hctx_constraint_m418B {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint}
     (hc : c ∈ (Env.hctx Γ Ω).constraints) :
-    c ∈ Γ.constraints ∨ c.longer ∈ Ω.hidden := by
-  simp only [Env.hctx, Finset.mem_union] at hc
-  rcases hc with hc | hc
+    c ∈ Γ.constraints ∨ c.longer ∈ Ω.hidden ∨
+      (c ∈ Ω.upConstraints ∧ c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live) := by
+  rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hp, -⟩ | ⟨hcu, hsh, hll, -⟩
   · exact .inl hc
-  · right
-    simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map,
-      List.mem_filter, decide_eq_true_eq] at hc
-    obtain ⟨⟨p, ⟨-, hp⟩, rfl⟩, -⟩ := hc
-    exact hp
+  · exact .inr (.inl (Env.mem_hidden_of_mem_anchors hp))
+  · exact .inr (.inr ⟨hcu, hsh, hll⟩)
 
-/-- m363I's value-level hide lemma: a reserved borrow with `α₀ ≤ β₀` in `Γ^Ω`, `α₀` not dead,
-    one of whose initial lifetimes is newly hidden (`H`, live, no constraint of `Γ` with distinct
-    ends on it), has `α₀ = β₀`. -/
+/-- m363I's value-level hide lemma (revised for `up_wf`): a reserved borrow with `α₀ ≤ β₀` in
+    `Γ^Ω`, `α₀` not dead, whose future initial lifetime `β₀` is newly hidden (`H`, live, no
+    nontrivial constraint of `Γ` ending in `H`, and no upward hidden constraint ending in `H`), has
+    `α₀ = β₀`. -/
 theorem Env.rbHiddenEq_hide_m418B {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
     {H : Finset Lifetime} (hHl : H ⊆ Γ.live)
-    (hside : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H)
+    (hside : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ H)
+    (hupH : ∀ c ∈ Ω.upConstraints, c.longer ∉ H)
     {α₀ β₀ : Lifetime} (hle : BC.LftLe (Env.hctx Γ Ω) (some α₀) (some β₀))
-    (hpre : α₀ ∈ Ω.hidden ∨ β₀ ∈ Ω.hidden → α₀ = β₀)
     (hα : ¬ BC.LftDead (Env.hctx Γ Ω) (some α₀))
-    (hnew : α₀ ∈ H ∨ β₀ ∈ H) : α₀ = β₀ := by
+    (hβH : β₀ ∈ H) : α₀ = β₀ := by
   have hnh : ∀ z, z ∈ Γ.live → z ∉ Ω.hidden := fun z hz hzh => by
     have hi : z ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hzh, Finset.mem_union_left _ hz⟩
     rw [hhw.2.1] at hi
     simp at hi
   by_contra hne
-  rcases hnew with hαH | hβH
-  · have hS : ∀ c ∈ (Env.hctx Γ Ω).constraints, (c.shorter = α₀ ∨ c.shorter ∈ Ω.hidden.toFinset) →
-        c.shorter = c.longer ∨ c.longer ∈ Ω.hidden.toFinset := by
-      intro c hc hsh
-      rcases Env.hctx_constraint_m418B hc with hcΓ | hlh
-      · rcases hsh with hsx | hsh
-        · by_cases heq : c.shorter = c.longer
-          · exact .inl heq
-          · exact absurd (hsx ▸ hαH) (hside c hcΓ heq).1
-        · exact absurd (List.mem_toFinset.mp hsh) (hnh _ (Γ.liveValid c hcΓ).1)
-      · exact .inr (List.mem_toFinset.mpr hlh)
-    have hx : α₀ ∈ (Env.hctx Γ Ω).live := Finset.mem_union_left _ (hHl hαH)
-    have hSl : Ω.hidden.toFinset ⊆ (Env.hctx Γ Ω).live := fun _ h => Finset.mem_union_right _ h
-    rcases BC.lftLe_from_m418B hS hx hSl hle (.inl rfl) with h | ⟨s, hs, h⟩
-    · cases h
-      exact hne rfl
-    · cases h
-      exact hne (hpre (.inr (List.mem_toFinset.mp hs)))
-  · have hno : ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer = β₀ → c.shorter = β₀ := by
-      intro c hc hl
-      rcases Env.hctx_constraint_m418B hc with hcΓ | hlh
-      · by_cases heq : c.shorter = c.longer
-        · rw [heq, hl]
-        · exact absurd (hl ▸ hβH) (hside c hcΓ heq).2
-      · exact absurd (hl ▸ hlh) (hnh _ (hHl hβH))
-    rcases BC.lftLe_into_m418B hno hle rfl with h | hd
-    · cases h
-      exact hne rfl
-    · exact hα hd
+  have hno : ∀ c ∈ (Env.hctx Γ Ω).constraints, c.longer = β₀ → c.shorter = β₀ := by
+    intro c hc hl
+    rcases Env.hctx_constraint_m418B hc with hcΓ | hlh | ⟨hcu, -⟩
+    · by_cases heq : c.shorter = c.longer
+      · rw [heq, hl]
+      · exact absurd (hl ▸ hβH) (hside c hcΓ heq)
+    · exact absurd (hl ▸ hlh) (hnh _ (hHl hβH))
+    · exact absurd (hl ▸ hβH) (hupH c hcu)
+  rcases BC.lftLe_into_m418B hno hle rfl with h | hd
+  · cases h
+    exact hne rfl
+  · exact hα hd
 
-/-- **The hide, environment level**: a step from a well-formed, valid, `hidden_wf` state `Ω` (in
-    `Γ`) to `Ω'` whose reserved borrows are reserved borrows of `Ω` (same initial lifetimes) and whose
-    hidden lifetimes are those of `Ω` or newly hidden ones `H` (Reorg-Fold: `H = γ⃗`;
+/-- **The hide, environment level**: a step from a well-formed, valid, `hidden_wf` state
+    `Ω` (in `Γ`) to `Ω'` whose reserved borrows are reserved borrows of `Ω` (same initial lifetimes)
+    and whose hidden lifetimes are those of `Ω` or newly hidden ones `H` (Reorg-Fold: `H = γ⃗`;
     Reorg-Forget-MB: `H`), under the rules' side conditions. -/
 theorem Env.RbHiddenEq.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {allowDead : Bool}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead) (hhw : Env.HiddenWf Γ Ω)
     (h : Env.RbHiddenEq Ω)
     {H : Finset Lifetime} (hHl : H ⊆ Γ.live)
-    (hside : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H)
+    (hside : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ H)
+    (hupH : ∀ c ∈ Ω.upConstraints, c.longer ∉ H)
     (hrb : ∀ (π' : Path) (res' : Bool) (ℓ' : LoanId) (a₀ α' : Lifetime) (τ_p' : BC.Ty)
       (τs' : List BC.Ty) (b₀ : Lifetime) (β' : Option Lifetime) (g' f' : BC.Ty),
       EnvRead Ω' π' (.resBorrow res' ℓ' a₀ α' τ_p' τs' b₀ β' g' f') →
@@ -216,13 +198,9 @@ theorem Env.RbHiddenEq.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         cases he
         exact hn hv.1
     | emptyDead he => cases he
-  by_cases hold : a₀ ∈ Ω.hidden ∨ b₀ ∈ Ω.hidden
+  by_cases hold : b₀ ∈ Ω.hidden
   · exact hpre hold
-  · have hnew : a₀ ∈ H ∨ b₀ ∈ H := by
-      rcases hh with h' | h'
-      · exact .inl ((hhid _ h').resolve_left fun e => hold (.inl e))
-      · exact .inr ((hhid _ h').resolve_left fun e => hold (.inr e))
-    exact Env.rbHiddenEq_hide_m418B hhw hHl hside hle hpre hα hnew
+  · exact Env.rbHiddenEq_hide_m418B hhw hHl hside hupH hle hα ((hhid _ hh).resolve_left hold)
 
 /-! ### Reserved borrows across a child-preserving write (Reorg-Fold's write) -/
 
@@ -265,14 +243,14 @@ theorem Env.RbHiddenEq.fold {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead) (hhw : Env.HiddenWf Γ Ω)
     (h : Env.RbHiddenEq Ω)
     (hHl : γs.toFinset ⊆ Γ.live)
-    (hside : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
-      c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset)
+    (hside : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ γs.toFinset)
+    (hupH : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs.toFinset)
     (hrπ : EnvRead Ω π v₀) (hw : EnvWrite Ω π v₁ Ω')
     (hc : ∀ e, v₀.childAt e = v₁.childAt e)
     (hv₁ : ∀ res ℓ a₀ α τ_p τs b₀ β g f, v₁ ≠ .resBorrow res ℓ a₀ α τ_p τs b₀ β g f)
     (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden ∨ a ∈ γs) :
     Env.RbHiddenEq Ω' := by
-  refine h.hide hwf hhw hHl hside ?_ ?_
+  refine h.hide hwf hhw hHl hside hupH ?_ ?_
   · intro π' res' ℓ' a₀ α' τ_p' τs' b₀ β' g' f' hr
     exact ⟨π', res', ℓ', α', τ_p', τs', β', g', f', EnvWrite.rbBack_m418B hrπ hw hc hv₁ hr⟩
   · intro y hy

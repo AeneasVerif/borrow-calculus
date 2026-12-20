@@ -45,8 +45,8 @@ theorem Env.ReservedRecordsRel.weak_crlCrbCompat {D : BC.DeclCtx} {Δ : TyVarCtx
 
 theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Λ : Finset LoanId} {es es' : List EnvElem} {i : Nat} {v : Value}
-    (h : EnvSubtypeAux D Δ Γ Λ es es') (hl : (Env.mk es).lookup i = some v) :
-    ∃ v' Λ', (Env.mk es').lookup i = some v' ∧ Λ ⊆ Λ' ∧
+    (h : EnvSubtypeAux D Δ Γ Λ es es') (hl : (Env.mk es ∅).lookup i = some v) :
+    ∃ v' Λ', (Env.mk es' ∅).lookup i = some v' ∧ Λ ⊆ Λ' ∧
       Subtype D Δ Γ ∅ Λ' v v' := by
   induction es generalizing Λ es' i with
   | nil => simp [Env.lookup, Env.bindings] at hl
@@ -73,7 +73,7 @@ theorem EnvSubtypeAux.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
                       subst v
                       exact ⟨w', Λ, rfl, Finset.Subset.refl _, hv⟩
                   | succ i =>
-                      have hl' : (Env.mk es).lookup i = some v := by
+                      have hl' : (Env.mk es ∅).lookup i = some v := by
                         simpa [Env.lookup, Env.bindings] using hl
                       obtain ⟨u, Λ', hu, hΛ, hsub⟩ := ih ht hl'
                       exact ⟨u, Λ', by simpa [Env.lookup, Env.bindings] using hu,
@@ -84,7 +84,7 @@ theorem EnvSubtype.lookup_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     (h : EnvSubtype D Δ Γ Ω Ω') (hl : Ω.lookup i = some v) :
     ∃ v' Λ, Ω'.lookup i = some v' ∧ Ω.loanSet ⊆ Λ ∧
       Subtype D Δ (Env.hctx Γ Ω) ∅ Λ v v' :=
-  EnvSubtypeAux.lookup_source h hl
+  EnvSubtypeAux.lookup_source h.1 hl
 
 theorem EnvSubtype.cyclicLoan_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')

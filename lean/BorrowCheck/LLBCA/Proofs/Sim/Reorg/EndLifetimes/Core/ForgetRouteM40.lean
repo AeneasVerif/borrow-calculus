@@ -142,12 +142,8 @@ theorem Env.anchorsIn_hctx_m40 {Γ : BC.LftCtx} {Ω : Env} {b : BC.Binder} {v : 
   intro ηs z hf hz η hη
   have hfΩ : (ηs, some z) ∈ Ω.folds := List.mem_flatMap.mpr ⟨(b, v), hm, hf⟩
   have ha : (z, η) ∈ Ω.anchors := Env.mem_anchors.mpr ⟨ηs, hfΩ, hη⟩
-  have hηh : η ∈ Ω.hidden := Env.mem_hidden_of_mem_anchors ha
   have hz' := (Env.hctx_live_mem_iff Γ Ω z).mp hz
-  show (⟨z, η⟩ : BC.LftConstraint) ∈ Γ.constraints ∪ Env.hctxAnchors Γ Ω
-  refine Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨?_, hz'⟩)
-  refine List.mem_toFinset.mpr (List.mem_map.mpr ⟨(z, η), ?_, rfl⟩)
-  exact List.mem_filter.mpr ⟨ha, decide_eq_true hηh⟩
+  exact Env.mem_hctx_constraints.mpr (.inr (.inl ⟨ha, hz'⟩))
 
 /-- **A mutable borrow reached by `Env.ForgetRouteM40` keeps its kill-step** in `Env.hctx Γ Ω`. -/
 theorem Env.ForgetRouteM40.mutBorrow_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

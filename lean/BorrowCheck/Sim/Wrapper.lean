@@ -82,7 +82,8 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
       hpre.hiddenPinned2, hpre.anchorsAcyclic,
       LLBCA.Env.FrozenKillSteps2W.ofReal (.of_noMutBorrow fun hr => by
         rw [LLBCA.Env.consAnonList_nil] at hr
-        cases wrapperLLBCAEnv_read hr)⟩
+        cases wrapperLLBCAEnv_read hr),
+      hpre.upWf⟩
       ⟨(fun _ _ _ _ _ _ _ _ hr => by
         rw [LLBCA.Env.consAnonList_nil] at hr
         cases wrapperLLBCAEnv_read hr),
@@ -138,7 +139,8 @@ theorem wrapper_llbca_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
       LLBCA.Env.AnchorsAcyclicW.of_hidden_nil (by simpa [LLBCA.Env.consAnonList] using hh),
       LLBCA.Env.FrozenKillSteps2W.ofReal (.of_noMutBorrow fun hr => by
         rw [LLBCA.Env.consAnonList_nil] at hr
-        cases wrapperLLBCAEnv_read hr)⟩
+        cases wrapperLLBCAEnv_read hr),
+      LLBCA.Env.UpWf.empty rfl⟩
   · intro b v hm hb
     subst hb
     simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hm
@@ -170,7 +172,7 @@ theorem wrapper_llbc_inv {D : BC.DeclCtx} (hD : D.WellFormed) :
       LLBCA.EnvToLLBC D LLBCA.TyVarCtx.empty wrapperLLBCAEnv wrapperLLBCEnv := by
   refine ⟨⟨(wrapperLLBCAEnv_wellFormedAndLive hD).toWellFormed.weak,
     wrapperLLBCAEnv_closedCycles⟩, ?_⟩
-  refine .binding (Ω'_r := ⟨[]⟩) (Ω'_l := LLBC.Env.empty) rfl rfl ?_ (.empty rfl rfl)
+  refine .binding (Ω'_r := ⟨[], ∅⟩) (Ω'_l := LLBC.Env.empty) rfl rfl ?_ (.empty rfl rfl)
   exact .botNone rfl (.reflOld (by simp [BC.Ty.subst])) rfl
 
 /-- The PL wrapper state is related to the LLBC wrapper environment. -/
@@ -236,6 +238,12 @@ theorem wrapperLLBCAEnv_callReady {D : BC.DeclCtx} :
   | succ i =>
       simp [wrapperLLBCAEnv, LLBCA.Env.bindings] at hget
 
+/-- The wrapper environment holds no hidden lifetimes, so `RbCallReady` holds vacuously. -/
+theorem wrapperLLBCAEnv_rbCallReady :
+    LLBCA.Env.RbCallReady wrapperLLBCAEnv := by
+  intro _ _ _ _ a _ _ _ ha
+  simp [wrapperLLBCAEnv, LLBCA.Env.hidden, LLBCA.Env.bindings, LLBCA.Value.hidden] at ha
+
 /-- **The LLBCα wrapper call**: at every fuel, the LLBCα wrapper call has an
     evaluation, and when it returns, `x` holds a `u32` literal in an environment
     whose other bindings are anonymous. -/
@@ -256,12 +264,21 @@ theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       (LLBCA.statementWithSymbolicIds id (wrapperStmt f v_u32)) Out := by
     rw [wrapperLLBCAEnv_toBCWithSymbolicIds, wrapperStmt_withSymbolicIds]
     exact hbc
+  have hval_bc : BC.Env.ValidLifetimes BC.LftCtx.empty (wrapperLLBCAEnv.toBCWithSymbolicIds id) := by
+    rw [wrapperLLBCAEnv_toBCWithSymbolicIds]
+    intro x τ hmem
+    simp only [wrapperBCEnv, List.mem_singleton, Prod.mk.injEq] at hmem
+    obtain ⟨-, rfl⟩ := hmem
+    simp [BC.Ty.ValidLifetimes, BC.Ty.allLifetimes]
   obtain ⟨out, hevalA, houtSim⟩ :=
-    LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ := BC.LftCtx.empty) (n := n)
+    LLBCA.statement_sim (Δ := LLBCA.TyVarCtx.empty) (Γ_bc := BC.LftCtx.empty)
+      (Γ_l := BC.LftCtx.empty) (n := n)
       hD hbchk (wrapperStmt_symbolicIds f v_u32)
       ⟨fun _ _ h => (by cases h), fun _ => ⟨wrapperLLBCAEnv_oldClauses.1,
-        wrapperLLBCAEnv_oldClauses.2, wrapperLLBCAEnv_callReady⟩⟩
-      id Function.injective_id (wrapper_llbca_inv hD) Out hbc'
+        wrapperLLBCAEnv_oldClauses.2, wrapperLLBCAEnv_callReady, wrapperLLBCAEnv_rbCallReady⟩⟩
+      (.inl rfl)
+      id Function.injective_id (BC.LftCtx.ConservativeExt.refl BC.LftCtx.empty) rfl
+      (LLBCA.Env.UpIsolated.of_empty rfl) hval_bc (wrapper_llbca_inv hD) Out hbc'
   refine ⟨out, hevalA, fun Γ'' Ω'' hout'' => ?_⟩
   obtain ⟨hinvL, henvL⟩ := wrapper_llbc_inv hD
   obtain ⟨o_r, hevalL, hto⟩ := LLBCA.EvalStmt.toLLBC hinvL henvL hevalA
@@ -280,7 +297,7 @@ theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       obtain ⟨rfl, rfl, rfl⟩ := hr
       subst hout'' hl
       obtain ⟨S', hS', hinvS'⟩ := hrel
-      obtain ⟨hinvA', σ', hσ', hmem⟩ := houtSim
+      obtain ⟨hinvA', Γ'_bc, σ', -, -, -, -, hσ', hmem⟩ := houtSim
       obtain ⟨Ω_bc, heq, hlook⟩ := hOut _ hmem
       simp only [BC.Outcome.state.injEq] at heq
       obtain ⟨-, -, rfl⟩ := heq
@@ -291,7 +308,7 @@ theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
         envRel_single_inv (hrelEnv 1) henvP Nat.one_pos
       obtain ⟨pre', post', v, he', hpre', hpost', hv⟩ :=
         envToLLBC_single_inv henv' he hpre hpost
-      obtain ⟨es⟩ := Ω''
+      obtain ⟨es, U⟩ := Ω''
       simp only at he'
       subst he'
       have hto : v.toBC = .lit (.int .u32) := by
@@ -303,7 +320,7 @@ theorem wrapper_llbca_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
       have halv := LLBCA.Value.AllValidLifetimes.hctx_iff.mpr <|
         LLBCA.Value.AllValidLifetimes.hctx_iff.mp <|
         hinvA'.core.wellFormedAndLive.allLive _ single_mem_bindings
-      have hreadv : LLBCA.EnvRead ⟨pre' ++ .binding (.named wrapperVar) v :: post'⟩
+      have hreadv : LLBCA.EnvRead ⟨pre' ++ .binding (.named wrapperVar) v :: post', U⟩
           ⟨pre'.length, []⟩ v :=
         .base (single_lookup hpre') (.base rfl rfl)
       obtain ⟨tag, ⟨t, lit⟩, rfl, hlv⟩ :=

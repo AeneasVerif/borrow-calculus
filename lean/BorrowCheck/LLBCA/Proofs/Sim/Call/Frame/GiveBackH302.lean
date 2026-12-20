@@ -38,7 +38,8 @@ def Env.GiveBackFormsH_m302A (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
     ∀ {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
       {w : Value},
       Read new S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      ((α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) ∨ α₀ ∈ t.hidden) →
+      ((α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) ∨ α₀ ∈ t.hidden ∨
+        ∃ a, α = some a ∧ a ∈ t.hidden) →
       HasType D Δ (Ξ.killOpt α) ∅ w τ_p
 
 /-- **The give-back forms at a hidden initial lifetime hold** (round m302A): the proof of
@@ -138,10 +139,11 @@ theorem Env.giveBackFormsH_m302A :
   have hx : EnvRead (Env.outFrames^[0] t) (π_w ++ S) (.mutBorrow ℓ α₀ a τ_p_0 τ_p w) :=
     EnvRead.append (EnvWrite.read_written hw) hS
   have htr' : α₀ ∉ Ξ.frozen \ t.hidden.toFinset ∨ ∃ c, a = some c ∧ c ∉ Ξ.frozen \ t.hidden.toFinset := by
-    rcases htr with (h | ⟨c, rfl, h⟩) | h
+    rcases htr with (h | ⟨c, rfl, h⟩) | h | ⟨c, rfl, h⟩
     · exact .inl fun hm => h (Finset.mem_sdiff.mp hm).1
     · exact .inr ⟨c, rfl, fun hm => h (Finset.mem_sdiff.mp hm).1⟩
     · exact .inl fun hm => (Finset.mem_sdiff.mp hm).2 (List.mem_toFinset.mpr h)
+    · exact .inr ⟨c, rfl, fun hm => (Finset.mem_sdiff.mp hm).2 (List.mem_toFinset.mpr h)⟩
   have hk := Env.killAtViewN_of_write_m221I (Φk := Ξ.frozen \ t.hidden.toFinset) 0 hD hf
     (fun x hx => hx) hr hw hvw₁ (fun Α => by rw [hext]; exact hsub Α) rfl rfl
     (.inl ⟨hn, by rw [hext]; exact horc, hob⟩) hA hkill hx hout htr'
@@ -154,7 +156,8 @@ def Env.GBSliceH_m302A (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (s t : 
   Env.StateFactsM21 D Δ Ξ s ∧ Env.StateFactsM21 D Δ Ξ t ∧ t.OutsideCurFrame π_w ∧
     ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       Read new S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
-        ((α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) ∨ α₀ ∈ t.hidden)
+        ((α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) ∨ α₀ ∈ t.hidden ∨
+          ∃ a, α = some a ∧ a ∈ t.hidden)
 
 /-- `Env.GiveBackFormsM44.apply_m44` for `Env.GiveBackFormsH_m302A` (round m302A). -/
 theorem Env.GiveBackFormsH_m302A.applyH_m302A {Δ : TyVarCtx} (hG : Env.GiveBackFormsH_m302A D Δ)
@@ -170,7 +173,8 @@ theorem Env.GiveBackFormsH_m302A.applyH_m302A {Δ : TyVarCtx} (hG : Env.GiveBack
     (hd : BC.LftDead Ξ (some a₀)) (hout : t.OutsideCurFrame π_w)
     {S : PathElems} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} (hS : Read new S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
-    (htr : (α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) ∨ α₀ ∈ t.hidden) :
+    (htr : (α₀ ∉ Ξ.frozen ∨ ∃ a, α = some a ∧ a ∉ Ξ.frozen) ∨ α₀ ∈ t.hidden ∨
+      ∃ a, α = some a ∧ a ∈ t.hidden) :
     HasType D Δ (Ξ.killOpt α) ∅ w τ_p := by
   have hnl : a₀ ∉ Ξ.live := by
     cases hd with

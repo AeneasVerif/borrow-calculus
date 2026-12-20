@@ -35,9 +35,9 @@ private theorem bindingsToBC_of_namedImage {xs ys : List (Binder × Value)}
           rw [hto, ih]
 
 private theorem related_curFrame_bindings {R : (Binder × Value) → (Binder × Value) → Prop} :
-    ∀ {es es' : List EnvElem}, (Env.mk es).frames = (Env.mk es').frames →
-      List.Forall₂ R (Env.mk es).bindings (Env.mk es').bindings →
-      List.Forall₂ R (Env.mk es).curFrame.bindings (Env.mk es').curFrame.bindings
+    ∀ {es es' : List EnvElem}, (Env.mk es ∅).frames = (Env.mk es' ∅).frames →
+      List.Forall₂ R (Env.mk es ∅).bindings (Env.mk es' ∅).bindings →
+      List.Forall₂ R (Env.mk es ∅).curFrame.bindings (Env.mk es' ∅).curFrame.bindings
   | [], [], _, _ => .nil
   | [], _ :: _, hf, _ => by simp [Env.frames] at hf
   | _ :: _, [], hf, _ => by simp [Env.frames] at hf
@@ -54,9 +54,9 @@ private theorem related_curFrame_bindings {R : (Binder × Value) → (Binder × 
 theorem FrameTransport.toBC_skel {Ω Ω' : Env} (h : FrameTransport Ω Ω') :
     BCEnvSkel Ω'.toBC = BCEnvSkel Ω.toBC := by
   cases Ω with
-  | mk es =>
+  | mk es _ =>
       cases Ω' with
-      | mk es' =>
+      | mk es' _ =>
           simp only [Env.toBC, BCEnvSkel]
           exact bindingsToBC_of_namedImage (related_curFrame_bindings h.frames h.bindings)
 
@@ -188,12 +188,13 @@ theorem Env.EndPinsExitCarry.of_stepCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
     (hlc : Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True))
     (hpin : Env.PinStable Γ (Env.CurAnchHard_m205B Γ E))
     (hF : F ⊆ Γ.frozen) : Env.EndPinsExitCarry D Δ Γ₀ F Γ E := by
-  intro Ω hpend hpre hk hou hnf hmb hrb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr hcov
-  obtain ⟨Ω₁, hr, hs, hto, hft, hhid, hv, hkc, htu, hanc, htuN, hrf, hS⟩ :=
+  intro Ω hpend hpre hk hou hnf hmb hrb hlo hplo hks hfv hp2v hend hvars hof Fz hfz hosv hcr hcov
+  obtain ⟨Ω₁, hr, hs, hto, hft, hhid, hv, hkc, htu, hanc, htuN, hrf, hS, hup⟩ :=
     Env.KillCarry.endPinsExitOF (Γ₀ := Γ₀) (F := F) hlc hpin hF (fun _ _ _ => trivial) Ω hpend hpre
-      hk hou hnf hmb hrb hlo hplo hks hfv hend hvars hof Fz hfz hosv hcr hcov
+      hk hou hnf hmb hrb hlo hplo hks hfv hp2v hend hvars hof Fz hfz hosv hcr hcov
   exact ⟨Ω₁, hr, hs, hto, hft, hhid, hv,
-    fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu, hanc, htuN, hrf, hS⟩
+    fun L Φ hL hP3 => hkc L Φ (fun k a ha => ⟨hL k ha, trivial⟩) hP3, htu, hanc, htuN, hrf, hS,
+    hup⟩
 
 /-- The lifetime-ending reorganization from the relaxed endability (the fresh-lifetime End of
     Eval-CallPtr-Body-Return), with the caller-image facts. Under a non-endable root, the pin
@@ -206,6 +207,7 @@ theorem reorganization_endLifetimes_frameTransport_of
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
       (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
@@ -228,8 +230,10 @@ theorem reorganization_endLifetimes_frameTransport_of
       Env.NCarryR_m262B D Γ.frozen Ω Ω' ∧ (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧
       (∀ L : Finset Lifetime, L ⊆ Γ.frozen →
         Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω') ∧
-      Env.SynCarry_m372B Γ.frozen Ω Ω' :=
-  reorganization_endLifetimes_caller_framed_of hf hinv hgroup hendable hend hvars
+      Env.SynCarry_m372B Γ.frozen Ω Ω' ∧
+      Ω'.upConstraints = Ω.upConstraints ∧
+      (∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) :=
+  reorganization_endLifetimes_caller_framed_of hf hinv hgroup hup_live hendable hend hvars
     (fun E => Env.EndPinsExitCarry.of_stepCarry
       (Env.exitLiveStepCarryE_all E (Env.curAnchPassStable_m211B _ _ _ E))
       (Env.curAnchHard_pinStable_m211B _ E)
@@ -259,6 +263,7 @@ theorem reorganization_endLifetimes_frameTransport
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hall : BC.Env.Endable D Δ.toBC (Γ.kill Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
@@ -275,13 +280,15 @@ theorem reorganization_endLifetimes_frameTransport
       Env.NCarryR_m262B D Γ.frozen Ω Ω' ∧ (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧
       (∀ L : Finset Lifetime, L ⊆ Γ.frozen →
         Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω') ∧
-      Env.SynCarry_m372B Γ.frozen Ω Ω' :=
+      Env.SynCarry_m372B Γ.frozen Ω Ω' ∧
+      Ω'.upConstraints = Ω.upConstraints ∧
+      (∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) :=
   have hE : Endable D Δ (Γ.kill Alpha) Ω := Env.SimInvariant.endable_of_toBC
     (by simpa [Env.consAnonList] using hinv.core.wellFormedAndLive) hgroup hinv.varFrozen hall
-  reorganization_endLifetimes_frameTransport_of hf hinv hgroup
+  reorganization_endLifetimes_frameTransport_of hf hinv hgroup hup_live
     (hinv.endableOrNoHard_of_toBC hgroup hall) hend hvars
     (Endable.visibleHiddenProtIfHard hE) (Endable.dyingLoansIfHard hE)
-    (Endable.curAnchIfHard_m201I hE) (Endable.g19RunIfHard_m384A hinv hgroup hE)
-    (Endable.pinIfHard_m447A hinv hgroup hE)
+    (Endable.curAnchIfHard_m201I hE) (Endable.g19RunIfHard_m384A hinv hgroup hup_live hE)
+    (Endable.pinIfHard_m447A hinv hgroup hup_live hE)
 
 end BorrowCheck.LLBCA.Call

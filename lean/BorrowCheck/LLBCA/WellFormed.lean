@@ -403,6 +403,16 @@ def Env.HiddenWf (Γ : LftCtx) (Ω : Env) : Prop :=
   (∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) ∧
   ∀ b v, (b, v) ∈ Ω.bindings → v.AnchorsHidden
 
+/-- `up_wf(Γ, Ω)`: well-formedness of the upward hidden constraints `Ω.up`
+    (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "pupwf" [true, true] false]
+def Env.UpWf (Γ : LftCtx) (Ω : Env) : Prop :=
+  (∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden.toFinset ∧ c.longer ∈ Γ.live) ∧
+  (∀ c ∈ Ω.upConstraints, ∀ β : Lifetime, BC.LftLe Γ (some c.longer) (some β) →
+    ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes) ∧
+  (∀ β ∈ Γ.live, ∀ c ∈ Ω.upConstraints,
+    c.shorter ∈ Env.reach Ω {β} → BC.LftLe Γ (some β) (some c.longer))
+
 /-- The third conjunct of `hidden_wf(Γ, Ω_H)` for the held values `H`: the hidden lifetimes of
     `Ω_H` occur in no BC view of a held value outside its layout annotations
     (`doc/Proofs/llbca.typ`, § Simulation of BC). -/

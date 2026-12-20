@@ -26,11 +26,10 @@ open private bindings_toBC_wellFormed bindings_toBC_closed bindings_toBC_allVali
     frame. The exchange fixes the saved caller (neither side of it occurs there), hence the
     named caller views (`rename_caller_frameTransportOn`). -/
 theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ₀ Γ : BC.LftCtx} {saved Ω : Env} (X : Finset Lifetime)
+    {Γ₀ Γ : BC.LftCtx} {Ω : Env} (X : Finset Lifetime)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
-    (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hX : ∀ x ∈ X, x ∉ saved.fullLifetimeSet) :
+    (hf : Γ₀.frozen ⊆ Γ.frozen) :
     ∃ Ω₂, Reorg D Δ Γ Ω Γ Ω₂ ∧ Env.SimInvariant D Δ Γ [] Ω₂ ∧ Ω₂.toBC = Ω.toBC ∧
       (∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       FrameTransportOn Γ.frozen Ω.outFrames Ω₂.outFrames ∧ (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
@@ -38,7 +37,9 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) →
         Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₂) ∧
       Env.NCarryR_m262B D Γ.frozen Ω Ω₂ ∧ Env.RCarryB_m342 D Δ Γ.frozen Γ Ω Γ Ω₂ ∧
-      Env.SynCarry_m372B Γ.frozen Ω Ω₂ := by
+      Env.SynCarry_m372B Γ.frozen Ω Ω₂ ∧
+      (∀ Γ_bc : BC.LftCtx, (∀ a ∈ Γ_bc.lifetimes, a ∈ Γ.lifetimes) →
+        Env.UpIsolated Γ_bc Γ Ω → Env.UpIsolated Γ_bc Γ Ω₂) := by
   classical
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hhw : Env.HiddenWf Γ Ω := hcons ▸ hinv.hiddenWf
@@ -47,11 +48,10 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   let H : List Lifetime := Ω.hidden.filter (· ∈ X)
   let V : Finset Lifetime := (Ω.toBC.bindings.flatMap fun p => p.2.lifetimes.toList).toFinset
   obtain ⟨H', hlen, hnd', hfresh⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
-    (X ∪ Γ.lifetimes ∪ Ω.hidden.toFinset ∪ V ∪ saved.fullLifetimeSet) H.length
+    (X ∪ Γ.lifetimes ∪ Ω.hidden.toFinset ∪ V) H.length
   let ρ := BC.Lifetime.swapList H H'
   have hnd : H.Nodup := hhw.1.filter _
   have hHhid : ∀ h ∈ H, h ∈ Ω.hidden := fun h hh => (List.mem_filter.mp hh).1
-  have hHX : ∀ h ∈ H, h ∈ X := fun h hh => by simpa using (List.mem_filter.mp hh).2
   have hdisj : ∀ h ∈ H, h ∉ H' := fun h hh hh' =>
     hfresh h hh' (by simp [hHhid h hh])
   have hfix : ∀ a, a ∉ Ω.hidden → a ∉ H' → ρ a = a := fun a ha ha' =>
@@ -66,10 +66,6 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hfrozen : ∀ a ∈ Γ.frozen, ρ a = a := fun a ha =>
     hΓfix a (by simp [BC.LftCtx.lifetimes, ha])
   have hΓ : BC.LftCtx.substLifetimes ρ Γ = Γ := BC.LftCtx.substLifetimes_eq_self ρ hΓfix
-  have hsavedFixed : saved.substLifetimes ρ = saved :=
-    runtimeEnv_substLifetimes_fixed saved fun a ha =>
-      BC.Lifetime.swapList_fix (fun hh => hX a (hHX a hh) ha)
-        (fun hh => hfresh a hh (by simp [ha]))
   have hinv₁ := hinv.substLifetimes_of_injective ρ ρ.injective hfrozen Env.exposedSubstBack_m258B
     (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ (.of_injective ρ.injective) hinv
       (.of_injective ρ.injective _))
@@ -82,8 +78,8 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro p hp a ha
     refine hfix a ?_ (fun hh => hfresh a hh (by
       simp only [Finset.mem_union]
-      exact Or.inl (Or.inr (List.mem_toFinset.mpr
-        (List.mem_flatMap.mpr ⟨p, hp, by simpa using ha⟩)))))
+      exact Or.inr (List.mem_toFinset.mpr
+        (List.mem_flatMap.mpr ⟨p, hp, by simpa using ha⟩))))
     obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hp
     cases b with
     | anon => simp at he
@@ -103,14 +99,41 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact (hle.subtypeRecCS hD .regular Δ.toBC Γ ∅ hcl
       (BC.Ty.ClosedIn.substLifetimes ρ _ hcl) hwf
       (BC.Ty.WellFormedL.substLifetimes ρ hwf)).2
+  have hup₁ : ∀ c ∈ (Ω.substLifetimes ρ).upConstraints, ∀ β,
+      BC.LftLe Γ (some c.longer) (some β) → ∀ x τ, (x, τ) ∈ Ω.toBC.bindings → β ∉ τ.lifetimes := by
+    intro c hc β hle x τ hmem
+    obtain ⟨c₀, hc₀, rfl⟩ := Finset.mem_image.mp hc
+    have hup₀ : Env.UpWf Γ Ω := hcons ▸ hinv.upWf
+    have hlg : ρ c₀.longer = c₀.longer :=
+      hΓfix c₀.longer (BC.LftCtx.live_sub_lifetimes Γ c₀.longer (hup₀.1 c₀ hc₀).2)
+    change BC.LftLe Γ (some (ρ c₀.longer)) (some β) at hle
+    rw [hlg] at hle
+    obtain ⟨⟨b, v⟩, hm, he⟩ := List.mem_filterMap.mp hmem
+    cases b with
+    | anon => simp at he
+    | named y =>
+        simp only [Option.some.injEq, Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        exact hup₀.2.1 c₀ hc₀ β hle y v (Env.mem_bindings_of_mem_curFrame hm)
   obtain ⟨out, hr, hs, hi₂, hb₂⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hinv₁ hsub (bindings_toBC_allValid hw hhw) hD
+    Env.exists_retargeted_subtype_withCurFrame hinv₁ hsub (bindings_toBC_allValid hw hhw) hD hup₁
   have hhw₁ : Env.HiddenWf Γ (Ω.substLifetimes ρ) := by
     simpa [Env.consAnonList] using hinv₁.hiddenWf
   have hsubH := (hr.hiddenWf_selfref hhw₁).1
   have hout : ((Ω.substLifetimes ρ).withCurFrame out).outFrames =
       (Ω.substLifetimes ρ).outFrames :=
-    congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ out)
+    congrArg (fun E : Env => Env.mk (E.elems.drop 1) ∅)
+      (Env.afterCurFrame_withCurFrame _ out)
+  have hup_ret : ∀ c ∈ (Ω.substLifetimes ρ).upConstraints,
+      c.shorter ∈ (Ω.substLifetimes ρ).hidden → c.longer ∈ Γ.live →
+      c.longer ∉ (Ω.substLifetimes ρ).hidden →
+      BC.LftLe (Env.hctx Γ.thaw ((Ω.substLifetimes ρ).withCurFrame out))
+        (some c.shorter) (some c.longer) := by
+    have hup₂ : Env.UpWf Γ ((Ω.substLifetimes ρ).withCurFrame out) := by
+      simpa only [Env.consAnonList_nil] using hi₂.upWf
+    intro c hc _ hcl hcnh
+    exact Env.lftLe_hctx_of_mem_up hc
+      (List.mem_toFinset.mp (hup₂.1 c hc).1) hcl (fun hm => hcnh (hsubH _ hm))
   /- round m342B: the reach-tracked carry — the injective renaming fixing the frozen lifetimes
      (`Env.RCarryB_m342.substInj_m342`), then the retargeting of the current frame -/
   have hRB : Env.RCarryB_m342 D Δ Γ.frozen Γ Ω Γ ((Ω.substLifetimes ρ).withCurFrame out) := by
@@ -120,7 +143,7 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact hR₁.trans_m342 (Env.NCarryR_m262B.substLifetimes_fix_m262B ρ.injective hfrozen)
       (.ofF_m342 fun _ => Env.RCarryF_m297A.of_outFrames hout
         (fun q hq => by rwa [RetargetedBindings.anchors_eq hr] at hq) hsubH
-        (Env.hctx_le_of_anchors hsubH fun q hq => by rwa [RetargetedBindings.anchors_eq hr]))
+        (Env.hctx_le_of_anchors hsubH (fun q hq => by rwa [RetargetedBindings.anchors_eq hr]) hup_ret))
   refine ⟨(Ω.substLifetimes ρ).withCurFrame out,
     (Reorg.single (DirectReorg.substLifetimes ρ.injective hfrozen hΓ rfl)).trans
       (Reorg.single (DirectReorg.subtype rfl hs hi₂.core.wellFormedAndLive.allLive
@@ -136,24 +159,9 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
        retargeting (anchor pairs kept) -/
     (Env.SynCarry_m372B.substLifetimes_m372B ρ hfrozen).trans
       (Env.SynCarry_m372B.of_outFramesAnc_m372B hout fun q hq => by
-        rwa [RetargetedBindings.anchors_eq hr])⟩
+        rwa [RetargetedBindings.anchors_eq hr]), ?_⟩
   · rw [hout]
     exact rename_caller_frameTransportOn hinv ρ.injective hfrozen
-  rotate_right
-  · /- P3 (round 19): an injective renaming fixing the frozen lifetimes, then a retargeting of
-       the current frame -/
-    intro L Φ hL hP3
-    exact (hP3.substLifetimes_fix_m262B (σ := ρ) ρ.injective fun k a ha => hfrozen a (hL k ha)).of_outFrames_eq
-      hout
-  rotate_left
-  · /- the renaming is injective and fixes the frozen lifetimes; the retargeting is in the
-       current frame and adds no hidden lifetime -/
-    intro L Φ hL
-    have hk := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Φ := Φ) (Ξ := Γ) (Ω := Ω) ρ ρ.injective
-      fun k a ha => hfrozen a (hL k ha)
-    rw [hΓ] at hk
-    exact hk.trans (Env.KillCarry.of_outFrames_eq hout hsubH fun q hq => by
-      rwa [RetargetedBindings.anchors_eq hr])
   · intro x hx hxH
     have hx₁ := hsubH x hxH
     rw [Env.hidden_substLifetimes] at hx₁
@@ -164,10 +172,202 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         BC.Lifetime.swapList_getElem hnd hnd' hdisj hlen.symm i hi
       rw [hρ] at hx
       exact hfresh _ (List.getElem_mem _) (Finset.mem_union_left _ (Finset.mem_union_left _
-        (Finset.mem_union_left _ (Finset.mem_union_left _ hx))))
+        (Finset.mem_union_left _ hx)))
     · have hh' : h ∉ H' := fun hh' => hfresh h hh' (by simp [hh])
       rw [show ρ h = h from BC.Lifetime.swapList_fix hH hh'] at hx
       exact hH (List.mem_filter.mpr ⟨hh, by simpa using hx⟩)
+  · /- the renaming is injective and fixes the frozen lifetimes; the retargeting is in the
+       current frame and adds no hidden lifetime -/
+    intro L Φ hL
+    have hk := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Φ := Φ) (Ξ := Γ) (Ω := Ω) ρ ρ.injective
+      fun k a ha => hfrozen a (hL k ha)
+    rw [hΓ] at hk
+    exact hk.trans (Env.KillCarry.of_outFrames_eq hout hsubH (fun q hq => by
+      rwa [RetargetedBindings.anchors_eq hr]) hup_ret)
+  · /- P3 (round 19): an injective renaming fixing the frozen lifetimes, then a retargeting of
+       the current frame -/
+    intro L Φ hL hP3
+    exact (hP3.substLifetimes_fix_m262B (σ := ρ) ρ.injective fun k a ha => hfrozen a (hL k ha)).of_outFrames_eq
+      hout
+  · intro Γ_bc hsubΓ hiso
+    have hΓ_bc : Γ_bc.substLifetimes ρ = Γ_bc :=
+      BC.LftCtx.substLifetimes_eq_self ρ fun a ha => hΓfix a (hsubΓ a ha)
+    have hiso₁ := hiso.substLifetimes_inj ρ.injective
+    rw [hΓ_bc, hΓ] at hiso₁
+    exact hiso₁.envSubtype hs
+
+/-- Framed elimination-away renaming: move all eliminated lifetimes (`Γ_rt.live \ Γ_bc.live`)
+    and hidden lifetimes (`Ω.hidden`) colliding with a finite set `X` (disjoint from
+    `Γ_bc.live ∪ Γ_rt.frozen`) to fresh names, keeping `Γ_bc`, `Ω.toBC`, `ConservativeExt`,
+    `Γ_rt.frozen`, `FrozenElimPreserved`, `Env.UpIsolated`, and all caller-frame transports
+    and carries. -/
+theorem reorganization_renameElimAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_bc Γ_rt : BC.LftCtx} {Ω : Env} (X : Finset Lifetime)
+    (hX : ∀ x ∈ X, x ∉ Γ_bc.live ∧ x ∉ Γ_rt.frozen)
+    (hcons : BC.LftCtx.ConservativeExt Γ_bc Γ_rt)
+    (hiso : Env.UpIsolated Γ_bc Γ_rt Ω)
+    (hvalid_bc : BC.Env.ValidLifetimes Γ_bc Ω.toBC)
+    (hinv : Env.SimInvariant D Δ Γ_rt [] Ω)
+    (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hf : Γ₀.frozen ⊆ Γ_rt.frozen) :
+    ∃ Γ'_rt Ω₂,
+      Reorg D Δ Γ_rt Ω Γ'_rt Ω₂ ∧
+      Env.SimInvariant D Δ Γ'_rt [] Ω₂ ∧
+      Ω₂.toBC = Ω.toBC ∧
+      BC.LftCtx.ConservativeExt Γ_bc Γ'_rt ∧
+      Γ'_rt.frozen = Γ_rt.frozen ∧
+      BC.LftCtx.FrozenElimPreserved Γ_bc Γ_rt Γ_bc Γ'_rt ∧
+      Env.UpIsolated Γ_bc Γ'_rt Ω₂ ∧
+      (∀ b ∈ Ω₂.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
+      FrameTransportOn Γ_rt.frozen Ω.outFrames Ω₂.outFrames ∧
+      (∀ x ∈ X, x ∉ Γ'_rt.lifetimes) ∧
+      (∀ x ∈ X, x ∉ Ω₂.hidden) ∧
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ_rt.frozen) →
+        Env.KillCarry D Δ L Φ Γ_rt Ω Γ'_rt Ω₂) ∧
+      (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ_rt.frozen) →
+        Env.TrackedUnexposed D L Φ Ω → Env.TrackedUnexposed D L Φ Ω₂) ∧
+      Env.NCarryR_m262B D Γ_rt.frozen Ω Ω₂ ∧
+      Env.RCarryB_m342 D Δ Γ_rt.frozen Γ_rt Ω Γ'_rt Ω₂ ∧
+      Env.SynCarry_m372B Γ_rt.frozen Ω Ω₂ := by
+  classical
+  have hcons0 : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hw : Env.WellFormedAndLive D Δ Γ_rt Ω := hcons0 ▸ hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hw.declsWf
+  let H : List Lifetime := (X ∩ (Γ_rt.live ∪ Ω.hidden.toFinset)).toList
+  obtain ⟨H', hlen, hnd', hfresh⟩ := BorrowCheck.BC.Lifetime.exists_fresh_list
+    (X ∪ Γ_rt.lifetimes ∪ Ω.hidden.toFinset ∪ Γ_bc.lifetimes) H.length
+  let ρ := BC.Lifetime.swapList H H'
+  have hnd : H.Nodup := Finset.nodup_toList _
+  have hHX : ∀ h ∈ H, h ∈ X := fun h hh => (Finset.mem_inter.mp (Finset.mem_toList.mp hh)).1
+  have hdisj : ∀ h ∈ H, h ∉ H' := fun h hh hh' =>
+    hfresh h hh' (by simp [hHX h hh])
+  have hfix : ∀ a, a ∉ H → a ∉ H' → ρ a = a := fun a ha ha' =>
+    BC.Lifetime.swapList_fix ha ha'
+  have hΓ_bc_fix : ∀ a ∈ Γ_bc.lifetimes, ρ a = a := by
+    intro a ha
+    have hal : a ∈ Γ_bc.live := (BC.LftCtx.mem_lifetimes_iff_live Γ_bc).mp ha
+    exact hfix a (fun hh => (hX a (hHX a hh)).1 hal) (fun hh => hfresh a hh (by simp [ha]))
+  have hΓ_bc_eq : Γ_bc.substLifetimes ρ = Γ_bc :=
+    BC.LftCtx.substLifetimes_eq_self ρ hΓ_bc_fix
+  have hfrozen_rt : ∀ a ∈ Γ_rt.frozen, ρ a = a := fun a ha =>
+    hfix a (fun hh => (hX a (hHX a hh)).2 ha)
+      (fun hh => hfresh a hh (by simp [BC.LftCtx.live_sub_lifetimes Γ_rt a (Γ_rt.frozenLive ha)]))
+  let Γ'_rt := Γ_rt.substLifetimes ρ
+  have hcons₁ : BC.LftCtx.ConservativeExt Γ_bc Γ'_rt := by
+    rw [← hΓ_bc_eq]
+    exact hcons.substLifetimes_inj ρ.injective
+  have hfrz₁ : Γ'_rt.frozen = Γ_rt.frozen := by
+    change Γ_rt.frozen.image ρ = Γ_rt.frozen
+    rw [Finset.image_congr (fun a ha => hfrozen_rt a ha), Finset.image_id']
+  have hfep₁ : BC.LftCtx.FrozenElimPreserved Γ_bc Γ_rt Γ_bc Γ'_rt := by
+    have h := BC.LftCtx.ConservativeExt.frozenElimPreserved_substLifetimes_inj (Γ_bc := Γ_bc)
+      (Γ_l := Γ_rt) ρ.injective
+      (fun a ha => hΓ_bc_fix a (BC.LftCtx.live_sub_lifetimes Γ_bc a (Γ_bc.frozenLive ha)))
+      hfrozen_rt
+    rwa [hΓ_bc_eq] at h
+  have hiso₁ : Env.UpIsolated Γ_bc Γ'_rt (Ω.substLifetimes ρ) := by
+    rw [← hΓ_bc_eq]
+    exact hiso.substLifetimes_inj ρ.injective
+  have hinv₁ : Env.SimInvariant D Δ Γ'_rt [] (Ω.substLifetimes ρ) :=
+    hinv.substLifetimes_of_injective ρ ρ.injective hfrozen_rt Env.exposedSubstBack_m258B
+      (hp3f := fun _ => Env.SimInvariant.outerSubstLoans_m98I ρ (.of_injective ρ.injective) hinv
+        (.of_injective ρ.injective _))
+      (hplf := fun _ => Env.SimInvariant.outerSubstPromise_m98I ρ (.of_injective ρ.injective) hinv
+        (.of_injective ρ.injective _))
+      (hnff := fun _ => Env.SimInvariant.outerNFSynSubst_m354A ρ (.of_injective ρ.injective) hinv)
+      (hmbf := fun _ => Env.SimInvariant.outerMbSynSubst_m367B ρ (.of_injective ρ.injective) hinv)
+  have hnamed : ∀ p ∈ Ω.toBC.bindings, ∀ a ∈ p.2.lifetimes, ρ a = a := fun p hp a ha =>
+    hΓ_bc_fix a (BC.LftCtx.live_sub_lifetimes Γ_bc a
+      (BC.Ty.allValidLifetimes_iff_lifetimes.mp (hvalid_bc p.1 p.2 hp) a ha))
+  have hsub : BC.Env.Subtype D Δ.toBC Γ'_rt (Ω.substLifetimes ρ).toBC Ω.toBC := by
+    rw [Env.toBC_substLifetimes, BC.Env.Subtype.iff_forall₂]
+    unfold BC.Env.substLifetimes
+    refine List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun p hp => ⟨rfl, ?_⟩)
+    have hwf := bindings_toBC_wellFormed hw p hp
+    have hcl := bindings_toBC_closed hw p hp
+    have hle := BC.Ty.layoutEquivalent_mapOptLifetimes hD (k := Option.map ρ) rfl p.2 hwf
+      hcl (fun x hx => by simp [hnamed p hp x hx])
+    rw [← BC.Ty.substLifetimes_eq_mapOpt] at hle
+    exact (hle.subtypeRecCS hD .regular Δ.toBC Γ'_rt ∅ hcl
+      (BC.Ty.ClosedIn.substLifetimes ρ _ hcl) hwf
+      (BC.Ty.WellFormedL.substLifetimes ρ hwf)).2
+  obtain ⟨out, hr, hs, hi₂, hb₂⟩ :=
+    Env.exists_retargeted_subtype_withCurFrame hinv₁ hsub (hcons₁.validLifetimes_env hvalid_bc) hD
+      (hiso₁.hup_r' hvalid_bc)
+  have hhw₁ : Env.HiddenWf Γ'_rt (Ω.substLifetimes ρ) := by
+    simpa [Env.consAnonList] using hinv₁.hiddenWf
+  have hsubH := (hr.hiddenWf_selfref hhw₁).1
+  let Ω₂ := (Ω.substLifetimes ρ).withCurFrame out
+  have hout : Ω₂.outFrames = (Ω.substLifetimes ρ).outFrames :=
+    congrArg (fun E : Env => Env.mk (E.elems.drop 1) ∅)
+      (Env.afterCurFrame_withCurFrame _ out)
+  have hup_ret : ∀ c ∈ (Ω.substLifetimes ρ).upConstraints,
+      c.shorter ∈ (Ω.substLifetimes ρ).hidden → c.longer ∈ Γ'_rt.live →
+      c.longer ∉ (Ω.substLifetimes ρ).hidden →
+      BC.LftLe (Env.hctx Γ'_rt.thaw Ω₂) (some c.shorter) (some c.longer) := by
+    have hup₂ : Env.UpWf Γ'_rt Ω₂ := by
+      simpa only [Env.consAnonList_nil] using hi₂.upWf
+    intro c hc _ hcl hcnh
+    exact Env.lftLe_hctx_of_mem_up hc
+      (List.mem_toFinset.mp (hup₂.1 c hc).1) hcl (fun hm => hcnh (hsubH _ hm))
+  have hnot_map : ∀ y, (y ∈ Γ_rt.live ∨ y ∈ Ω.hidden) → ρ y ∉ X := by
+    intro y hy hρy
+    by_cases hH : y ∈ H
+    · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hH
+      have hρ : ρ H[i] = H'[i]'(hlen ▸ hi) :=
+        BC.Lifetime.swapList_getElem hnd hnd' hdisj hlen.symm i hi
+      rw [hρ] at hρy
+      exact hfresh _ (List.getElem_mem _)
+        (Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hρy)))
+    · have hy' : y ∉ H' := fun hh' => hfresh y hh' (by
+        rcases hy with hl | hh
+        · simp [BC.LftCtx.live_sub_lifetimes Γ_rt y hl]
+        · simp [hh])
+      rw [hfix y hH hy'] at hρy
+      refine hH (Finset.mem_toList.mpr (Finset.mem_inter.mpr ⟨hρy, ?_⟩))
+      rcases hy with hl | hh
+      · exact Finset.mem_union_left _ hl
+      · exact Finset.mem_union_right _ (List.mem_toFinset.mpr hh)
+  have hRB : Env.RCarryB_m342 D Δ Γ_rt.frozen Γ_rt Ω Γ'_rt Ω₂ := by
+    have hR₁ := Env.RCarryB_m342.substInj_m342 (D := D) (Δ := Δ) (Ξ := Γ_rt) (Ω := Ω) ρ ρ.injective
+      hfrozen_rt
+    exact hR₁.trans_m342 (Env.NCarryR_m262B.substLifetimes_fix_m262B ρ.injective hfrozen_rt)
+      (.ofF_m342 fun _ => Env.RCarryF_m297A.of_outFrames hout
+        (fun q hq => by rwa [RetargetedBindings.anchors_eq hr] at hq) hsubH
+        (Env.hctx_le_of_anchors hsubH (fun q hq => by rwa [RetargetedBindings.anchors_eq hr]) hup_ret))
+  refine ⟨Γ'_rt, Ω₂,
+    (Reorg.single (DirectReorg.substLifetimes ρ.injective hfrozen_rt rfl rfl)).trans
+      (Reorg.single (DirectReorg.subtype rfl hs hi₂.core.wellFormedAndLive.allLive
+        (Env.VariantsValid.of_hidden hi₂.core.wellFormedAndLive.allLive hi₂.hiddenWf.2.2.1))),
+    hi₂, hb₂, hcons₁, hfrz₁, hfep₁, hiso₁.envSubtype hs,
+    envSubtype_preserves_var_frozen hs
+      (rename_env_var_frozen (fun a ha => hfrozen_rt a (hf ha)) hvars),
+    by rw [hout]; exact rename_caller_frameTransportOn hinv ρ.injective hfrozen_rt,
+    ?_, ?_, ?_, ?_,
+    (Env.NCarryR_m262B.substLifetimes_fix_m262B ρ.injective hfrozen_rt).trans
+      (Env.NCarryR_m262B.of_anchorsEq_m262B (fun _ _ h => h.of_outFrames_eq hout)
+        fun p => by rw [RetargetedBindings.anchors_eq hr]),
+    hRB,
+    (Env.SynCarry_m372B.substLifetimes_m372B ρ hfrozen_rt).trans
+      (Env.SynCarry_m372B.of_outFramesAnc_m372B hout fun q hq => by
+        rwa [RetargetedBindings.anchors_eq hr])⟩
+  · intro x hx hxl
+    have hlive : x ∈ Γ'_rt.live := (BC.LftCtx.mem_lifetimes_iff_live Γ'_rt).mp hxl
+    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hlive
+    exact hnot_map y (.inl hy) hx
+  · intro x hx hxH
+    have hx₁ := hsubH x hxH
+    rw [Env.hidden_substLifetimes] at hx₁
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx₁
+    exact hnot_map y (.inr hy) hx
+  · intro L Φ hL
+    have hk := Env.KillCarry.substLifetimes (D := D) (Δ := Δ) (Φ := Φ) (Ξ := Γ_rt) (Ω := Ω) ρ
+      ρ.injective fun k a ha => hfrozen_rt a (hL k ha)
+    exact hk.trans (Env.KillCarry.of_outFrames_eq hout hsubH (fun q hq => by
+      rwa [RetargetedBindings.anchors_eq hr]) hup_ret)
+  · intro L Φ hL hP3
+    exact (hP3.substLifetimes_fix_m262B (σ := ρ) ρ.injective fun k a ha =>
+      hfrozen_rt a (hL k ha)).of_outFrames_eq hout
 
 /-- Inside a call, the hidden lifetimes are moved away from the lifted images of two source
     lifetimes, the first of which is off the signature (a source lifetime that a lifted
@@ -209,8 +409,8 @@ theorem callee_hiddenAway {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.Lft
       rcases hx with rfl | rfl
       · exact (hfull α ha).2
       · exact (hfull β hβ).2
-  obtain ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂, hk₂, hU₂, hN₂, hR₂, hSy₂⟩ :=
-    reorganization_renameHiddenAway_framed X hi hv hf₀ hX
+  obtain ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂, hk₂, hU₂, hN₂, hR₂, hSy₂, -⟩ :=
+    reorganization_renameHiddenAway_framed X hi hv hf₀
   refine ⟨E₂, hr, hi₂, hto, hv₂, hfr, hX₂ _ ?_, ?_, hk₂, hU₂, hN₂, hR₂, hSy₂⟩
   · by_cases hβ : β ∈ f_d.lifetimes
     · simp [X, hβ]

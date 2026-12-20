@@ -128,9 +128,9 @@ private theorem EvalStmt.reorg_exit_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
         .switchSymbolic hs hdom htrue hfalse haccess hplace hexp (ih r Γ' Ω' Ω'' he hr)⟩
   case «match» =>
       intros
-      rename_i hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine _ hvv ih r Γ' Ω' Ω'' he _ hr
+      rename_i hs hplace hbranch hη hfresh hρ hU hΓ hnil hwrite hrefine _ hvv ih r Γ' Ω' Ω'' he _ hr
       exact ⟨_, .refl,
-        .match hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine (ih r Γ' Ω' Ω'' he hr) hvv⟩
+        .match hs hplace hbranch hη hfresh hρ hU hΓ hnil hwrite hrefine (ih r Γ' Ω' Ω'' he hr) hvv⟩
   case matchVariants =>
       intros
       rename_i hs hplace hbranch hrefine _ hvv ih r Γ' Ω' Ω'' he _ hr

@@ -82,29 +82,35 @@ theorem hiddenFloor {Γ : _root_.BorrowCheck.BC.LftCtx} {Ω : Env} (hhw : Env.Hi
       cases hy
       obtain ⟨hηh, hηp⟩ := Finset.mem_sdiff.mp hη
       have hc' : (⟨α, β⟩ : _root_.BorrowCheck.BC.LftConstraint) ∈
-          Γ.constraints ∪ Env.hctxAnchors Γ Ω := hc
-      rcases Finset.mem_union.mp hc' with hΓ | hA
+          (Γ.constraints ∪ Env.hctxAnchors Γ Ω) ∪ Env.hctxUp Γ Ω := hc
+      rcases Finset.mem_union.mp hc' with hΓA | hU
+      · rcases Finset.mem_union.mp hΓA with hΓ | hA
+        · exfalso
+          have hl : β ∈ Γ.lifetimes := Finset.mem_union_left _ (Γ.liveValid _ hΓ).2
+          have hm : β ∈ Ω.hidden.toFinset ∩ Γ.lifetimes := Finset.mem_inter.mpr ⟨hηh, hl⟩
+          rw [hhw.2.1] at hm
+          simp at hm
+        · unfold Env.hctxAnchors at hA
+          obtain ⟨hA, hsh⟩ := Finset.mem_filter.mp hA
+          obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hA)
+          obtain ⟨hpa, -⟩ := List.mem_filter.mp hp
+          obtain ⟨p1, p2⟩ := p
+          simp only [_root_.BorrowCheck.BC.LftConstraint.mk.injEq] at hpe
+          obtain ⟨rfl, rfl⟩ := hpe
+          simp only at hsh
+          rcases hsh with hlive | hhid
+          · exfalso
+            refine hηp ?_
+            unfold Env.prot Env.reach
+            exact Finset.mem_filter.mpr ⟨hηh, p1, hlive, .single ⟨hpa, List.mem_toFinset.mp hηh⟩⟩
+          · refine .inr (.inr ⟨p1, rfl, ?_⟩)
+            unfold Env.chain
+            exact Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hhid, .single ⟨hpa, hhid⟩⟩
       · exfalso
-        have hl : β ∈ Γ.lifetimes := Finset.mem_union_left _ (Γ.liveValid _ hΓ).2
+        have hl : β ∈ Γ.lifetimes := Finset.mem_union_left _ (Finset.mem_filter.mp hU).2.2.1
         have hm : β ∈ Ω.hidden.toFinset ∩ Γ.lifetimes := Finset.mem_inter.mpr ⟨hηh, hl⟩
         rw [hhw.2.1] at hm
         simp at hm
-      · unfold Env.hctxAnchors at hA
-        obtain ⟨hA, hsh⟩ := Finset.mem_filter.mp hA
-        obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hA)
-        obtain ⟨hpa, -⟩ := List.mem_filter.mp hp
-        obtain ⟨p1, p2⟩ := p
-        simp only [_root_.BorrowCheck.BC.LftConstraint.mk.injEq] at hpe
-        obtain ⟨rfl, rfl⟩ := hpe
-        simp only at hsh
-        rcases hsh with hlive | hhid
-        · exfalso
-          refine hηp ?_
-          unfold Env.prot Env.reach
-          exact Finset.mem_filter.mpr ⟨hηh, p1, hlive, .single ⟨hpa, List.mem_toFinset.mp hηh⟩⟩
-        · refine .inr (.inr ⟨p1, rfl, ?_⟩)
-          unfold Env.chain
-          exact Finset.mem_filter.mpr ⟨List.mem_toFinset.mpr hhid, .single ⟨hpa, hhid⟩⟩
   | trans h1 _ ih1 ih2 =>
       intro η hy hη
       rcases ih2 η hy hη with hd | hz | ⟨ζ, hz, hζ⟩
@@ -276,7 +282,7 @@ theorem List.set_eq_self_m615A {α : Type} {xs : List α} {i : Nat} {a : α}
 
 theorem updateElems_self :
     ∀ (elems : List EnvElem) (i : Nat) (v : Value),
-      (Env.mk elems).lookup i = some v → Env.updateElems elems i v = elems
+      (Env.mk elems ∅).lookup i = some v → Env.updateElems elems i v = elems
   | [], _, _, _ => rfl
   | .frame :: t, i, v, h => by
       simp only [Env.updateElems]
@@ -294,7 +300,7 @@ theorem updateElems_self :
 theorem update_self {Ω : Env} {i : Nat} {v : Value} (hlook : Ω.lookup i = some v) :
     Ω.update i v = Ω := by
   cases Ω with
-  | mk elems => exact congrArg Env.mk (updateElems_self elems i v hlook)
+  | mk elems U => exact congrArg (fun es => Env.mk es U) (updateElems_self elems i v hlook)
 
 /-- The binding written by an update. -/
 theorem bindings_update_self {Ω : Env} {i : Nat} {b : BC.Binder} {root out : Value}
@@ -627,7 +633,7 @@ theorem update_update (Ω : Env) (i : Nat) (v w : Value) :
             cases i with
             | zero => rfl
             | succ i => exact congrArg (EnvElem.binding b old :: ·) (ih i)
-  exact congrArg Env.mk (h Ω.elems i)
+  exact congrArg (fun es => Env.mk es Ω.upConstraints) (h Ω.elems i)
 
 /-- Proof-only (round m615A): **the component of an opaque pin child** — the stored type of an
     activated node (its content, at `loan`), or the declared field type of a headed fold (its field
@@ -1464,14 +1470,15 @@ theorem not_frozen {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω) {α₀
     is forgettable by its local well-formedness; `Forgettable.killStep_or_pinnedAnchored`; the
     variable-payload escape is frozen, the pinned anchored escape G-7 is refuted by
     `Env.PmbAnchorsHidden`, m616C C2). -/
-theorem fb_killView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+theorem fb_killView_any {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hpmb : Env.PmbAnchorsHidden Γ Ω) {pos : Nat} {b : BC.Binder} {v' : Value}
     (hget : Ω.bindings[pos]? = some (b, v')) {Q : PathElems} {e : PathElem} {R : PathElems}
     {u c : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w' : Value} (hu : Read v' Q u) (huc : u.childAt e = some c)
     (hb : u.IsForgetBlocker ∨ ∃ r, u.resLoanFlag = some (r, false))
     (hR : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
-    (hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) :
+    (hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨
+      ∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) :
     HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w' τ_p := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -1482,7 +1489,6 @@ theorem fb_killView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimI
   have hlv : ∀ η ∈ v'.hidden, η ∈ (Env.hctx Γ Ω).live := fun η hη =>
     (Env.hctx_live_mem_iff Γ Ω η).mpr
       (.inr ((EnvRead.base (π := ⟨pos, []⟩) hl (.base rfl rfl)).hidden_subset η hη))
-  have hnfr := not_frozen hinv.hiddenWf hα
   have hcv : v'.AnchorsContained (Env.hctx Γ Ω) := hinv.anchorsContained b v' hmem
   have hacl : v'.AnchorClosed (Env.hctx Γ Ω) := Env.anchorClosed_of_mem hmem
   have hval : v'.AllValidLifetimes (Env.hctx Γ Ω) :=
@@ -1497,8 +1503,10 @@ theorem fb_killView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimI
     · exact hk
     · obtain ⟨Α'', hwfy⟩ := hwfv.read hy hD
       obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
-      obtain ⟨hfr, -⟩ := Value.Frozen.read hfz hdR
-      exact absurd hfr hnfr
+      have hfz' := Value.Frozen.read hfz hdR
+      rcases hα with hα | ⟨a, rfl, ha⟩
+      · exact absurd hfz'.1 (not_frozen hinv.hiddenWf hα)
+      · exact absurd hfz'.2.1 (not_frozen hinv.hiddenWf ha)
     · exact absurd hpin ((Env.pmbAnchorsHidden_iff.mp hpmb b v' hmem).not_pinnedAnchoredAt hval)
   obtain ⟨Α', hwfu⟩ := hwfv.read hu hD
   have hQc : Read v' (Q ++ [e]) c := hu.append (Read.cons_iff.mpr ⟨c, huc, .base rfl rfl⟩)
@@ -1514,6 +1522,17 @@ theorem fb_killView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimI
   · obtain ⟨-, -, -, -, hfc, -⟩ := hwfu
     exact hforget hQc ⟨_, _, hfc⟩ hR
 
+theorem fb_killView {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    (hpmb : Env.PmbAnchorsHidden Γ Ω) {pos : Nat} {b : BC.Binder} {v' : Value}
+    (hget : Ω.bindings[pos]? = some (b, v')) {Q : PathElems} {e : PathElem} {R : PathElems}
+    {u c : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w' : Value} (hu : Read v' Q u) (huc : u.childAt e = some c)
+    (hb : u.IsForgetBlocker ∨ ∃ r, u.resLoanFlag = some (r, false))
+    (hR : Read c R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
+    (hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) :
+    HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w' τ_p :=
+  fb_killView_any hinv hpmb hget hu huc hb hR (.inl hα)
+
 /-- A mutable borrow below a variable payload of a binding has a frozen initial lifetime. -/
 theorem var_frozen {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     {pos : Nat} {b : BC.Binder} {v' : Value} (hget : Ω.bindings[pos]? = some (b, v'))
@@ -1527,6 +1546,19 @@ theorem var_frozen {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimIn
   obtain ⟨Α'', hwfy⟩ := (hwf.bindingsWf _ hmem).read hu hD
   obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
   exact (Value.Frozen.read hfz hR).1
+
+theorem var_frozen_view {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    {pos : Nat} {b : BC.Binder} {v' : Value} (hget : Ω.bindings[pos]? = some (b, v'))
+    {Q R : PathElems} {name : String} {d : Value} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w' : Value} (hu : Read v' Q (.var name d))
+    (hR : Read d R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w')) : a ∈ (Env.hctx Γ Ω).frozen := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (b, v') ∈ Ω.bindings := List.mem_of_getElem? hget
+  obtain ⟨Α'', hwfy⟩ := (hwf.bindingsWf _ hmem).read hu hD
+  obtain ⟨τ, -, -, -, hfz, -⟩ := hwfy
+  exact (Value.Frozen.read hfz hR).2.1
 
 /-- A component survives replacing the content, which keeps the node's BC view. -/
 theorem Comp.set_self {F c c' : Value} {e : PathElem} {κ : BC.Ty} (hpc : F.pinChildAt e = some c)

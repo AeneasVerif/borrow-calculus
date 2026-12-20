@@ -589,6 +589,15 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return ← lambdaBoundedTelescope args[3]! 1 fun xs body => do
         let name ← ppTypst xs[0]!
         return "{" ++ (← ppTypst body) ++ " | " ++ name ++ " in " ++ s ++ "}"
+    -- `{x ∈ s | p x}`
+    if fn == `Finset.filter && args.size ≥ 4 && args[1]!.isLambda then
+      let s ← ppTypst args[3]!
+      return ← lambdaBoundedTelescope args[1]! 1 fun xs body => do
+        let name ← ppTypst xs[0]!
+        return "{" ++ name ++ " in " ++ s ++ " | " ++ (← ppTypst body) ++ "}"
+    -- LLBCα `Env.mk es _` renders its element list `es` (matching `llbcEnv`).
+    if fn == `BorrowCheck.LLBCA.Env.mk && args.size ≥ 1 then
+      return ← ppTypst args[0]!
     -- Singleton sets `{x}`: another typeclass projection, which the generic
     -- structure-projection case below would otherwise turn into
     -- `instance.singleton`. The outcome sets of the statement rules are built

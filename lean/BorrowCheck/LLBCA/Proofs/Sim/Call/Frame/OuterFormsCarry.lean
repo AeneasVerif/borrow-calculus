@@ -78,29 +78,30 @@ theorem Env.OuterFormsF.mono {K K' : LftCtx} {F : Finset Lifetime} {k : Nat} {Ω
 
 /-! ### Frame depths below a depth -/
 
-private theorem Env.depthAt_curFrame_add_ofc : ∀ (es : List EnvElem) (j : Nat),
-    j < (Env.mk es).outFrames.bindings.length →
-    Env.depthAt es ((Env.mk es).curFrame.bindings.length + j) =
-      Env.depthAt (Env.mk es).outFrames.elems j + 1
+private theorem Env.depthAt_curFrame_add_ofc (U : Finset BC.LftConstraint) :
+    ∀ (es : List EnvElem) (j : Nat),
+    j < (Env.mk es U).outFrames.bindings.length →
+    Env.depthAt es ((Env.mk es U).curFrame.bindings.length + j) =
+      Env.depthAt (Env.mk es U).outFrames.elems j + 1
   | [], j, h => by simp [Env.outFrames, Env.bindings] at h
   | .frame :: es, j, _ => by
       simp [Env.curFrame, Env.outFrames, Env.depthAt]
   | .binding b v :: es, j, h => by
-      have hout : (Env.mk (.binding b v :: es)).outFrames = (Env.mk es).outFrames := by
+      have hout : (Env.mk (.binding b v :: es) U).outFrames = (Env.mk es U).outFrames := by
         simp [Env.outFrames]
-      have hcur : (Env.mk (.binding b v :: es)).curFrame.bindings.length =
-          (Env.mk es).curFrame.bindings.length + 1 := by
+      have hcur : (Env.mk (.binding b v :: es) U).curFrame.bindings.length =
+          (Env.mk es U).curFrame.bindings.length + 1 := by
         simp [Env.curFrame, Env.bindings]
       rw [hout] at h ⊢
       rw [hcur, Nat.add_right_comm]
-      exact Env.depthAt_curFrame_add_ofc es j h
+      exact Env.depthAt_curFrame_add_ofc U es j h
 
 /-- The depth of a position of the frames below the current one. -/
 theorem Env.frameDepth_curFrame_add_ofc (Ω : Env) {j : Nat}
     (hj : j < Ω.outFrames.bindings.length) :
     Ω.frameDepth (Ω.curFrame.bindings.length + j) = Ω.outFrames.frameDepth j + 1 := by
-  obtain ⟨es⟩ := Ω
-  exact Env.depthAt_curFrame_add_ofc es j hj
+  obtain ⟨es, U⟩ := Ω
+  exact Env.depthAt_curFrame_add_ofc U es j hj
 
 /-- **The depth of a position below the frames above depth `a`.** -/
 theorem Env.frameDepth_outOffset_ofc : ∀ (a : Nat) (Ω : Env) {j : Nat},
@@ -284,16 +285,16 @@ theorem Env.OuterFormsCarry.of_outFrames_ctx {Ξ Ξ' : LftCtx} {Ω Ω' : Env}
 /-- **The outer forms of `Eval-Call-Body-Return`**, from the body's one frame deeper (as
     `Env.KillCarry.callBodyReturn`): the arguments keep the outer frames, the callee's entry has
     the caller's environment as outer frames, and the return keeps the frames below the caller. -/
-theorem Env.OuterFormsCarry.callBodyReturn {Γ Γ_e Γ_b : LftCtx} {L_b : Nat → Finset Lifetime}
+theorem Env.OuterFormsCarry.callBodyReturn {Γ Γ_out Γ_e Γ_b : LftCtx} {L_b : Nat → Finset Lifetime}
     {Ω Ω_args Ω_e Ω_b₀ Ω'' : Env}
     (hargs_out : Ω_args.outFrames = Ω.outFrames) (he_out : Ω_e.outFrames = Ω_args)
     (hle_e : BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ_e.thaw Ω_e))
     (hbody : Env.OuterFormsCarry D Δ L_b Γ_e Ω_e Γ_b Ω_b₀) (hshift : ∀ k, L k ⊆ L_b (k + 1))
-    (hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω''))
+    (hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ_out.thaw Ω''))
     (hfin : Ω''.outFrames = Ω_b₀.outFrames.outFrames)
     (he_anc : ∀ p ∈ Ω.anchors, p ∈ Ω_e.anchors) (hfin_anc : ∀ p ∈ Ω_b₀.anchors, p ∈ Ω''.anchors)
     (he_hid : ∀ a ∈ Ω_e.hidden, a ∈ Ω.hidden) (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b₀.hidden) :
-    Env.OuterFormsCarry D Δ L Γ Ω Γ Ω'' := by
+    Env.OuterFormsCarry D Δ L Γ Ω Γ_out Ω'' := by
   intro k F hF h
   have h_e : Env.OuterFormsF D Δ (Env.hctx Γ_e.thaw Ω_e) F (k + 1 + 1) Ω_e := by
     rw [Nat.add_comm k 1] at h

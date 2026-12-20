@@ -64,13 +64,14 @@ theorem BC.LftSet.filterLe_dead_m495I {Γ : BC.LftCtx} {a : Option Lifetime}
       | emptyDead heq => cases heq
 
 /-- **The content index of a borrow whose view is hidden and unprotected in `Γ^Ω` is empty**, when
-    no member of the index is hidden: a live lifetime below the view is hidden (and unprotected,
-    `Env.lftLe_unprot_m99B`), and a hidden lifetime is below hidden lifetimes only
-    (`Env.hctx_lftLe_hidden`). (Round m495I.) -/
+    no member of the index is hidden or above an upward target: a live lifetime below the view is
+    hidden (and unprotected, `Env.lftLe_unprot_m99B`), and a hidden lifetime is below hidden ones or
+    above an upward target (`Env.hctx_lftLe_hidden`). (Round m495I.) -/
 theorem BC.LftSet.filterLe_hidUnprot_m495I {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {a : Lifetime} (ha : a ∈ Ω.hidden)
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {a : Lifetime} (ha : a ∈ Ω.hidden)
     (hap : a ∉ Env.prot Γ Ω) {Α : BC.LftSet}
-    (hΑ : ∀ β, some β ∈ Α → β ∉ Ω.hidden) :
+    (hΑ : ∀ β, some β ∈ Α → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) (some a) Α = ∅ := by
   unfold BC.LftSet.filterLe
   ext x
@@ -86,73 +87,85 @@ theorem BC.LftSet.filterLe_hidUnprot_m495I {Γ : BC.LftCtx} {Ω : Env}
     | emptyDead heq => cases heq
   obtain ⟨g, hg, hgh, -⟩ := Env.lftLe_unprot_m99B hnl hle rfl ha hap hγd
   cases hg
-  obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hnl hγβ γ rfl hgh
-  exact hΑ y (Option.some_injective _ hy ▸ hβΑ) hyh
+  rcases Env.hctx_lftLe_hidden hnl hup hγβ γ rfl hgh with ⟨y, hy, hyh⟩ | ⟨c, hcu, y, hy, hcy⟩
+  · exact (hΑ y (Option.some_injective _ hy ▸ hβΑ)).1 hyh
+  · exact (hΑ y (Option.some_injective _ hy ▸ hβΑ)).2 c hcu
+      (Env.lftLe_hctx_of_live hcy c.longer rfl (hup.1 c hcu).2)
 
 /-- **Every crossing the gate selects at the current frame has its content compared at `∅`**
     (round m495I): a mutable borrow with `α₀` hidden and unprotected and its view below `α₀` in
     `Γ^Ω` (MB well-formedness) has a dead view or a hidden-unprotected one
     (`Env.lftLe_unprot_m99B`); either way its content index is empty, when no member of the
-    index is hidden. -/
+    index is hidden or above an upward target. -/
 theorem BC.LftSet.filterLe_sel_m495I {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {α₀ : Lifetime} {α : Option Lifetime}
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {α₀ : Lifetime} {α : Option Lifetime}
     (hα₀ : α₀ ∈ Ω.hidden) (hap : α₀ ∉ Env.prot Γ Ω)
     (hle : BC.LftLe (Env.hctx Γ Ω) α (some α₀)) {Α : BC.LftSet}
-    (hΑ : ∀ β, some β ∈ Α → β ∉ Ω.hidden) :
+    (hΑ : ∀ β, some β ∈ Α → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) α Α = ∅ := by
   by_cases hd : BC.LftDead (Env.hctx Γ Ω) α
   · exact BC.LftSet.filterLe_dead_m495I hd Α
   · obtain ⟨a, rfl, ha, hap'⟩ := Env.lftLe_unprot_m99B hnl hle rfl hα₀ hap hd
-    exact BC.LftSet.filterLe_hidUnprot_m495I hnl ha hap' hΑ
+    exact BC.LftSet.filterLe_hidUnprot_m495I hnl hup ha hap' hΑ
 
-/-- `filterLe` keeps "no hidden member" (it adds only live lifetimes below a member; a hidden
-    lifetime is below hidden ones only). (Round m497B.) -/
+/-- `filterLe` keeps "no hidden member and no upward-target successor". (Round m497B.) -/
 theorem BC.LftSet.filterLe_noHidden_m497B {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (a : Option Lifetime) {Α : BC.LftSet}
-    (h : ∀ β, some β ∈ Α → β ∉ Ω.hidden) :
-    ∀ β, some β ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) a Α → β ∉ Ω.hidden := by
-  intro β hβ hβh
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) (a : Option Lifetime) {Α : BC.LftSet}
+    (h : ∀ β, some β ∈ Α → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)) :
+    ∀ β, some β ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) a Α → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β) := by
+  intro β hβ
   unfold BC.LftSet.filterLe at hβ
   split at hβ
   · simp at hβ
   · simp only [Finset.mem_image, Finset.mem_filter, Option.some.injEq] at hβ
     obtain ⟨γ, ⟨-, -, b, hb, hγb⟩, rfl⟩ := hβ
-    obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hnl hγb γ rfl hβh
-    exact h y (Option.some_injective _ hy ▸ hb) hyh
+    refine ⟨fun hγh => ?_, fun c hcu hcγ => ?_⟩
+    · rcases Env.hctx_lftLe_hidden hnl hup hγb γ rfl hγh with ⟨y, hy, hyh⟩ | ⟨c, hcu, y, hy, hcy⟩
+      · exact (h y (Option.some_injective _ hy ▸ hb)).1 hyh
+      · exact (h y (Option.some_injective _ hy ▸ hb)).2 c hcu
+          (Env.lftLe_hctx_of_live hcy c.longer rfl (hup.1 c hcu).2)
+    · exact (h b hb).2 c hcu (hcγ.trans hγb)
 
-/-- The index tracked along a structural path keeps "no hidden member" (`filterLe` only adds
-    live lifetimes below a member). (Round m495I.) -/
+/-- The index tracked along a structural path keeps "no hidden member and no upward-target
+    successor". (Round m495I.) -/
 theorem BC.Ty.alphaS_noHidden_m495I {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (Α : BC.LftSet) (σ : BC.Ty) (Q : BC.PathElems)
-    (h : ∀ β, some β ∈ Α → β ∉ Ω.hidden) :
-    ∀ β, some β ∈ BC.Ty.alphaS (Env.hctx Γ Ω) Α σ Q → β ∉ Ω.hidden := by
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) (Α : BC.LftSet) (σ : BC.Ty)
+    (Q : BC.PathElems)
+    (h : ∀ β, some β ∈ Α → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)) :
+    ∀ β, some β ∈ BC.Ty.alphaS (Env.hctx Γ Ω) Α σ Q → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β) := by
   fun_induction BC.Ty.alphaS (Env.hctx Γ Ω) Α σ Q with
   | case1 Α τ P ih => exact ih h
-  | case2 Α a _ τ_c P ih => exact ih (BC.LftSet.filterLe_noHidden_m497B hnl _ h)
+  | case2 Α a _ τ_c P ih => exact ih (BC.LftSet.filterLe_noHidden_m497B hnl hup _ h)
   | case3 Α τs i P τ _ ih => exact ih h
   | case4 => exact h
   | case5 Α _ _ _ υs k P υ _ ih => exact ih h
   | case6 => exact h
   | case7 => exact h
 
-/-- **The fold's LLBCα index has no hidden member unless its folded spine crosses a VISIBLE shared
-    loan of a hidden lifetime** (round m497B): along a folded spine (no cyclic node: no stored index
-    is read), `Value.alphaAt` only filters (`filterLe`, below a mutable borrow or a reserved loan —
-    no hidden member is added, `BC.LftSet.filterLe_noHidden_m497B`) or inserts the region of a
-    visible shared loan. -/
+/-- **The fold's LLBCα index has no hidden member or upward-target successor unless its folded
+    spine crosses a VISIBLE shared loan of such a lifetime** (round m497B). -/
 theorem Value.alphaAt_noHidden_m497B {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) :
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) :
     ∀ (Q : PathElems) (v : Value) (Α : BC.LftSet), v.FoldedSpineAlong Q →
-      (∀ β, some β ∈ Α → β ∉ Ω.hidden) →
+      (∀ β, some β ∈ Α → β ∉ Ω.hidden ∧
+        ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)) →
       (∀ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ →
-        Read v Q₁ (.shrLoan true ℓ (some η) u) → η ∉ Ω.hidden) →
-      ∀ β, some β ∈ Value.alphaAt (Env.hctx Γ Ω) Α v Q → β ∉ Ω.hidden
+        Read v Q₁ (.shrLoan true ℓ (some η) u) → η ∉ Ω.hidden ∧
+          ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η)) →
+      ∀ β, some β ∈ Value.alphaAt (Env.hctx Γ Ω) Α v Q → β ∉ Ω.hidden ∧
+        ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)
   | [], _, _, _, hΑ, _ => by simpa only [Value.alphaAt] using hΑ
   | e :: Q, v, Α, hs, hΑ, hsl => by
       /- the path below a child `c` of `v` (read by `e`) inherits the shared-loan premise -/
       have hdown : ∀ c, v.childAt e = some c →
           ∀ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ →
-            Read c Q₁ (.shrLoan true ℓ (some η) u) → η ∉ Ω.hidden :=
+            Read c Q₁ (.shrLoan true ℓ (some η) u) → η ∉ Ω.hidden ∧
+              ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η) :=
         fun c hc Q₁ Q₂ ℓ η u he hr =>
           hsl (e :: Q₁) Q₂ ℓ η u (by rw [he]; rfl) (Read.cons_iff.mpr ⟨c, hc, hr⟩)
       cases v with
@@ -160,47 +173,47 @@ theorem Value.alphaAt_noHidden_m497B {Γ : BC.LftCtx} {Ω : Env}
           cases e with
           | deref =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_noHidden_m497B hnl Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_noHidden_m497B hnl hup Q d Α hs hΑ (hdown d rfl)
           | var | loan | cycle | bot | field | ifThenElse => exact (show False from hs).elim
       | mutBorrow ℓ α₀ α τ_p_0 τ_p d =>
           cases e with
           | deref =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_noHidden_m497B hnl Q d _ hs
-                (BC.LftSet.filterLe_noHidden_m497B hnl _ hΑ) (hdown d rfl)
+              exact Value.alphaAt_noHidden_m497B hnl hup Q d _ hs
+                (BC.LftSet.filterLe_noHidden_m497B hnl hup _ hΑ) (hdown d rfl)
           | var | loan | cycle | bot | field | ifThenElse => exact (show False from hs).elim
       | tuple vs =>
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_noHidden_m497B hnl Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+              exact Value.alphaAt_noHidden_m497B hnl hup Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | adt T n cons αs τs vs ηs ζ φ =>
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_noHidden_m497B hnl Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+              exact Value.alphaAt_noHidden_m497B hnl hup Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | variants T n τs vs V =>
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_noHidden_m497B hnl Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+              exact Value.alphaAt_noHidden_m497B hnl hup Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | fakeMutLoan a d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_noHidden_m497B hnl Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_noHidden_m497B hnl hup Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | shrLoan vis ℓ a d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              refine Value.alphaAt_noHidden_m497B hnl Q d _ hs ?_ (hdown d rfl)
+              refine Value.alphaAt_noHidden_m497B hnl hup Q d _ hs ?_ (hdown d rfl)
               cases vis with
               | false => simpa only [Bool.false_eq_true, if_false] using hΑ
               | true =>
@@ -216,79 +229,81 @@ theorem Value.alphaAt_noHidden_m497B {Γ : BC.LftCtx} {Ω : Env}
               cases res with
               | true =>
                   simp only [Value.alphaAt]
-                  exact Value.alphaAt_noHidden_m497B hnl Q d _ hs
-                    (BC.LftSet.filterLe_noHidden_m497B hnl _ hΑ) (hdown d rfl)
+                  exact Value.alphaAt_noHidden_m497B hnl hup Q d _ hs
+                    (BC.LftSet.filterLe_noHidden_m497B hnl hup _ hΑ) (hdown d rfl)
               | false => exact (show False from hs).elim
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | activatedResLoan a b c τ σ d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_noHidden_m497B hnl Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_noHidden_m497B hnl hup Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | activatedResBorrow a b c τ d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_noHidden_m497B hnl Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_noHidden_m497B hnl hup Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | ifThenElse a b d c f =>
           cases e with
           | ifThenElse =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_noHidden_m497B hnl Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_noHidden_m497B hnl hup Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | loan => exact (show False from hs).elim
       | _ => cases e with | _ => exact (show False from hs).elim
 
-/-- **A hidden member of the fold's LLBCα index is a visible shared loan of a hidden lifetime on
-    its folded spine** (round m497B; contrapositive of `Value.alphaAt_noHidden_m497B` at the root's
-    empty index). -/
+/-- **A hidden or upward-target-successor member of the fold's LLBCα index is a visible shared
+    loan on its folded spine** (round m497B). -/
 theorem Value.alphaAt_hiddenSL_m497B {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) {root : Value} {Q : PathElems}
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {root : Value} {Q : PathElems}
     (hQ : root.FoldedSpineAlong Q)
-    (hH : ∃ η, some η ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q ∧ η ∈ Ω.hidden) :
+    (hH : ∃ η, some η ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q ∧
+      (η ∈ Ω.hidden ∨ ∃ c ∈ Ω.upConstraints, BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η))) :
     ∃ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ ∧
-      Read root Q₁ (.shrLoan true ℓ (some η) u) ∧ η ∈ Ω.hidden := by
+      Read root Q₁ (.shrLoan true ℓ (some η) u) ∧
+      (η ∈ Ω.hidden ∨ ∃ c ∈ Ω.upConstraints, BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η)) := by
   by_contra hn
   obtain ⟨η, hη, hηh⟩ := hH
-  refine Value.alphaAt_noHidden_m497B hnl Q root ∅ hQ (by simp) ?_ η hη hηh
-  intro Q₁ Q₂ ℓ η' u he hr hh
-  exact hn ⟨Q₁, Q₂, ℓ, η', u, he, hr, hh⟩
+  have hok := Value.alphaAt_noHidden_m497B hnl hup Q root ∅ hQ (by simp) (fun Q₁ Q₂ ℓ η' u he hr =>
+    ⟨fun hh => hn ⟨Q₁, Q₂, ℓ, η', u, he, hr, .inl hh⟩,
+      fun c hcu hle => hn ⟨Q₁, Q₂, ℓ, η', u, he, hr, .inr ⟨c, hcu, hle⟩⟩⟩) η hη
+  rcases hηh with hh | ⟨c, hcu, hle⟩
+  · exact hok.1 hh
+  · exact hok.2 c hcu hle
 
-/-- **The walk gate's current-frame selection compares the crossed content at `∅`** (round m497B):
-    a mutable borrow `MB(ℓ, α₀, α, …)` with `α ≤ α₀` (MB well-formedness) selected by the walk gate
-    or the Dead-Right member selection at a current-frame binding has a hidden unprotected `α₀` or
-    the empty view, so its content index from any index with no hidden member is empty
-    (`BC.LftSet.filterLe_sel_m495I`). -/
+/-- **The walk gate's current-frame selection compares the crossed content at `∅`** (round m497B). -/
 theorem Env.selFlt_m497B {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {i : Nat} {root : Value} {Q : PathElems}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {i : Nat} {root : Value} {Q : PathElems}
     (hcur : i < Ω.curFrame.bindings.length) {α₀ : Lifetime} {α : Option Lifetime}
     (hle : BC.LftLe (Env.hctx Γ Ω) α (some α₀))
     (hsel : Env.WalkGate D Γ Tr Ω i root Q α₀ α ∨ Env.DrMemberSel_m294A Γ Ω i α₀ α)
-    {Α : BC.LftSet} (hΑ : ∀ β, some β ∈ Α → β ∉ Ω.hidden) :
+    {Α : BC.LftSet}
+    (hΑ : ∀ β, some β ∈ Α → β ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some β)) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) α Α = ∅ := by
   have hoff : ∀ d, Ω.curFrame.bindings.length ≤ Call.Env.outOffset (d + 1) Ω := fun d => by
     simp only [Call.Env.outOffset]
     omega
-  rcases hsel with (⟨hge₂, -⟩ | ⟨d, hd, -⟩ | ⟨hs, -⟩ | ⟨hge₂, -⟩ | ⟨rfl, -⟩) | ⟨hge₂, -⟩
+  rcases hsel with
+    (⟨hge₂, -⟩ | ⟨d, hd, -⟩ | ⟨hs, -⟩ | ⟨hge₂, -⟩ | ⟨rfl, -⟩ | ⟨a, rfl, ha, -⟩) | ⟨hge₂, -⟩
   · exact absurd hge₂ (by omega)
   · exact absurd (le_trans (hoff d) hd) (by omega)
   · rcases hs with hα | ⟨ho, -⟩
     · obtain ⟨hαh, hαp⟩ := Finset.mem_sdiff.mp hα
-      exact BC.LftSet.filterLe_sel_m495I hhw.not_live (List.mem_toFinset.mp hαh) hαp hle hΑ
+      exact BC.LftSet.filterLe_sel_m495I hhw.not_live hup (List.mem_toFinset.mp hαh) hαp hle hΑ
     · exact absurd ho (by simp only [Env.OutsideCurFrame]; omega)
   · exact absurd hge₂ (by omega)
   · rfl
+  · obtain ⟨hah, hap⟩ := Finset.mem_sdiff.mp ha
+    exact BC.LftSet.filterLe_sel_m495I hhw.not_live hup (List.mem_toFinset.mp hah) hap
+      (.reflOld rfl) hΑ
   · exact absurd hge₂ (by omega)
 
-/-- **`Env.selFlt_m497B` at a crossing of a fold's field** (round m497B): the crossed borrow `Y`
-    read at `P₁` in the field `k` of the fold at `Q` of a current-frame binding, selected by the
-    gate, has its content compared at `∅` from the index tracked to it from the fold's LLBCα index,
-    when that index has no hidden member (`BC.Ty.alphaS_noHidden_m495I`; `view(Y) ≤ α₀` by
-    `Env.WellFormed.view_le_init`). -/
+/-- **`Env.selFlt_m497B` at a crossing of a fold's field** (round m497B). -/
 theorem Env.selFltK_m497B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env}
-    {ad : Bool} (hhw : Env.HiddenWf Γ Ω) (hwf : Env.WellFormed D Δ Γ Ω ad) {i : Nat}
-    {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
+    {ad : Bool} (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) (hwf : Env.WellFormed D Δ Γ Ω ad)
+    {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
     (hb : Ω.bindings[i]? = some (.named x, root))
@@ -297,15 +312,16 @@ theorem Env.selFltK_m497B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetim
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hrY : Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hsel : Env.WalkGate D Γ Tr Ω i root Q α₀ α ∨ Env.DrMemberSel_m294A Γ Ω i α₀ α)
-    (hnh : ∀ η, some η ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q → η ∉ Ω.hidden) :
+    (hnh : ∀ η, some η ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q → η ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η)) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) α
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
         (PathElems.toBCS P₁)) = ∅ := by
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hb]
   have hEY : EnvRead Ω ⟨i, Q ++ .field k :: P₁⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) :=
     .base hl (hrK.append (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hrY⟩))
-  exact Env.selFlt_m497B hhw hcur (hwf.view_le_init hEY) hsel
-    (BC.Ty.alphaS_noHidden_m495I hhw.not_live _ _ _ hnh)
+  exact Env.selFlt_m497B hhw hup hcur (hwf.view_le_init hEY) hsel
+    (BC.Ty.alphaS_noHidden_m495I hhw.not_live hup _ _ _ hnh)
 
 /-- **VIS-DEAD at any index** (round m495I; `Value.visDeadK_m440B` with the field `fv` typed at an
     arbitrary index `Α` — the fold's LLBCα value index — in place of `∅`). The only place the

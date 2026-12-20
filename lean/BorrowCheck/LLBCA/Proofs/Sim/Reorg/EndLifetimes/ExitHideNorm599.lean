@@ -729,8 +729,11 @@ theorem Env.FrozenKillStepsHeld2.hideNormWrite_m599B {Δ : TyVarCtx} {Γ : BC.Lf
         (¬ Ω.OutsideCurFrame q ∧ Ω.InsideFoldedHidingChain q β₀)) :
     Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hu
   have hM := hf.main
   have hO := hf.outer
   have hnvb : ∀ T : PathElems, ¬ Ω.VisiblePath (π ++ T) := by
@@ -749,7 +752,7 @@ theorem Env.FrozenKillStepsHeld2.hideNormWrite_m599B {Δ : TyVarCtx} {Γ : BC.Lf
     rw [← hlen]
     exact h
   refine .of_parts (fun q ℓ' β₀ β τ0 τp u hx hnv hc hhc => ?_)
-    (fun q ℓ' β₀ b' τ0 τp u ⟨hx, hnv, ho, hh', hfz⟩ => ?_)
+    (fun q ℓ' β₀ b' τ0 τp u ⟨hx, hnv, ho, hh', hhb', hfz⟩ => ?_)
   · rcases EnvWrite.hideNorm_mb_back_m599B hh hr hw hx with ⟨rfl, rfl, rfl, rfl⟩ |
       ⟨R', rfl, u₀, hx₀, htr⟩ | ⟨hq, -, u₀, hx₀, hw₀⟩
     · rw [hK]
@@ -796,7 +799,8 @@ theorem Env.FrozenKillStepsHeld2.hideNormWrite_m599B {Δ : TyVarCtx} {Γ : BC.Lf
     · cases h0
     · exact absurd (hout' _ ho) hcurπ
     · obtain ⟨hpi, -, -, -⟩ := Env.posKept_of_write hw q hq
-      have hO₀ := hO q ℓ' β₀ b' τ0 τp u₀ ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', hfz⟩
+      have hO₀ := hO q ℓ' β₀ b' τ0 τp u₀
+        ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', by rwa [hhid] at hhb', hfz⟩
       rw [hK]
       rcases hw₀ with rfl | ⟨P₂, hπ, hwr⟩
       · exact hO₀
@@ -1096,7 +1100,9 @@ theorem Env.ExitHideNormStep_m599B.facts {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
         cases hv'
         exact hnvW) hK hh hP',
     fun L Φ _ => Call.Env.KillCarry.of_outFrames_eq hout (fun a h => by rwa [hh] at h)
-      (fun p hp => by rwa [ha]),
+      (fun p hp => by rwa [ha])
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩)),
     fun L Φ hP3 => hP3.update_cur_m453B hget hi⟩
 
 /-! ## HIDE-NORM exists at the activated leftover (L5) with `M`'s full form or a dead-good stored type -/

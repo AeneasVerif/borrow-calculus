@@ -82,9 +82,10 @@ theorem Env.OuterProtForms.of_outerSame {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (h : Env.OuterProtForms D Δ Γ Ω)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
-    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.OuterProtForms D Δ Γ Ω' := by
-  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA hU
   have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl hA
   have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
     unfold Env.frz
@@ -114,9 +115,10 @@ theorem Env.OuterProtForms.of_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (h : Env.OuterProtForms D Δ Γ Ω)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hoF : Ω'.outFrames.bindings = Ω.outFrames.bindings)
-    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.OuterProtForms D Δ Γ Ω' := by
-  refine h.of_outerSame hcur (fun j hj => ?_) hH hA
+  refine h.of_outerSame hcur (fun j hj => ?_) hH hA hU
   rw [Ω'.bindings_eq_curFrame_append, Ω.bindings_eq_curFrame_append,
     List.getElem?_append_right (hcur ▸ hj), List.getElem?_append_right hj, hcur,
     ← Env.outFrames_bindings, ← Env.outFrames_bindings, hoF]
@@ -142,9 +144,10 @@ theorem Env.OuterProtForms.of_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length + d)
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
     (hb : ∀ j, Ω.curFrame.bindings.length ≤ j → ∀ b v', Ω'.bindings[j + d]? = some (b, v') →
-      ∃ v, Ω.bindings[j]? = some (b, v) ∧ v.OuterBack v') :
+      ∃ v, Ω.bindings[j]? = some (b, v) ∧ v.OuterBack v')
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.OuterProtForms D Δ Γ Ω' := by
-  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA hU
   have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl hA
   have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
     unfold Env.frz
@@ -200,9 +203,10 @@ theorem Env.OuterProtForms.of_backD {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length + d)
     (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
     (hb : ∀ j, Ω.curFrame.bindings.length ≤ j → ∀ b v', Ω'.bindings[j + d]? = some (b, v') →
-      ∃ v, Ω.bindings[j]? = some (b, v) ∧ v.OuterBackD v') :
+      ∃ v, Ω.bindings[j]? = some (b, v) ∧ v.OuterBackD v')
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.OuterProtForms D Δ Γ Ω' := by
-  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hH hA hU
   have hF : Env.frz Γ Ω' = Env.frz Γ Ω := by
     unfold Env.frz
     exact Finset.Subset.antisymm

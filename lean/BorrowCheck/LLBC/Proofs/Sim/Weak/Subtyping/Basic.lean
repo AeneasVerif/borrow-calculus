@@ -17,8 +17,8 @@ theorem Value.WeakWellFormed.subtype {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem EnvSubtypeAux.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Λ : Finset LoanId} {es es' : List EnvElem} {i : Nat} {v' : Value}
-    (h : EnvSubtypeAux D Δ Γ Λ es es') (hl : (Env.mk es').lookup i = some v') :
-    ∃ v Λ', (Env.mk es).lookup i = some v ∧ Λ ⊆ Λ' ∧ Subtype D Δ Γ ∅ Λ' v v' := by
+    (h : EnvSubtypeAux D Δ Γ Λ es es') (hl : (Env.mk es' ∅).lookup i = some v') :
+    ∃ v Λ', (Env.mk es ∅).lookup i = some v ∧ Λ ⊆ Λ' ∧ Subtype D Δ Γ ∅ Λ' v v' := by
   induction es generalizing Λ es' i with
   | nil =>
       cases es' with
@@ -51,7 +51,7 @@ theorem EnvSubtypeAux.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                       subst v'
                       exact ⟨v, Λ, rfl, Finset.Subset.refl _, hv⟩
                   | succ i =>
-                      have hl' : (Env.mk es').lookup i = some v' := by
+                      have hl' : (Env.mk es' ∅).lookup i = some v' := by
                         simpa [Env.lookup, Env.bindings] using hl
                       obtain ⟨u, Λ', hu, hΛ, hsub⟩ := ih ht hl'
                       exact ⟨u, Λ', by simpa [Env.lookup, Env.bindings] using hu,
@@ -62,7 +62,7 @@ theorem EnvSubtype.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : EnvSubtype D Δ Γ Ω Ω') (hl : Ω'.lookup i = some v') :
     ∃ v Λ, Ω.lookup i = some v ∧ Ω.loanSet ⊆ Λ ∧
       Subtype D Δ (Env.hctx Γ Ω) ∅ Λ v v' :=
-  EnvSubtypeAux.lookup h hl
+  EnvSubtypeAux.lookup h.1 hl
 
 theorem EnvSubtype.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hD : D.WellFormed)

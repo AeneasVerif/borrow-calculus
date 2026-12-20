@@ -49,8 +49,12 @@ variable {D : BC.DeclCtx}
 /-- (CF) gives the crossing fact (vacuously: no hidden-unprotected crossing outside a fold hiding
     its chain). -/
 theorem Env.CrossFactW_m419I.of_cf {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
-    (h : Env.CrossNonSubj_m230I Γ Ω π) : Env.CrossFactW_m419I D Δ Γ Ω Ω' π :=
-  fun q S ℓ β₀ β' σ_0 σ u₀ _ hπ hS hr _ hh hp hch => absurd (h q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr hh hp) hch
+    (h : Env.CrossNonSubj_m230I Γ Ω π) : Env.CrossFactW_m419I D Δ Γ Ω Ω' π := by
+  intro q S ℓ β₀ β' σ_0 σ u₀ _ hπ hS hr _ hdisj
+  have hc := h q S ℓ β₀ β' σ_0 σ u₀ hπ hS hr
+  rcases hdisj with ⟨hh, hp, hch⟩ | ⟨a, rfl, hh, hp, hch⟩
+  · exact absurd (hc.1 hh hp) hch
+  · exact absurd (hc.2 a rfl hh hp) hch
 
 /-- **AWc is a one-binding update of the current frame.** -/
 theorem Env.PostWalkStepAWc_m419I.update {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -129,13 +133,14 @@ theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
     (hnvπ : ¬ Ω.VisiblePath π) (hX : Env.CrossFactW_m419I D Δ Γ Ω Ω' π)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hwπ
+    rfl
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hu
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hwπ hh ha
-  intro q ℓ α₀ a τ_p_0 τ_p w hx hnv hhid hnp hne hfold
+  intro q ℓ α₀ a τ_p_0 τ_p w hx hnv hne hnp
   rw [hW]
-  rw [hh] at hhid
-  rw [hP'] at hnp
   rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', w₁, rfl, -, hx₀, hIFH, htr⟩ |
     ⟨hnb, w₀, hold, rfl | ⟨P₂, hπq, -⟩⟩
   · have hnv₀ : ¬ Ω.VisiblePath (π ++ T') := by
@@ -149,21 +154,39 @@ theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
       obtain rfl := Option.some.inj (hl'.symm.trans hl)
       change v.VisibleAlong (π.projs ++ T') at hvis
       exact ((Read.visibleAlong_append hrd _).mp hvis).1
-    exact (htr (some a) τ_p).2 (hfv _ ℓ α₀ a τ_p_0 τ_p w₁ hx₀ hnv₀ hhid hnp hne fun hi => hfold
-      (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi))
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain (π ++ T) y →
+        ¬ Ω.InsideFoldedHidingChain (π ++ T') y := fun y hfold hi =>
+      hfold (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hIFH hi)
+    exact (htr (some a) τ_p).2 (hfv _ ℓ α₀ a τ_p_0 τ_p w₁ hx₀ hnv₀ hne
+      (hnp.imp
+        (fun ⟨hhid, hnp', hfold⟩ => ⟨by rwa [hh] at hhid, by rwa [hP'] at hnp', htr_ex α₀ hfold⟩)
+        (fun ⟨hhid, hnp', hfold⟩ => ⟨by rwa [hh] at hhid, by rwa [hP'] at hnp', htr_ex a hfold⟩)))
   · have hpk := Env.posKept_of_write hwπ q hnb
-    exact hfv q ℓ α₀ a τ_p_0 τ_p w hold (hpk.1 hnv) hhid hnp hne fun hi => hfold
-      (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hpk.2.1 hi)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hfold hi =>
+        hfold (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hpk.2.1 hi)
+    exact hfv q ℓ α₀ a τ_p_0 τ_p w hold (hpk.1 hnv) hne
+      (hnp.imp
+        (fun ⟨hhid, hnp', hfold⟩ => ⟨by rwa [hh] at hhid, by rwa [hP'] at hnp', htr_ex α₀ hfold⟩)
+        (fun ⟨hhid, hnp', hfold⟩ => ⟨by rwa [hh] at hhid, by rwa [hP'] at hnp', htr_ex a hfold⟩))
   · have hpk := Env.posKept_of_write hwπ q fun e' T heq => by
       have h₁ := congrArg (fun p : Path => p.projs.length) heq
       rw [hπq] at h₁
       simp only [Path.append_projs, List.length_append, List.length_cons] at h₁
       omega
-    have hfold₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi => hfold
-      (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hpk.2.1 hi)
+    have htr_ex : ∀ y, ¬ Ω'.InsideFoldedHidingChain q y → ¬ Ω.InsideFoldedHidingChain q y :=
+      fun y hfold hi =>
+        hfold (Env.InsideFoldedHidingChain.transport (fun η hη => (hch y) ▸ hη) hpk.2.1 hi)
+    have hnp₀ : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q α₀) ∨
+        (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain q a) :=
+      hnp.imp
+        (fun ⟨hhid, hnp', hfold⟩ => ⟨by rwa [hh] at hhid, by rwa [hP'] at hnp', htr_ex α₀ hfold⟩)
+        (fun ⟨hhid, hnp', hfold⟩ => ⟨by rwa [hh] at hhid, by rwa [hP'] at hnp', htr_ex a hfold⟩)
     exact hX q (.deref :: P₂) ℓ α₀ (some a) τ_p_0 τ_p w₀ w hπq (List.cons_ne_nil _ _) hold hx
-      (List.mem_toFinset.mp hhid) hnp hfold₀ _ (BC.Ctx.Le.kill_self _ _)
-      (hfv q ℓ α₀ a τ_p_0 τ_p w₀ hold (hpk.1 hnv) hhid hnp hne hfold₀)
+      (hnp₀.imp (fun ⟨h1, h2, h3⟩ => ⟨List.mem_toFinset.mp h1, h2, h3⟩)
+        (fun ⟨h1, h2, h3⟩ => ⟨a, rfl, List.mem_toFinset.mp h1, h2, h3⟩))
+      _ (BC.Ctx.Le.kill_self _ _)
+      (hfv q ℓ α₀ a τ_p_0 τ_p w₀ hold (hpk.1 hnv) hne hnp₀)
 
 /-- **F‴ₕ across an AWc step.** -/
 theorem Env.PostWalkStepAWc_m419I.fvh_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -186,8 +209,11 @@ theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
     (hnvπ : ¬ Ω.VisiblePath π) (hcur : ¬ Ω.OutsideCurFrame π)
     (hX : Env.CrossFactW_m419I D Δ Γ Ω Ω' π) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hwπ
+    rfl
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hu
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hwπ hh ha
   rintro q ℓ α₀ α τ_p_0 τ_p w ⟨hx, hnv, hcond, hfold⟩
   rw [hW]
@@ -227,7 +253,7 @@ theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
     rcases hcond₀ with hu | ⟨hout, -⟩
     · obtain ⟨hh₀, hp₀⟩ := Finset.mem_sdiff.mp hu
       have hX' := hX q (.deref :: P₂) ℓ α₀ α τ_p_0 τ_p w₀ w hπq (List.cons_ne_nil _ _) hold hx
-        (List.mem_toFinset.mp hh₀) hp₀ hfold₀
+        (.inl ⟨List.mem_toFinset.mp hh₀, hp₀, hfold₀⟩)
       exact ⟨fun hα => hX' _ (BC.Ctx.Le.refl _) (h₁ hα),
         fun hα => hX' _ (BC.Ctx.Le.kill_self _ _) (h₂ hα)⟩
     · exact absurd (by unfold Env.OutsideCurFrame at hout ⊢; rwa [hpos] at hout) hcur
@@ -241,9 +267,9 @@ theorem Env.OuterRevealedCovered.awc_m419I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     (hi : i < Ω.curFrame.bindings.length) (hE : Ω' = Ω.update i out)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.OuterRevealedCovered D Δ Γ Ω' := by
-  have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
   subst hE
+  have hW : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
   exact h.envWrite_of_lt_hctx (π := ⟨i, []⟩) (.base hl (.base rfl rfl) rfl) hi
     (fun a => by rw [hh]) hW
 

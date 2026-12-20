@@ -499,8 +499,11 @@ theorem Env.OuterFormsCarry.fieldInsert_m163B {L : Nat → Finset Lifetime} {Ξ 
       (.adt T n false h τs (vs.set k f') ηs ζ φ) (.field k :: P))
     (hselH : ∀ α₀, α₀ ∈ Ω.hidden → Sel α₀ none) (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hu
   obtain ⟨hrW, hwW⟩ := EnvWrite.fieldAt_insert_m163B hk hr hw hrc hwP
   have hbc : (Value.adt T n false h τs (vs.set k f') ηs ζ φ).toBC =
       (Value.adt T n false h τs vs ηs ζ φ).toBC := by
@@ -866,7 +869,7 @@ theorem Env.PostWalkStepAL_m140D.killCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx
         (fun _ _ _ _ hrd hwr => Value.AnchRootStep_m167B.fold hrd hwr)
         (fun p hp => by rw [ha]; exact hp)⟩
     (Call.Env.OuterFormsCarry.fieldInsert_m163B hk hrE hwE hrN hwP hnd hb hnv hh ha hcr
-      (fun α₀ hα₀ => .inr (.inr (.inr (.inr ⟨rfl, hα₀⟩)))) hΘ)
+      (fun α₀ hα₀ => .inr (.inr (.inr (.inr (.inl ⟨rfl, hα₀⟩))))) hΘ)
 
 
 /-! ### The step-quantified carries, dispatched by step kind -/

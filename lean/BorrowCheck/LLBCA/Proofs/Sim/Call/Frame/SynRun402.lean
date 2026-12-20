@@ -48,6 +48,12 @@ def Value.MbAt_m402A (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
   ∃ (ℓ : LoanId) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     Read root P (.mutBorrow ℓ a α τ_p_0 τ_p w)
 
+/-- Proof-only: **a mutable borrow of view `some a` read at `P`** (the view twin of
+    `Value.MbAt_m402A`, used for `CurHiddenPinned2V` at the post-phase walk start). -/
+def Value.MbViewAt_m625A (root : Value) (P : PathElems) (a : Lifetime) : Prop :=
+  ∃ (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    Read root P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+
 theorem Value.PendMb_m402A.append {dy : Lifetime → Prop} {root : Value} {P : PathElems}
     (h : root.PendMb_m402A dy P) (Y : PathElems) : root.PendMb_m402A dy (P ++ Y) := by
   obtain ⟨Q, R, ℓ, β₀, β, τ0, τ, w, rfl, hr, hd⟩ := h
@@ -146,6 +152,47 @@ structure Env.SubjKit_m402A (S : Value → PathElems → Lifetime → Prop) : Pr
     Read out W x → (∀ e, u.childAt e = x.childAt e) → (∀ a, S x [] a → S u [] a) →
     S out P a → S root P a
 
+/-- The subject kit of `Value.LandSubjectAt`. -/
+theorem Env.subjKitLand_m402A : Env.SubjKit_m402A Value.LandSubjectAt where
+  back hm hw hW hs := hs.write_tuD (Write.reverse_tuD hw hm) hW
+  below hw hs := by
+    obtain ⟨n, hrn, hn⟩ := Value.LandSubjectAt.split_tuD hs
+    obtain ⟨w, hrw, hwn⟩ := Read.split hrn
+    obtain rfl := Read.det hrw hw.readback
+    exact Value.LandSubjectAt.of_read_tuD hwn hn
+  ofRead hr hs := Value.LandSubjectAt.of_read_tuD hr hs
+  sameBack hwr hrx hc hat hs := by
+    obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hs
+    obtain ⟨m', hrm', hm'⟩ := Write.read_same_tuD hwr hrx hc hrm
+    rcases hm' with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
+    · exact Value.LandSubjectAt.of_read_tuD hrm' (hat _ hm)
+    · exact Value.LandSubjectAt.of_read_tuD hrm' hm
+    · exact Value.LandSubjectAt.of_read_tuD hrm' (Value.LandSubjectAt.fwd_tuD hm hwZ hZ)
+
+/-- The subject kit of `Value.RbNeAt_m402A`. -/
+theorem Env.subjKitRb_m402A : Env.SubjKit_m402A Value.RbNeAt_m402A where
+  back hm hw hW hs := hs.write (Write.reverse_tuD hw hm) hW
+  below hw hs := by
+    obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr, hne⟩ := hs
+    obtain ⟨w, hrw, hwn⟩ := Read.split hr
+    obtain rfl := Read.det hrw hw.readback
+    exact ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hwn, hne⟩
+  ofRead hr hs := by
+    have h := hs.append hr
+    rwa [List.append_nil] at h
+  sameBack hwr hrx hc hat hs := by
+    obtain ⟨m, hrm, hm⟩ := hs.split
+    obtain ⟨m', hrm', hm'⟩ := Write.read_same_tuD hwr hrx hc hrm
+    rcases hm' with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
+    · have h := (hat _ hm).append hrm'
+      rwa [List.append_nil] at h
+    · have h := hm.append hrm'
+      rwa [List.append_nil] at h
+    · obtain ⟨_, _, _, _, _, _, _, _, _, rfl, -⟩ := hm.nil_cases
+      obtain ⟨u, -, hu, -, -⟩ := Write.split (π₀ := Z) (π₁ := [])
+        (by rw [List.append_nil]; exact hwZ)
+      exact absurd (Value.resBorrow_read_nil_m402A hu) hZ
+
 /-- The subject kit of `outer_nf_syn`. -/
 theorem Env.subjKitA_m402A : Env.SubjKit_m402A Value.SubjA_m402A where
   back hm hw hW hs := hs.write (Write.reverse_tuD hw hm) hW
@@ -188,6 +235,32 @@ theorem Env.subjKitMb_m402A : Env.SubjKit_m402A Value.MbAt_m402A where
     · exact ⟨ℓ, α, τ0, τ, w, hrm'⟩
     · obtain ⟨w', rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
       exact ⟨ℓ, α, τ0, τ, w', hrm'⟩
+
+/-- The subject kit of `Value.MbViewAt_m625A` (the view twin of `Env.subjKitMb_m402A`). -/
+theorem Env.subjKitMbView_m625A : Env.SubjKit_m402A Value.MbViewAt_m625A where
+  back hm hw hW hs := by
+    obtain ⟨ℓ, α₀, τ0, τ, w, hr⟩ := hs
+    obtain ⟨w₀, hr₀⟩ := Write.mutBorrow_back_m248B hw hm hr hW
+    exact ⟨ℓ, α₀, τ0, τ, w₀, hr₀⟩
+  below hw hs := by
+    obtain ⟨ℓ, α₀, τ0, τ, w, hr⟩ := hs
+    obtain ⟨n, hrn, hn⟩ := Read.split hr
+    obtain rfl := Read.det hrn hw.readback
+    exact ⟨ℓ, α₀, τ0, τ, w, hn⟩
+  ofRead hr hs := by
+    obtain ⟨ℓ, α₀, τ0, τ, w, hn⟩ := hs
+    obtain rfl := (Read.det hn (.base rfl rfl)).symm
+    exact ⟨ℓ, α₀, τ0, τ, w, hr⟩
+  sameBack hwr hrx hc hat hs := by
+    obtain ⟨ℓ, α₀, τ0, τ, w, hrm⟩ := hs
+    obtain ⟨m', hrm', hm'⟩ := Write.read_same_tuD hwr hrx hc hrm
+    rcases hm' with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, -, hZ, hwZ⟩
+    · obtain ⟨ℓ', α₀', τ0', τ', w', hu⟩ := hat _ ⟨ℓ, α₀, τ0, τ, w, .base rfl rfl⟩
+      obtain rfl := (Read.det hu (.base rfl rfl)).symm
+      exact ⟨ℓ', α₀', τ0', τ', w', hrm'⟩
+    · exact ⟨ℓ, α₀, τ0, τ, w, hrm'⟩
+    · obtain ⟨w', rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
+      exact ⟨ℓ, α₀, τ0, τ, w', hrm'⟩
 
 /-- Proof-only (round m402A): **the clauses along the End run**: from the binding position `n` on,
     a subject `S` of a lifetime passing the gate `g` is free (off the folded spine or pending) or

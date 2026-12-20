@@ -54,40 +54,40 @@ theorem preparation_bindingImages {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
 /-- Equal complete binding images and actual frame layout fix both the active
 BC image and the next caller image. No physical equality of payloads is used. -/
 theorem bindingImages_frame_images :
-    ∀ (es es' : List EnvElem),
-      (Env.mk es).frames = (Env.mk es').frames →
-      Env.BindingImages ⟨es⟩ ⟨es'⟩ →
-      (Env.mk es').toBC = (Env.mk es).toBC ∧
-        (Env.mk es').outFrames.toBC = (Env.mk es).outFrames.toBC := by
+    ∀ (es es' : List EnvElem) (U U' : Finset BC.LftConstraint),
+      (Env.mk es U).frames = (Env.mk es' U').frames →
+      Env.BindingImages ⟨es, U⟩ ⟨es', U'⟩ →
+      (Env.mk es' U').toBC = (Env.mk es U).toBC ∧
+        (Env.mk es' U').outFrames.toBC = (Env.mk es U).outFrames.toBC := by
   intro es
   induction es with
   | nil =>
-      intro es' hf hi
+      intro es' U U' hf hi
       cases es' with
       | nil => exact ⟨rfl, rfl⟩
       | cons e es' =>
           cases e with
-          | frame => simp at hf
-          | binding b v => simp at hf
+          | frame => simp [Env.frames] at hf
+          | binding b v => simp [Env.frames] at hf
   | cons e es ih =>
-      intro es' hf hi
+      intro es' U U' hf hi
       cases es' with
       | nil =>
           cases e with
-          | frame => simp at hf
-          | binding b v => simp at hf
+          | frame => simp [Env.frames] at hf
+          | binding b v => simp [Env.frames] at hf
       | cons e' es' =>
           cases e with
           | frame =>
               cases e' with
-              | binding b v => simp at hf
+              | binding b v => simp [Env.frames] at hf
               | frame =>
                   simp only [Env.frames_cons_frame, List.cons.injEq, true_and] at hf
-                  have him : Env.BindingImages ⟨es⟩ ⟨es'⟩ := hi
-                  exact ⟨rfl, (ih es' hf him).1⟩
+                  have him : Env.BindingImages ⟨es, U⟩ ⟨es', U'⟩ := hi
+                  exact ⟨rfl, (ih es' U U' hf him).1⟩
           | binding b v =>
               cases e' with
-              | frame => simp at hf
+              | frame => simp [Env.frames] at hf
               | binding b' v' =>
                   simp only [Env.frames_cons_binding, List.cons.injEq, true_and] at hf
                   have hh := hi 0
@@ -98,8 +98,8 @@ theorem bindingImages_frame_images :
                       change b = b' at hb
                       change v'.toBC = v.toBC at hv
                       subst b'
-                      have him : Env.BindingImages ⟨es⟩ ⟨es'⟩ := fun i => hi (i + 1)
-                      obtain ⟨he, ho⟩ := ih es' hf him
+                      have him : Env.BindingImages ⟨es, U⟩ ⟨es', U'⟩ := fun i => hi (i + 1)
+                      obtain ⟨he, ho⟩ := ih es' U U' hf him
                       refine ⟨?_, ho⟩
                       cases b with
                       | anon => exact he
@@ -115,8 +115,8 @@ even when it changes hidden cyclic representation or initial shared views. -/
 theorem preparation_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : MatchPreparation D Δ Γ Ω Ω') :
     Ω'.outFrames.toBC = Ω.outFrames.toBC :=
-  (bindingImages_frame_images Ω.elems Ω'.elems (refine_frames h.refinement).symm
-    (preparation_bindingImages h)).2
+  (bindingImages_frame_images Ω.elems Ω'.elems Ω.upConstraints Ω'.upConstraints
+    (refine_frames h.refinement).symm (preparation_bindingImages h)).2
 
 end BorrowCheck.LLBCA.Call
 

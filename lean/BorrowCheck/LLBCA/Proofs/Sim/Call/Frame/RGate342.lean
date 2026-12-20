@@ -32,17 +32,13 @@ theorem Env.RFormsG_m297A.toS_m297A {k : Nat} {Γ : LftCtx} {Ω : Env} {S H : Fi
     (hpmb : Env.PmbAnchorsHidden Γ Ω) {F : Finset Lifetime} (hFh : ∀ z ∈ F, z ∉ Ω.hidden)
     (hS : S ⊆ Ω.reach F) (hΘ : BC.Ctx.Le (Env.hctx Γ Ω) Θ)
     (h : Env.RFormsG_m297A D Δ k S H Θ Ω) : Env.RFormsSK_m342 D Δ k S H Θ Ω := by
-  intro π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs
+  refine ⟨fun π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs => ?_, h.2⟩
   by_cases hc : Ω.InsideFoldedHidingChain π α₀
   · have hv := Env.ifhc_killStep_of_reach_m297A hwf hhw hac hvf hpmb hFh hr (hS hs) hc
-    by_cases ha : a ∈ H
-    · rw [Env.rSel_of_mem_m297A ha]
-      exact HasType.mono (hΘ.kill _) hv
-    · rw [Env.rSel_of_not_mem_m297A ha]
-      exact HasType.mono (hΘ.kill _)
-        ((Env.estPair_of_killStep_m107B (hwf.toWellFormed.viewLe_m107B hr) hv).2
-          (Option.some_ne_none _))
-  · exact h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs hc
+    exact HasType.mono (hΘ.kill _)
+      ((Env.estPair_of_killStep_m107B (hwf.toWellFormed.viewLe_m107B hr) hv).2
+        (Option.some_ne_none _))
+  · exact h.1 π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hs hc
 
 
 /-- **The End's gated carry is the reach-tracked carry** (round m342B): at a target of the

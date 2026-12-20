@@ -2,7 +2,6 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.E2Core
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HeaderForms
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 public import BorrowCheck.BC.Proofs.FnPtrOpen
 public import BorrowCheck.BC.Proofs.HR.LayoutRename
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
@@ -85,7 +84,7 @@ theorem HasType.of_killTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_t Γ' : LftCtx}
     {β : Option Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Ty}
     (h : HasType D Δ (Γ_t.killOpt β) Α w τ) (hle : BC.Ctx.Le Γ_t Γ') (hβ : BC.LftDead Γ' β) :
     HasType D Δ Γ' Α w τ :=
-  HasType.mono (BC.Ctx.Le.kill_of_dead hle hβ) h
+  HasType.mono ((hle.kill β).trans (BC.Ctx.Le.kill_dead hβ)) h
 
 /-- `HasType.of_killTie` for a set of killed lifetimes. -/
 theorem HasType.of_killSetTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_t Γ' : LftCtx}
@@ -97,10 +96,12 @@ theorem HasType.of_killSetTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_t Γ' : LftCt
 /-- A tie in `(Γ^Ω).killOpt β` transfers to `Γ'^Ω` for a weakening `Γ'` of `Γ` killing `β`. -/
 theorem HasType.hctx_of_killTie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env}
     {β : Option Lifetime} {Α : BC.LftSet} {w : Value} {τ : BC.Ty} (hhw : Env.HiddenWf Γ Ω)
-    (hle : BC.Ctx.Le Γ Γ') (hβ : BC.LftDead (Env.hctx Γ' Ω) β)
+    (hle : BC.Ctx.Le Γ Γ')
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ Γ'.live)
+    (hβ : BC.LftDead (Env.hctx Γ' Ω) β)
     (h : HasType D Δ ((Env.hctx Γ Ω).killOpt β) Α w τ) :
     HasType D Δ (Env.hctx Γ' Ω) Α w τ :=
-  HasType.of_killTie h (Env.hctx_le_of_le hhw hle) hβ
+  HasType.of_killTie h (Env.hctx_le_of_le hhw hle hup_live) hβ
 
 /-! ### Equivariance of forms (R27.24 §3 "renaming / `SubstLifetimes`")
 

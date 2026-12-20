@@ -54,11 +54,12 @@ theorem Env.existentialRegion_not_bad_of_fold {Γ : LftCtx} {Ω : Env} (hhw : En
     {φ : Bool} (hpos : π_f.pos = π.pos) (hprojs : π.projs = π_f.projs ++ e :: S)
     (hK : EnvRead Ω π_f (.adt Tau n false αs τs υs ηs none φ))
     (hnot : ¬ Ω.InsideFoldedHidingChain π α₀) {η : Lifetime} (hη : η ∈ ηs)
+    (hα₀_up : ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some α₀))
     (haα : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) {x : Option Lifetime}
     (hx : BC.LftLe (Env.hctx Γ Ω) x (some η)) :
     ¬ BC.NormBad (Env.hctx Γ Ω) a x :=
   Env.existentialRegion_not_bad hhw (hK.hidden_subset η (by simp [Value.hidden, hη]))
-    (Env.unanchored_no_anchor hhw hK.mem_folds hη) haα
+    (Env.unanchored_no_anchor hhw hK.mem_folds hη) hα₀_up haα
     (Env.existential_not_chain hpos hprojs hK hnot hη) hx
 
 end BorrowCheck.LLBCA

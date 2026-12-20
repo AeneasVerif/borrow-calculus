@@ -261,6 +261,26 @@ theorem Refine.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | refl he => rw [he]
   | step hd _ ih => exact ih.trans (hd.hctx_eq hD)
 
+/-- A checked refinement step keeps `upConstraints`. -/
+theorem DirectRefine.upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') : Ω'.upConstraints = Ω.upConstraints := by
+  cases h with
+  | physical _ _ _ _ _ hw =>
+      cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _
+  | initial _ _ _ _ _ _ hw =>
+      cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _
+  | current _ _ _ _ _ _ _ hw =>
+      cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _
+  | cyclic _ _ _ _ _ _ hw =>
+      cases hw with | base _ _ hΩ => subst hΩ; exact Env.upConstraints_update _ _ _
+
+/-- Checked refinement keeps `upConstraints`. -/
+theorem Refine.upConstraints_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : Ω'.upConstraints = Ω.upConstraints := by
+  induction h with
+  | refl he => rw [he]
+  | step hd _ ih => exact ih.trans hd.upConstraints_eq
+
 /-- A finite checked preparation retains runtime structure and every initial
     annotation's decreasing relation, as well as the actual frame boundary.
     Invariant preservation follows from the checked refinement, not a target
@@ -314,7 +334,7 @@ theorem InitialPreparation.place_adt
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
     ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
       InitialViewsList D Δ (Env.hctx Γ Ω) vs ws :=
-  h.views.place_adt h.frameLength hp
+  h.views.place_adt h.frameLength hp h.refinement.upConstraints_eq
 
 /-- Preparation retains the actual admissible current spine, not merely a
     physical WriteRead. Only the initial type decreases; the current lifetime,

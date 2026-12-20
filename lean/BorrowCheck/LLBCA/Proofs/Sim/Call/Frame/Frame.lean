@@ -8,9 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.Env
 namespace BorrowCheck.LLBCA
 
 theorem Env.curFrame_eq_self_of_noFrame (Ω : Env) :
-    EnvElem.frame ∉ Ω.elems → Ω.curFrame = Ω := by
+    EnvElem.frame ∉ Ω.elems → Ω.curFrame = Ω.withUp ∅ := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => intro _; rfl
       | cons e es ih =>
@@ -19,14 +19,15 @@ theorem Env.curFrame_eq_self_of_noFrame (Ω : Env) :
           | frame => exact (h (List.mem_cons_self ..)).elim
           | binding b v =>
               have ht : EnvElem.frame ∉ es := fun hm => h (List.mem_cons_of_mem _ hm)
-              change Env.mk (.binding b v :: (Env.mk es).curFrame.elems) =
-                Env.mk (.binding b v :: es)
+              change Env.mk (.binding b v :: (Env.mk es U).curFrame.elems) ∅ =
+                Env.mk (.binding b v :: es) ∅
               rw [ih ht]
+              rfl
 
 theorem Env.curFrame_pushCallFrame (Ω_c Ω : Env) :
-    EnvElem.frame ∉ Ω_c.elems → (Ω_c.pushCallFrame Ω).curFrame = Ω_c := by
+    EnvElem.frame ∉ Ω_c.elems → (Ω_c.pushCallFrame Ω).curFrame = Ω_c.withUp ∅ := by
   cases Ω_c with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => intro _; rfl
       | cons e es ih =>
@@ -35,14 +36,15 @@ theorem Env.curFrame_pushCallFrame (Ω_c Ω : Env) :
           | frame => exact (h (List.mem_cons_self ..)).elim
           | binding b v =>
               have ht : EnvElem.frame ∉ es := fun hm => h (List.mem_cons_of_mem _ hm)
-              change Env.mk (.binding b v :: ((Env.mk es).pushCallFrame Ω).curFrame.elems) =
-                Env.mk (.binding b v :: es)
+              change Env.mk (.binding b v :: ((Env.mk es U).pushCallFrame Ω).curFrame.elems) ∅ =
+                Env.mk (.binding b v :: es) ∅
               rw [ih ht]
+              rfl
 
 theorem Env.outFrames_pushCallFrame (Ω_c Ω : Env) :
-    EnvElem.frame ∉ Ω_c.elems → (Ω_c.pushCallFrame Ω).outFrames = Ω := by
+    EnvElem.frame ∉ Ω_c.elems → (Ω_c.pushCallFrame Ω).outFrames = Ω.withUp ∅ := by
   cases Ω_c with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => intro _; rfl
       | cons e es ih =>
@@ -61,7 +63,7 @@ theorem Env.mem_outFrames_pushCallFrame (Ω_c Ω : Env) (p : Binder × Value)
     (hp : p ∈ Ω.bindings) :
     p ∈ (Ω_c.pushCallFrame Ω).outFrames.bindings := by
   cases Ω_c with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => exact hp
       | cons e es ih =>
@@ -77,16 +79,19 @@ theorem Env.mem_outFrames_pushCallFrame (Ω_c Ω : Env) (p : Binder × Value)
 /-- Popping retains callee values and their embedded annotations as anonymous bindings,
     rather than discarding loans needed by the caller. -/
 theorem Env.popFrame_pushCallFrame_bindings (bs : List (Binder × Value)) (Ω : Env) :
-    ((Env.mk (bs.map (fun p => .binding p.1 p.2))).pushCallFrame Ω).popFrame =
-      Env.mk (bs.map (fun p => .binding .anon p.2) ++ Ω.elems) := by
+    ((Env.mk (bs.map (fun p => .binding p.1 p.2)) ∅).pushCallFrame Ω).popFrame =
+      Env.mk (bs.map (fun p => .binding .anon p.2) ++ Ω.elems) Ω.upConstraints := by
   induction bs with
-  | nil => rfl
+  | nil =>
+      cases Ω with
+      | mk es U => simp [Env.pushCallFrame, Env.popFrame, Env.popFrameElems]
   | cons p bs ih =>
       obtain ⟨b, v⟩ := p
-      change Env.mk (.binding .anon v ::
-        ((Env.mk (bs.map (fun p => .binding p.1 p.2))).pushCallFrame Ω).popFrame.elems) = _
-      rw [ih]
-      rfl
+      have h' : ((Env.mk (bs.map (fun p => .binding p.1 p.2)) ∅).pushCallFrame Ω).popFrame.elems =
+          bs.map (fun p => .binding .anon p.2) ++ Ω.elems := congrArg Env.elems ih
+      simp only [List.map_cons, List.cons_append, Env.pushCallFrame, Env.popFrame,
+        Env.popFrameElems, Finset.empty_union, Env.mk.injEq] at h' ⊢
+      exact ⟨congrArg (EnvElem.binding .anon v :: ·) h', trivial⟩
 
 theorem FunDecl.envCall_noFrame (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat → Value) :
     EnvElem.frame ∉ (FunDecl.envCall f_d σ υs).elems := by

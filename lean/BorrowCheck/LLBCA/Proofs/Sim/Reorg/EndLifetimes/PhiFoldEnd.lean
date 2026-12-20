@@ -96,7 +96,7 @@ theorem Env.PhiFoldExists.endLifetimes {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω'
     (h : Env.PhiFoldExists Ω) (hend : Env.EndLifetimes D Γ Ω Ω') : Env.PhiFoldExists Ω' := by
   refine Env.phiFoldExists_iff.mpr fun b v' hm => ?_
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
-  obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hend.2
+  obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hend.2.1
   obtain ⟨hi', hgi⟩ := List.getElem?_eq_some_iff.mp hi
   have hrel := (hget i (by omega) hi').2
   simp only [List.get_eq_getElem, hgi] at hrel

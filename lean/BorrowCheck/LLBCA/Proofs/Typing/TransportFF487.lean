@@ -39,7 +39,7 @@ theorem transportSubtypeSequenceBackwardFF_m487A {Δ : TyVarCtx}
   obtain ⟨v', hs, he, hw, hv, hc, hkept⟩ := (transportSubtypeBackwardCoreHKeptF (Γh := Γ') hD hΛ
     hwf (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hto
     (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ) hHL hAD).2 hΛ₀ hallτs hseq
-  exact ⟨v', hs, he, hw, hv.valid, hc, hkept.2.2.1, hkept.2.2.2.2⟩
+  exact ⟨v', hs, he, hw, hv.valid, hc, hkept.2.2.1, hkept.2.2.2.2.1⟩
 
 /-- `transportSubtypeBackwardCore`'s single-step half keeping R10.3 (`Value.FFKept`). -/
 theorem transportSubtypeBackwardCoreFF_m487A {Δ : TyVarCtx}
@@ -58,7 +58,7 @@ theorem transportSubtypeBackwardCoreFF_m487A {Δ : TyVarCtx}
       v.FFKept D Δ Γ v' := by
   obtain ⟨v', hs, he, hw, hv, hc, hkept⟩ := (transportSubtypeBackwardCoreHKeptF (Γh := Γ') hD hΛ
     hwf (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hto hallτ' hsub hHL hAD).1
-  exact ⟨v', hs, he, hw, hv.valid, hc, hkept.2.2.2.2⟩
+  exact ⟨v', hs, he, hw, hv.valid, hc, hkept.2.2.2.2.1⟩
 
 /-- `transportNoHardSubtypeSequenceBackwardResFfk` keeping R10.3 (`Value.FFKept`). -/
 theorem transportNoHardSubtypeSequenceBackwardFF_m487A {Δ : TyVarCtx}
@@ -80,7 +80,7 @@ theorem transportNoHardSubtypeSequenceBackwardFF_m487A {Δ : TyVarCtx}
     hwf (Value.AllValidLifetimesH.of_valid hvalid) (fun _ h => h) hto
     (toBC_allLive (hwf.weak hD) hvalid hto) (BC.Subtype.refl' τ) hHL hAD).2 hΛ₀ hallτs hseq
   have hlive := Value.hardCountIn_eq_zero.mp (Value.hardCountIn_eq_zero_iff_noHard.mpr hnh)
-  refine ⟨v', hs, he, hw, hv.valid, ?_, hkept.2.1, hkept.2.2.1, hkept.2.2.2.1, hkept.2.2.2.2⟩
+  refine ⟨v', hs, he, hw, hv.valid, ?_, hkept.2.1, hkept.2.2.1, hkept.2.2.2.1, hkept.2.2.2.2.1⟩
   intro Alpha hdead
   have hz : v.hardCount Alpha = 0 := by
     rw [Value.hardCount_eq_countP, List.countP_eq_zero]

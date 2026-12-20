@@ -21,13 +21,14 @@ namespace BorrowCheck.LLBCA
 /-- The substitution keeps the frames. -/
 theorem Env.frames_substLifetimes_m372B (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).frames = Ω.frames :=
-  Env.frames_map _ (fun _ _ => ⟨_, _, rfl⟩) rfl Ω
+  Env.frames_map (fun e => match e with | .binding b v => .binding b (v.substLifetimes σ) | .frame => .frame)
+    (fun b v => ⟨b, v.substLifetimes σ, rfl⟩) rfl Ω _
 
 /-- **`outer_mb_syn` from an offset on at the image of a lifetime substitution.** -/
 theorem Env.MbSynN_m372B.substLifetimes_m372B {n : Nat} {g g' : Lifetime → Prop} {E Ω : Env}
     (σ : Lifetime → Lifetime) (h : Env.MbSynN_m372B n g E Ω) (hg : ∀ a, g' (σ a) → g a) :
     Env.MbSynN_m372B n g' (E.substLifetimes σ) (Ω.substLifetimes σ) := by
-  intro i x root' P ℓ α₀ α τ_p_0 τ_p w hle hb hr hgg
+  intro i x root' P ℓ α₀ α τ_p_0 τ_p w hle hb hr
   rw [Env.bindings_substLifetimes', List.getElem?_map] at hb
   obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
@@ -37,30 +38,64 @@ theorem Env.MbSynN_m372B.substLifetimes_m372B {n : Nat} {g g' : Lifetime → Pro
   obtain ⟨nd, hrn, hn⟩ := hM.read_back hr
   obtain ⟨ℓ', α₀', α', p0', p', w', rfl⟩ := hM.mbB nd ℓ α₀ α τ_p_0 τ_p w hn
   obtain ⟨ℓ'', p0'', p'', he⟩ := hH.mbHead ℓ' α₀' α' p0' p' w'
-  have hα : α₀ = σ α₀' := by
-    rw [he] at hn
-    simp only [Value.mutBorrow.injEq] at hn
-    exact hn.2.1.symm
+  rw [he] at hn
+  simp only [Value.mutBorrow.injEq] at hn
+  have hα : α₀ = σ α₀' := hn.2.1.symm
+  have hαv : α = α'.map σ := hn.2.2.1.symm
   subst hα
-  rcases h i x root P ℓ' α₀' α' p0' p' w' hle hb₀ hrn (hg α₀' hgg) with hns | hfc
-  · exact .inl fun hs => hns (hM.spine_iff.mp hs)
-  · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
+  have h' := h i x root P ℓ' α₀' α' p0' p' w' hle hb₀ hrn
+  refine ⟨fun hgg => ?_, fun a ha hgg => ?_⟩
+  · rcases h'.1 (hg α₀' hgg) with hns | hfc
+    · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+    · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
+  · rw [hαv] at ha
+    obtain ⟨a', ha', rfl⟩ := Option.map_eq_some_iff.mp ha
+    rcases h'.2 a' ha' (hg a' hgg) with hns | hfc
+    · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+    · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
 
 /-- **`outer_nf_syn` from an offset on at the image of a lifetime substitution.** -/
-theorem Env.NfSynN_m372B.substLifetimes_m372B {n : Nat} {g g' : Lifetime → Prop} {E Ω : Env}
-    (σ : Lifetime → Lifetime) (h : Env.NfSynN_m372B n g E Ω) (hg : ∀ a, g' (σ a) → g a) :
-    Env.NfSynN_m372B n g' (E.substLifetimes σ) (Ω.substLifetimes σ) := by
-  intro i x root' P α₀ hle hb hl hgg
+theorem Env.NfSynN_m372B.substLifetimes_m372B {n : Nat} {gL gL' gR gR' : Lifetime → Prop}
+    {E Ω : Env} (σ : Lifetime → Lifetime) (h : Env.NfSynN_m372B n gL gR E Ω)
+    (hgL : ∀ a, gL' (σ a) → gL a) (hgR : ∀ a, gR' (σ a) → gR a) :
+    Env.NfSynN_m372B n gL' gR' (E.substLifetimes σ) (Ω.substLifetimes σ) := by
+  intro i x root' P α₀ hle hb hs
   rw [Env.bindings_substLifetimes', List.getElem?_map] at hb
   obtain ⟨⟨b, root⟩, hb₀, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl⟩ := he
   have hM := Value.nodeMap_substLifetimes_tuD (D := BC.DeclCtx.empty) σ
   have hH := Value.nodeHeads_substLifetimes_tuD σ
-  obtain ⟨α₀', hl₀, rfl⟩ : ∃ α₀', root.SubjA_m402A P α₀' ∧ α₀ = σ α₀' :=
-    Value.SubjA_m402A.substBack_m402A σ hl
-  rcases h i x root P α₀' hle hb₀ hl₀ (hg α₀' hgg) with hns | hfc
-  · exact .inl fun hs => hns (hM.spine_iff.mp hs)
+  have hsub₀ : ∃ α₀', α₀ = σ α₀' ∧
+      ((root.LandSubjectAt P α₀' ∧ gL α₀') ∨ (root.RbNeAt_m402A P α₀' ∧ gR α₀')) := by
+    rcases hs with ⟨hl, hgg⟩ | ⟨hrb, hgg⟩
+    · obtain ⟨m, hrm, hm⟩ := Value.LandSubjectAt.split_tuD hl
+      obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+      rcases hm with hm | hm
+      · obtain ⟨α₀', hn, rfl⟩ := hH.loanB n α₀ hm
+        exact ⟨α₀', rfl, .inl ⟨.inl (Value.HardLoanAt.of_read_tuD hrn hn), hgL α₀' hgg⟩⟩
+      · obtain ⟨m', hm', hsn⟩ := Value.softLoanAt_iff.mp hm
+        obtain rfl := Read.det hm' (.base rfl rfl)
+        obtain ⟨α₀', hn, rfl⟩ := Value.softNode_substLifetimes_back hsn
+        exact ⟨α₀', rfl, .inl ⟨.inr (Value.softLoanAt_iff.mpr ⟨n, hrn, hn⟩), hgL α₀' hgg⟩⟩
+    · obtain ⟨m, hrm, hm⟩ := hrb.split
+      obtain ⟨n, hrn, rfl⟩ := hM.read_back hrm
+      obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hn, hne⟩ := hm.nil_cases
+      cases n with
+      | resBorrow res' ℓ' α₀' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+          simp only [Value.substLifetimes, Value.resBorrow.injEq] at hn
+          obtain ⟨-, -, rfl, -, -, -, rfl, -, -, -⟩ := hn
+          exact ⟨α₀', rfl, .inr ⟨⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hrn,
+            fun he => hne (by rw [he])⟩, hgR α₀' hgg⟩⟩
+      | bot o τ => cases o with | none | some => simp [Value.substLifetimes] at hn
+      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+      | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+      | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+      | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
+          simp [Value.substLifetimes] at hn
+  obtain ⟨α₀', rfl, hs₀⟩ := hsub₀
+  rcases h i x root P α₀' hle hb₀ hs₀ with hns | hfc
+  · exact .inl fun hsp => hns (hM.spine_iff.mp hsp)
   · exact .inr (hfc.map_tuD hM hH fun _ _ hη => Env.chain_substLifetimes_of hη)
 
 /-- **`outer_mb_syn` at depth `k` and frozen set `F` at the image of a substitution** whose
@@ -79,9 +114,13 @@ theorem Env.MbSynK_m372B.substLifetimes_m372B {F : Finset Lifetime} {k : Nat} {�
 
 /-- **`outer_nf_syn` at depth `k` and frozen set `F` at the image of a substitution.** -/
 theorem Env.NfSynK_m372B.substLifetimes_m372B {F : Finset Lifetime} {k : Nat} {Ω : Env}
-    (σ : Lifetime → Lifetime) (h : Env.NfSynK_m372B F k Ω) (hF : ∀ a, σ a ∉ F → a ∉ F) :
+    (σ : Lifetime → Lifetime) (h : Env.NfSynK_m372B F k Ω) (hF : ∀ a, σ a ∉ F → a ∉ F)
+    (hFF : ∀ a ∈ F, σ a ∈ F) :
     Env.NfSynK_m372B F k (Ω.substLifetimes σ) := by
-  have h' := Env.NfSynN_m372B.substLifetimes_m372B σ h (g' := fun a => a ∉ F) fun a hg => hF a hg
+  have h' := Env.NfSynN_m372B.substLifetimes_m372B σ h (gL' := fun a => a ∉ F)
+    (gR' := fun a => a ∉ F ∧ a ∉ (Ω.substLifetimes σ).reach F)
+    (fun a hg => hF a hg)
+    (fun a hg => ⟨hF a hg.1, fun hr => hg.2 (Env.reach_substLifetimes_of hFF hr)⟩)
   have hoff : Call.Env.outOffset k (Ω.substLifetimes σ) = Call.Env.outOffset k Ω :=
     Call.Env.outOffset_of_frames k (Env.frames_substLifetimes_m372B σ Ω).symm
   unfold Env.NfSynK_m372B
@@ -99,7 +138,7 @@ theorem Env.SynCarry_m372B.substLifetimes_m372B {B : Finset Lifetime} {Ω : Env}
     rw [hfix a (hFB ha)]
     exact ha
   exact ⟨fun F hFB k h => h.substLifetimes_m372B σ (hF F hFB) (hFF F hFB),
-    fun F hFB k h => h.substLifetimes_m372B σ (hF F hFB)⟩
+    fun F hFB k h => h.substLifetimes_m372B σ (hF F hFB) (hFF F hFB)⟩
 
 end BorrowCheck.LLBCA
 

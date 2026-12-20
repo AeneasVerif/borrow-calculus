@@ -164,29 +164,43 @@ theorem Env.KillCarry.of_outFrames_ctx {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : 
       exact h.mono_ctx hle fun _ ha _ => ⟨ha, Finset.notMem_empty _⟩
 
 /-- **The carry across a step keeping the context and the outer frames**, not adding hidden
-    lifetimes and keeping the anchor pairs (writes and retargetings in the current frame,
-    `pushAnon`, loop entry; `Env.hctx_le_of_anchors`). -/
+    lifetimes, keeping the anchor pairs, and preserving upward hidden constraints (writes and
+    retargetings in the current frame, `pushAnon`, loop entry; `Env.hctx_le_of_anchors`). -/
 theorem Env.KillCarry.of_outFrames_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors) :
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hanc : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
+    (hu : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Ξ.live → c.longer ∉ Ω.hidden →
+      BC.LftLe (Env.hctx Ξ.thaw Ω') (some c.shorter) (some c.longer)) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillCarry.of_outFrames_ctx hout (Env.hctx_le_of_anchors hhid hanc) hanc
+  Env.KillCarry.of_outFrames_ctx hout (Env.hctx_le_of_anchors hhid hanc hu) hanc
     fun _ _ _ _ _ _ _ _ _ ha hn => absurd (hhid _ ha) hn
 
-/-- `Env.KillCarry.of_outFrames_eq` for a step keeping the folded values (up to membership). -/
+/-- `Env.KillCarry.of_outFrames_eq` for a step keeping the folded values (up to membership) and
+    preserving upward hidden constraints. -/
 theorem Env.KillCarry.of_outFrames_folds {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ : BC.LftCtx} {Ω Ω' : Env} (hout : Ω'.outFrames = Ω.outFrames)
-    (hf : ∀ f, f ∈ Ω'.folds ↔ f ∈ Ω.folds) : Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillCarry.of_outFrames_eq hout (Env.hidden_mem_of_folds fun f h => (hf f).mp h)
+    (hf : ∀ f, f ∈ Ω'.folds ↔ f ∈ Ω.folds)
+    (hu : Ω.upConstraints ⊆ Ω'.upConstraints := by simp) :
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' :=
+  have hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden := Env.hidden_mem_of_folds fun f h => (hf f).mp h
+  have hhid' : ∀ a ∈ Ω.hidden, a ∈ Ω'.hidden := Env.hidden_mem_of_folds fun f h => (hf f).mpr h
+  Env.KillCarry.of_outFrames_eq hout hhid
     (Env.anchors_mem_of_folds fun f h => (hf f).mpr h)
+    (Env.hctx_up_of_sub hu (fun x hx => .inl (hhid' x hx))
+      (fun _ _ hl hnh => ⟨hl, fun h => hnh (hhid _ h)⟩))
 
 
-/-- `Env.KillCarry.of_ctx` for a weakening `Ξ ≤ Ξ'`, the hidden lifetimes live in neither. -/
+/-- `Env.KillCarry.of_ctx` for a weakening `Ξ ≤ Ξ'`, the hidden lifetimes live in neither and
+    upward targets staying live. -/
 theorem Env.KillCarry.of_ctxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → Finset Lifetime}
     {Ξ Ξ' : BC.LftCtx} {Ω : Env} (hle : BC.Ctx.Le Ξ Ξ') (hX : ∀ x ∈ Ω.hidden, x ∉ Ξ.live)
-    (hX' : ∀ x ∈ Ω.hidden, x ∉ Ξ'.live) : Env.KillCarry D Δ L Φ Ξ Ω Ξ' Ω :=
+    (hX' : ∀ x ∈ Ω.hidden, x ∉ Ξ'.live)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Ξ.live → c.longer ∈ Ξ'.live) :
+    Env.KillCarry D Δ L Φ Ξ Ω Ξ' Ω :=
   Env.KillCarry.of_ctx (Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hle (fun _ h => h) hX hX')
-    fun _ _ h _ => .inl h)
+    (fun _ _ h _ => .inl h)
+    (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun _ hx => .inl hx)
+      (fun c hc hl hnh => ⟨hup_live c hc hl, hnh⟩)))
 
 
 /-- **The anchor carry across a symbolic expansion** (round m173B): every outer root takes a root

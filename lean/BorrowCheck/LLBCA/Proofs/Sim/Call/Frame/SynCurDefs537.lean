@@ -54,6 +54,18 @@ def Env.PinInvEC_m537 (R : Nat → Prop) (EC : Path → Prop) (g : Lifetime → 
         EnvRead s ⟨π.pos, P₁⟩ y → ¬ y.PinBlocks (H α₀)) →
     EC π
 
+/-- Proof-only: **the view-pinnable EC-only pinning invariant** — every mutable borrow with view
+    `some a` passing the gate `g` at a path pinnable for `H a` at a position in `R` is
+    entry-covered. -/
+def Env.PinInvECV_m625A (R : Nat → Prop) (EC : Path → Prop) (g : Lifetime → Prop)
+    (H : Lifetime → Lifetime → Prop) (s : Env) : Prop :=
+  ∀ π : Path, R π.pos →
+    (∃ (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      EnvRead s π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ∧ g a ∧ PathElem.var ∉ π.projs ∧
+      ∀ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (y : Value), π.projs = P₁ ++ e :: P₂ →
+        EnvRead s ⟨π.pos, P₁⟩ y → ¬ y.PinBlocks (H a)) →
+    EC π
+
 /-- Proof-only (round m537A): **a V1 clause at one binding** (`Value.MbSynV_m443A`'s form for any
     subject kind `S`): a subject of a lifetime passing the gate `g` is off `u`'s folded spine or
     inside a folded value of `u` hiding its chain in `E`. -/

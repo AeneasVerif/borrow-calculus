@@ -489,7 +489,7 @@ theorem Env.FksAt.of_retyped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     Env.FksAt D Δ Γ Ω' q β₀ β' σ u := by
   obtain ⟨hvis, hhide, hnh, hrev⟩ := hpk
   obtain ⟨h1, h2⟩ := hsrc
-  refine ⟨fun hnv hsub hnc => ?_, fun a ha hnv hout hnh' hfr => ?_⟩
+  refine ⟨fun hnv hsub hnc => ?_, fun a ha hnv hout hnh' hha' hfr => ?_⟩
   · have hsub₀ : Env.FksSubject Γ Ω q β₀ := by
       rcases hsub with hs | ⟨ho, hs⟩
       · rw [hh, hP] at hs
@@ -513,8 +513,8 @@ theorem Env.FksAt.of_retyped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     · rw [hK]
       exact hty (some β₀) (hk hne)
   · rw [hK]
-    rw [hh] at hnh'
-    exact hty (some a) (h2 a ha (hvis hnv) (hcur hout) hnh' hfr)
+    rw [hh] at hnh' hha'
+    exact hty (some a) (h2 a ha (hvis hnv) (hcur hout) hnh' hha' hfr)
 
 /-- The BC image of a path is taken element-wise. -/
 theorem PathElems.toBCS_append_ck :
@@ -526,30 +526,27 @@ theorem PathElems.toBCS_append_ck :
       | var | deref | loan | cycle | bot | ifThenElse =>
           simp only [List.cons_append, PathElems.toBCS, PathElems.toBCS_append_ck P R]
 
-/-- **A lifetime above a hidden one in `Γ^Ω` is hidden** (`Env.hidden_le_chain`; the
-    `LoanSpineNorm` twin `Env.hidden_le_hidden` is not importable here). -/
-theorem Env.hidden_le_hidden_ck {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {b : Lifetime} {z : Option Lifetime} (hb : b ∈ Ω.hidden)
-    (hle : BC.LftLe (Env.hctx Γ Ω) (some b) z) : ∃ y, z = some y ∧ y ∈ Ω.hidden := by
-  classical
-  cases z with
-  | none =>
-      exact absurd hle (fun h => BC.LftLe.not_le_none
-        ((Env.hctx_live_mem_iff Γ Ω b).mpr (.inr hb)) h)
-  | some a =>
-      refine ⟨a, rfl, ?_⟩
-      rcases Env.hidden_le_chain hhw hb hle with rfl | hch
-      · exact hb
-      · unfold Env.chain at hch
-        obtain ⟨-, htg⟩ := Finset.mem_filter.mp hch
-        obtain ⟨η, -, hη⟩ := Relation.TransGen.tail'_iff.mp htg
-        exact Env.mem_hidden_of_mem_anchors hη.1
+/-- A lifetime is neither hidden nor above an upward hidden constraint target in `Γ`. -/
+def Env.HiddenUpFree (Γ : BC.LftCtx) (Ω : Env) (a : Lifetime) : Prop :=
+  a ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some a)
+
+/-- **A hidden lifetime is not below a `HiddenUpFree` lifetime in `Γ^Ω`** (`Env.hctx_lftLe_hidden`). -/
+theorem Env.not_hidden_le_of_hiddenUpFree {Γ : BC.LftCtx} {Ω : Env}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {b a : Lifetime} (hb : b ∈ Ω.hidden) (ha : Env.HiddenUpFree Γ Ω a)
+    (hle : BC.LftLe (Env.hctx Γ Ω) (some b) (some a)) : False := by
+  rcases Env.hctx_lftLe_hidden hhw.not_live hup hle b rfl hb with
+    ⟨y, hy, hyh⟩ | ⟨c, hcu, y, hy, hcy⟩
+  · cases hy
+    exact ha.1 hyh
+  · cases hy
+    exact ha.2 c hcu hcy
 
 /-- **A hidden lifetime is not dead in an activated reserved loan's re-check context**
-    (`Γ^Ω`, or `kill(Γ^Ω, β)` with `β` not hidden: a lifetime killed there is below `β`, so
-    hidden by `Env.hidden_le_hidden_ck`). -/
+    (`Γ^Ω`, or `kill(Γ^Ω, β)` with `β` `HiddenUpFree`). -/
 theorem Env.hidden_notDead_recheck {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {β : Option Lifetime} (hβ : ∀ b₀, β = some b₀ → b₀ ∉ Ω.hidden) {Γ' : BC.LftCtx}
+    (hup : Env.UpWf Γ Ω) {β : Option Lifetime}
+    (hβ : ∀ b₀, β = some b₀ → Env.HiddenUpFree Γ Ω b₀) {Γ' : BC.LftCtx}
     (hΓ' : Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) {b : Lifetime}
     (hb : b ∈ Ω.hidden) : ¬ BC.LftDead Γ' (some b) := by
   classical
@@ -571,9 +568,7 @@ theorem Env.hidden_notDead_recheck {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidden
             rintro ⟨α, hα, hle⟩
             rw [Finset.mem_singleton] at hα
             subst hα
-            obtain ⟨y, hy, hyh⟩ := Env.hidden_le_hidden_ck hhw hb hle
-            cases hy
-            exact hβ _ rfl hyh
+            exact Env.not_hidden_le_of_hiddenUpFree hhw hup hb (hβ _ rfl) hle
 
 /-- Proof-only (G-out′ last row, round m14): **the surviving outcome of a promise tie
     `A_f ≤ σ` (context `Γ'`) at a mutable borrow type `&b mut` of `σ` with `b` hidden**: `σ` has
@@ -584,21 +579,18 @@ def Env.ArlTieOpen (Γ' : BC.LftCtx) (σ : BC.Ty) (P : BC.PathElems) : Prop :=
   ∃ (Q₁ Q₂ : BC.PathElems) (β' : Option Lifetime) (p' c' : BC.Ty),
     P = Q₁ ++ .deref :: Q₂ ∧ BC.Ty.StructAt σ Q₁ (.mutBorrow β' p' c') ∧ BC.LftDead Γ' β'
 
-/-- **A hidden region in a crossed borrow's promise against a hidden-free promise tie**
+/-- **A hidden region in a crossed borrow's promise against a hidden-and-up-free promise tie**
     (G-out′ last row, rounds m13/m14, `reports/bc3-atk-gout.md` §4): if `A_f ≤ σ` in the re-check
-    context `Γ'` (`Γ^Ω`, or `kill(Γ^Ω, β)` with `β` not hidden), `A_f` mentions no hidden lifetime
-    and `σ` has `&b mut` at `P` with `b` hidden, then only `Env.ArlTieOpen` remains:
-    `BC.SubtypeTF.mbTarget_src` gives `b ≤ α` for the empty region (`BC.LftLe.not_le_none`: `b`
-    is live) or a lifetime `a` of `A_f` (hidden by `Env.hidden_le_hidden_ck`, through
-    `BC.LftLe.of_kill_arlCases` in the killed context), or `b` dead in `Γ'`
-    (`Env.hidden_notDead_recheck`). Round m638B: `A_f`'s sets of variants are inhabited
-    (`BC.Ty.VariantsInhabited_m638B`, the premise of `BC.SubtypeTF.mbTarget_src`). -/
+    context `Γ'` (`Γ^Ω`, or `kill(Γ^Ω, β)` with `β` `HiddenUpFree`), every lifetime of `A_f` is
+    `HiddenUpFree`, and `σ` has `&b mut` at `P` with `b` hidden, then only `Env.ArlTieOpen` remains. -/
 theorem Env.arlTie_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {β : Option Lifetime} (hβ : ∀ b₀, β = some b₀ → b₀ ∉ Ω.hidden)
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {β : Option Lifetime}
+    (hβ : ∀ b₀, β = some b₀ → Env.HiddenUpFree Γ Ω b₀)
     {Γ' : BC.LftCtx} (hΓ' : Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β)
     {A_f σ : BC.Ty} {Α : BC.LftSet} (hA : BC.SubtypeTF D Δ.toBC Γ' Α A_f σ)
     (hAv : BC.Ty.VariantsInhabited_m638B D A_f)
-    (hAf : ∀ a ∈ A_f.lifetimes, a ∉ Ω.hidden) {P : BC.PathElems} {b : Lifetime} {p c : BC.Ty}
+    (hAf : ∀ a ∈ A_f.lifetimes, Env.HiddenUpFree Γ Ω a) {P : BC.PathElems} {b : Lifetime}
+    {p c : BC.Ty}
     (hst : BC.Ty.StructAt σ P (.mutBorrow (some (BC.LftVar.free b)) p c)) (hb : b ∈ Ω.hidden) :
     Env.ArlTieOpen Γ' σ P := by
   have hl : b ∈ (Env.hctx Γ Ω).live := (Env.hctx_live_mem_iff Γ Ω b).mpr (.inr hb)
@@ -608,14 +600,12 @@ theorem Env.arlTie_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       rcases hΓ' with rfl | rfl
       · exact hle
       · rcases BC.LftLe.of_kill_arlCases hle with hd | h
-        · exact absurd hd (Env.hidden_notDead_recheck hhw hβ (.inr rfl) hb)
+        · exact absurd hd (Env.hidden_notDead_recheck hhw hup hβ (.inr rfl) hb)
         · exact h
     rcases hα with rfl | ⟨a, rfl, ha⟩
     · exact BC.LftLe.not_le_none hl hle'
-    · obtain ⟨y, hy, hyh⟩ := Env.hidden_le_hidden_ck hhw hb hle'
-      cases hy
-      exact hAf a ha hyh
-  · exact absurd hd (Env.hidden_notDead_recheck hhw hβ hΓ' hb)
+    · exact Env.not_hidden_le_of_hiddenUpFree hhw hup hb (hAf a ha) hle'
+  · exact absurd hd (Env.hidden_notDead_recheck hhw hup hβ hΓ' hb)
   · exact hdr
 
 /-- Proof-only (G-out′ last row, round m14): **the outcomes left for a hidden region at `P` of a
@@ -640,8 +630,9 @@ def Env.ArlPromiseOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : E
 /-- **The hidden-region row from the re-check** (round m14): `BC.SubtypeTF.crossTie_cases`, then
     `Env.arlTie_open` on the tie. -/
 theorem Env.arlPromise_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {β : Option Lifetime} (hβ : ∀ b₀, β = some b₀ → b₀ ∉ Ω.hidden)
-    {τ_f : BC.Ty} (hτf : ∀ a ∈ τ_f.lifetimes, a ∉ Ω.hidden) {Γ' : BC.LftCtx}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {β : Option Lifetime}
+    (hβ : ∀ b₀, β = some b₀ → Env.HiddenUpFree Γ Ω b₀)
+    {τ_f : BC.Ty} (hτf : ∀ a ∈ τ_f.lifetimes, Env.HiddenUpFree Γ Ω a) {Γ' : BC.LftCtx}
     (hΓ' : Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) {Α : BC.LftSet} {σv : BC.Ty}
     (hwf : σv.WellFormed D Δ.toBC) (hsub : BC.SubtypeTF D Δ.toBC Γ' Α σv τ_f)
     {P₀ : BC.PathElems} {β'' : Option Lifetime} {σ c₀ : BC.Ty}
@@ -657,7 +648,7 @@ theorem Env.arlPromise_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     swap
     · exact .inr (.inr ⟨b', A_f, C_f, hτ, hA, .inr hAv⟩)
     refine .inr (.inr ⟨b', A_f, C_f, hτ, hA,
-      .inl (Env.arlTie_open hhw hβ hΓ' hA hAv (fun a ha => ?_) hst hb)⟩)
+      .inl (Env.arlTie_open hhw hup hβ hΓ' hA hAv (fun a ha => ?_) hst hb)⟩)
     apply hτf a
     apply hτ.lifetimes_subset
     simp only [BC.Ty.lifetimes]

@@ -1423,15 +1423,16 @@ theorem ReorgEnd.g19Land_of_landInv_m391A {Γ : BC.LftCtx} {Alpha : Finset Lifet
       (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Ω) :
     ReorgEnd.G19Land_m388A D Δ Γ Alpha Ω := by
   classical
-  intro hinv hgroup Ω_b s hbatch hs hwfs π v hrd hls hlt hroot hnce
+  intro hinv hgroup hup_live Ω_b s hbatch hs hwfs π v hrd hls hlt hroot hnce
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hup : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hKΞ : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω :=
-    Env.hctx_killSet_filter hhw.not_live hgroup
+    Env.hctx_killSet_filter hhw.not_live hgroup hup hup_live
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1) (fun c hc _ => hup_live c hc)
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
     intro ρ ℓ α₀ τ₀ α τ hr

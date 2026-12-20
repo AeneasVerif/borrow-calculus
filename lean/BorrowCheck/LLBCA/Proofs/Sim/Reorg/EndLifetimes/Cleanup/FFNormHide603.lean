@@ -47,7 +47,7 @@ theorem Value.MbFoldBackLeK_m126D.adtH_of_tuple_m603B {Δ : TyVarCtx} {Γh : BC.
         cases R' with
         | nil => cases hR'.det (.base rfl rfl)
         | cons e' R' =>
-            refine ⟨e' :: R', w, Value.read_adt_tuple_m574B.mpr hR', htr, fun ch hin => ?_⟩
+            refine ⟨e' :: R', w, Value.read_adt_tuple_m574B.mpr hR', htr, fun x ch hin => ?_⟩
             obtain ⟨Qf, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ, hrf, hmem⟩ := hin
             cases Qf with
             | nil =>
@@ -55,11 +55,11 @@ theorem Value.MbFoldBackLeK_m126D.adtH_of_tuple_m603B {Δ : TyVarCtx} {Γh : BC.
                 obtain ⟨-, -, -, -, -, -, hη, -, -⟩ := Value.adt.inj (hrf.det (.base rfl rfl))
                 exact ⟨[], e, R, T, n, hd, τs, vs', ηs, none, φ', rfl, .base rfl rfl, hη ▸ hmem⟩
             | cons e₂ Qf =>
-                have hin' : (Value.tuple vs).InsideFoldedHidingIn α₀ ch (e' :: R') :=
+                have hin' : (Value.tuple vs).InsideFoldedHidingIn x ch (e' :: R') :=
                   ⟨e₂ :: Qf, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ,
                     Value.read_adt_tuple_m574B.mp hrf, hmem⟩
                 obtain ⟨Qf', e₃, S', Tau', n₂, αs₂, τs₂, υs₂, ηs₂, ζ₂, φ₂, hQ', hrf', hmem'⟩ :=
-                  hb ch hin'
+                  hb x ch hin'
                 cases Qf' with
                 | nil => cases hrf'.det (.base rfl rfl)
                 | cons e₄ Qf' =>

@@ -320,7 +320,8 @@ theorem fold_pass_wacc_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hvQ₀ : root.VisibleAlong Q₀) :
     ∃ r' : Value, r'.VisibleAlong Q₀ ∧ Read r' Q₀ (.adt T n false hdr τs vs ηs ζ φ) ∧
       (∀ (Θ : BC.LftCtx) (Α : BC.LftSet), Value.alphaAt Θ Α r' Q₀ = Value.alphaAt Θ Α root Q₀) ∧
-      ∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live := by
+      (∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live) ∧
+      r'.toBC.lifetimes ⊆ root.toBC.lifetimes := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
@@ -397,14 +398,69 @@ theorem fold_pass_wacc_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       hnotpre ⟨T', he.symm⟩
     refine ⟨out, (hW.visibleAlong_nonext hnoext).mpr hvQ₀,
       (Write.read_disjoint_value hW ⟨hnotpre, hnotpre₂⟩).mpr hK,
-      fun Θ Α => Value.alphaAt_write hW hnotpre, hlive' hb'⟩
-  · refine ⟨root, hvQ₀, hK, fun _ _ => rfl, hlive' (x' := x) ?_⟩
+      fun Θ Α => Value.alphaAt_write hW hnotpre, hlive' hb', fun y hy => ?_⟩
+    rcases Finset.mem_union.mp (hW.toBC_lifetimes_subset hy) with h | h
+    · exact h
+    · simp [nv, Value.toBC, BC.Ty.lifetimes] at h
+  · refine ⟨root, hvQ₀, hK, fun _ _ => rfl, hlive' (x' := x) ?_, Finset.Subset.refl _⟩
     cases hwl with
     | base hl _ hΩ' =>
         subst hΩ'
         simp only at hb
         rw [Env.bindings_update Ω i_l _ hb, List.getElem?_set_ne hpos]
         exact hget
+
+/-- Any lifetime in the BC view of a named binding that is also live in `Γ.kill γs.toFinset`
+    is not `BC.NormBad` for the pass's view `a`. -/
+theorem Env.foldPass_not_normBad_of_named_kill {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
+    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes)
+    {α₀ a : Lifetime} (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
+    (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀))
+    {x : String} {root : Value} (hmem : (BC.Binder.named x, root) ∈ Ω.bindings)
+    {y : Lifetime} (hy : y ∈ (Γ.kill γs.toFinset).live) (hyR : y ∈ root.toBC.lifetimes) :
+    ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) := by
+  obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp hy
+  refine Env.foldPass_not_normBad_of_le hh hhw hup hγ_up hα₀ hnp haα ⟨some y, .reflOld rfl, ?_⟩
+  rintro y' hy' (hγ' | hh' | ⟨c, hc, hle⟩)
+  · cases hy'
+    exact hyγ hγ'
+  · cases hy'
+    exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
+  · cases hy'
+    rcases Finset.mem_union.mp hc with hc | hc
+    · exact hup.2.1 c hc y hle x root hmem hyR
+    · exact hU_vis c hc y hle x root hmem hyR
+
+/-- The index `Value.alphaAt (hctx) ∅ r' Q₀` along a visible prefix `Q₀` of a value `r'` whose BC
+    lifetimes are live in `Γ.kill γs.toFinset` and contained in a named binding `root`'s BC
+    lifetimes is `BC.NormIdxOK` for the pass's view `a`. -/
+theorem Env.foldPass_alphaAt_normIdxOK_of_named_kill {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
+    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    (hU_vis : ∀ c ∈ HideCtx.upOut Γ γs, ∀ β, BC.LftLe (hideBase Γ γs) (some c.longer) (some β) →
+      ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings → β ∉ v.toBC.lifetimes)
+    {α₀ a : Lifetime} (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
+    (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀))
+    {x : String} {root r' : Value} (hmem : (BC.Binder.named x, root) ∈ Ω.bindings)
+    (Q₀ : PathElems) (hvr' : r'.VisibleAlong Q₀)
+    (hlr' : ∀ y ∈ r'.toBC.lifetimes, y ∈ (Γ.kill γs.toFinset).live)
+    (hsub : r'.toBC.lifetimes ⊆ root.toBC.lifetimes) :
+    BC.NormIdxOK (Env.hctx (hideBase Γ γs) Ω) a
+      (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ r' Q₀) := by
+  let Ξ : BC.LftCtx :=
+    { live := (Γ.kill γs.toFinset).live ∩ root.toBC.lifetimes
+      frozen := ∅
+      constraints := ∅
+      frozenLive := fun _ h => (Finset.notMem_empty _ h).elim
+      liveValid := fun _ hc => (Finset.notMem_empty _ hc).elim }
+  exact Value.alphaAt_normIdxOK_visible (Ξ := Ξ)
+    (fun y hy => by
+      obtain ⟨hyk, hyr⟩ := Finset.mem_inter.mp hy
+      exact Env.foldPass_not_normBad_of_named_kill hh hhw hup hγ_up hU_vis hα₀ hnp haα hmem hyk hyr)
+    Q₀ hvr' (fun y hy => Finset.mem_inter.mpr ⟨hlr' y hy, hsub hy⟩) BC.NormIdxOK.empty
 
 end BorrowCheck.LLBCA
 

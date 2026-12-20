@@ -223,13 +223,16 @@ theorem Env.FksViewUnseen_m99B.hiddenAny_m107B {Γ : BC.LftCtx} {Ω : Env}
 /-- **A hidden view `a ≠ α₀` lies in the anchor chain of `α₀`**, at a state with held values
     (`Env.SimInvariant.hiddenView_mem_chain_m103B` at `Ω_H`). -/
 theorem Env.SimInvariant.hiddenView_mem_chain_held_m107B {Γ : BC.LftCtx} {held : List Value}
-    {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) {π : Path} {ℓ : LoanId} {α₀ a : Lifetime}
+    {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) (hup : Ω.upConstraints = ∅)
+    {π : Path} {ℓ : LoanId} {α₀ a : Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
     (ha : a ∈ (Env.consAnonList held Ω).hidden) (hne : a ≠ α₀) :
     a ∈ Env.chain (Env.consAnonList held Ω) α₀ := by
   have hle := h.core.wellFormedAndLive.toWellFormed.viewLe_m107B hr
-  obtain ⟨b, hb, hab⟩ := Env.lftLe_hidden_chain_m103B h.hiddenWf.not_live hle rfl ha
+  have hup' : (Env.consAnonList held Ω).upConstraints = ∅ := by
+    rw [Env.upConstraints_consAnonList, hup]
+  obtain ⟨b, hb, hab⟩ := Env.lftLe_hidden_chain_m103B h.hiddenWf.not_live hup' hle rfl ha
   obtain rfl : α₀ = b := Option.some.inj hb
   rcases hab with rfl | hab
   · exact absurd rfl hne
@@ -237,7 +240,8 @@ theorem Env.SimInvariant.hiddenView_mem_chain_held_m107B {Γ : BC.LftCtx} {held 
 
 /-- **A subject of the hidden half of F′ lies in no fold hiding its view**, with held values. -/
 theorem Env.SimInvariant.hiddenView_not_insideFoldedHiding_held_m107B {Γ : BC.LftCtx}
-    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) {π : Path} {ℓ : LoanId}
+    {held : List Value} {Ω : Env} (h : Env.SimInvariant D Δ Γ held Ω) (hup : Ω.upConstraints = ∅)
+    {π : Path} {ℓ : LoanId}
     {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hr : EnvRead (Env.consAnonList held Ω) π (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
     (ha : a ∈ (Env.consAnonList held Ω).hidden) (hne : a ≠ α₀)
@@ -245,7 +249,7 @@ theorem Env.SimInvariant.hiddenView_not_insideFoldedHiding_held_m107B {Γ : BC.L
     ¬ (Env.consAnonList held Ω).InsideFoldedHiding π a := by
   rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf, hm⟩
   exact hex ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrf,
-    .inr ⟨a, hm, h.hiddenView_mem_chain_held_m107B hr ha hne⟩⟩
+    .inr ⟨a, hm, h.hiddenView_mem_chain_held_m107B hup hr ha hne⟩⟩
 
 /-! ### The `popFrame` twin -/
 
@@ -259,9 +263,10 @@ theorem Env.FksViewUnseen_m99B.outerSub_pop_m107B {Γ : BC.LftCtx} {E E' : Env}
     (hval : ∀ j : Nat, (E'.bindings[j]?).map Prod.snd = (E.bindings[j]?).map Prod.snd)
     (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
       E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
-    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors)
+    (hu : E'.upConstraints = E.upConstraints := by rfl) :
     Env.FksViewUnseen_m99B D Δ Γ E' := by
-  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA hu
   have hread : ∀ {ρ : Path} {y : Value}, EnvRead E' ρ y ↔ EnvRead E ρ y := by
     intro ρ y
     rw [EnvRead.iff_bindings, EnvRead.iff_bindings]
@@ -318,7 +323,7 @@ theorem Env.curFrame_length_le_popFrame_m107B (Ω : Env) :
 theorem Env.popFrame_outer_getElem?_m107B (Ω : Env) {j : Nat}
     (hj : Ω.popFrame.curFrame.bindings.length ≤ j) : Ω.popFrame.bindings[j]? = Ω.bindings[j]? := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es generalizing j with
       | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings]
       | cons e es ih =>
@@ -328,7 +333,7 @@ theorem Env.popFrame_outer_getElem?_m107B (Ω : Env) {j : Nat}
               cases j with
               | zero => simp [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] at hj
               | succ j =>
-                  have hj' : (Env.mk es).popFrame.curFrame.bindings.length ≤ j := by
+                  have hj' : (Env.mk es U).popFrame.curFrame.bindings.length ≤ j := by
                     simpa [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] using hj
                   simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using ih hj'
 
@@ -349,7 +354,8 @@ theorem Env.consAnonList_popFrame_m107B (held : List Value) (Ω : Env) :
   | nil => rfl
   | cons w held ih =>
       change Env.consAnon w (Env.consAnonList held Ω.popFrame) =
-        ⟨Env.popFrameElems (.binding .anon w :: (Env.consAnonList held Ω).elems)⟩
+        ⟨Env.popFrameElems (.binding .anon w :: (Env.consAnonList held Ω).elems),
+          (Env.consAnonList held Ω).upConstraints⟩
       rw [ih]
       rfl
 

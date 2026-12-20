@@ -19,35 +19,35 @@ namespace BorrowCheck.LLBCA.Call
 theorem popFrame_values (Ω : Env) :
     Ω.popFrame.bindings.map Prod.snd = Ω.bindings.map Prod.snd := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
           cases e with
           | frame => rfl
           | binding b v =>
-              change v :: (Env.mk es).popFrame.bindings.map Prod.snd =
-                v :: (Env.mk es).bindings.map Prod.snd
+              change v :: (Env.mk es U).popFrame.bindings.map Prod.snd =
+                v :: (Env.mk es U).bindings.map Prod.snd
               exact congrArg (List.cons v) ih
 
 theorem popFrame_image (Ω : Env) : Ω.popFrame.toBC = Ω.outFrames.toBC := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => rfl
       | cons e es ih =>
           cases e with
           | frame => rfl
           | binding b v =>
-              change (Env.consAnon v (Env.mk es).popFrame).toBC =
-                (Env.mk es).outFrames.toBC
+              change (Env.consAnon v (Env.mk es U).popFrame).toBC =
+                (Env.mk es U).outFrames.toBC
               simpa only [Env.toBC, Env.curFrame_consAnon, Env.bindings_consAnon,
                 bindingsToBC, List.filterMap_cons] using ih
 
 theorem popFrame_outer_subset (Ω : Env) :
     Ω.popFrame.outFrames.bindings ⊆ Ω.outFrames.bindings := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => simp [Env.popFrame, Env.popFrameElems, Env.outFrames, Env.bindings]
       | cons e es ih =>
@@ -63,7 +63,7 @@ theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     (hdrop : Env.AnonDroppable D Δ Γ Ω) :
     Env.AnonDroppable D Δ Γ Ω.popFrame := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil =>
           intro b v hm hb
@@ -76,20 +76,20 @@ theorem popFrame_droppable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
           | binding b₀ v₀ =>
               have hv₀ : Forgettable D Δ Γ ∅ false v₀ :=
                 hcur (b₀, v₀) (by simp [Env.curFrame, Env.bindings])
-              have hc : ∀ p ∈ (Env.mk es).curFrame.bindings,
+              have hc : ∀ p ∈ (Env.mk es U).curFrame.bindings,
                   Forgettable D Δ Γ ∅ false p.2 := by
                 intro p hp
                 apply hcur p
-                change p ∈ (b₀, v₀) :: (Env.mk es).curFrame.bindings
+                change p ∈ (b₀, v₀) :: (Env.mk es U).curFrame.bindings
                 exact List.mem_cons_of_mem _ hp
-              have hd : Env.AnonDroppable D Δ Γ (Env.mk es) := by
+              have hd : Env.AnonDroppable D Δ Γ (Env.mk es U) := by
                 intro b v hm hb
                 apply hdrop ?_ hb
-                change (b, v) ∈ (b₀, v₀) :: (Env.mk es).bindings
+                change (b, v) ∈ (b₀, v₀) :: (Env.mk es U).bindings
                 exact List.mem_cons_of_mem _ hm
-              have ht : Env.AnonDroppable D Δ Γ (Env.mk es).popFrame := ih hc hd
+              have ht : Env.AnonDroppable D Δ Γ (Env.mk es U).popFrame := ih hc hd
               intro b v hm hb
-              change (b, v) ∈ (.anon, v₀) :: (Env.mk es).popFrame.bindings at hm
+              change (b, v) ∈ (.anon, v₀) :: (Env.mk es U).popFrame.bindings at hm
               rcases List.mem_cons.mp hm with heq | hm
               · cases heq
                 exact hv₀
@@ -127,7 +127,7 @@ private theorem popFrame_named_mem {Ω : Env} {x : String} {v : Value}
     (h : (BC.Binder.named x, v) ∈ Ω.popFrame.bindings) :
     (BC.Binder.named x, v) ∈ Ω.bindings := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at h
       | cons e es ih =>
@@ -145,7 +145,7 @@ private theorem popFrame_getElem?_outside {Ω : Env} {i : Nat} {p : Binder × Va
     (hi : Ω.curFrame.bindings.length ≤ i) (h : Ω.bindings[i]? = some p) :
     Ω.popFrame.bindings[i]? = some p := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es generalizing i with
       | nil => simp [Env.bindings] at h
       | cons e es ih =>
@@ -156,9 +156,9 @@ private theorem popFrame_getElem?_outside {Ω : Env} {i : Nat} {p : Binder × Va
               cases i with
               | zero => simp [Env.curFrame, Env.bindings] at hi
               | succ i =>
-                  have hi' : (Env.mk es).curFrame.bindings.length ≤ i := by
+                  have hi' : (Env.mk es U).curFrame.bindings.length ≤ i := by
                     simpa [Env.curFrame, Env.bindings] using hi
-                  have h' : (Env.mk es).bindings[i]? = some p := by
+                  have h' : (Env.mk es U).bindings[i]? = some p := by
                     simpa [Env.bindings] using h
                   simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using ih hi' h'
 
@@ -168,7 +168,7 @@ private theorem popFrame_named_getElem? {Ω : Env} {i : Nat} {x : String} {v : V
     (h : Ω.popFrame.bindings[i]? = some (BC.Binder.named x, v)) :
     Ω.bindings[i]? = some (BC.Binder.named x, v) := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es generalizing i with
       | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at h
       | cons e es ih =>
@@ -179,7 +179,7 @@ private theorem popFrame_named_getElem? {Ω : Env} {i : Nat} {x : String} {v : V
               cases i with
               | zero => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at h
               | succ i =>
-                  have h' : (Env.mk es).popFrame.bindings[i]? = some (BC.Binder.named x, v) := by
+                  have h' : (Env.mk es U).popFrame.bindings[i]? = some (BC.Binder.named x, v) := by
                     simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using h
                   simpa [Env.bindings] using ih h'
 
@@ -187,7 +187,7 @@ private theorem popFrame_named_getElem? {Ω : Env} {i : Nat} {x : String} {v : V
 private theorem curFrame_length_le_popFrame (Ω : Env) :
     Ω.curFrame.bindings.length ≤ Ω.popFrame.curFrame.bindings.length := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
       | nil => simp [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings]
       | cons e es ih =>
@@ -201,7 +201,7 @@ private theorem curFrame_length_le_popFrame (Ω : Env) :
 private theorem popFrame_outer_getElem? (Ω : Env) {j : Nat}
     (hj : Ω.popFrame.curFrame.bindings.length ≤ j) : Ω.popFrame.bindings[j]? = Ω.bindings[j]? := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es generalizing j with
       | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings]
       | cons e es ih =>
@@ -211,7 +211,7 @@ private theorem popFrame_outer_getElem? (Ω : Env) {j : Nat}
               cases j with
               | zero => simp [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] at hj
               | succ j =>
-                  have hj' : (Env.mk es).popFrame.curFrame.bindings.length ≤ j := by
+                  have hj' : (Env.mk es U).popFrame.curFrame.bindings.length ≤ j := by
                     simpa [Env.curFrame, Env.popFrame, Env.popFrameElems, Env.bindings] using hj
                   simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using ih hj'
 
@@ -222,9 +222,10 @@ theorem Env.OuterProtKillForms.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     {E E' : Env} (h : Env.OuterProtKillForms D Δ Γ E)
     (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
       E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
-    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors)
+    (hU : E'.upConstraints = E.upConstraints := by rfl) :
     Env.OuterProtKillForms D Δ Γ E' := by
-  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA hU
   have hP : Env.prot Γ E' = Env.prot Γ E := Env.prot_congr_perm rfl hA
   have hF : Env.frz Γ E' = Env.frz Γ E := by
     unfold Env.frz
@@ -253,31 +254,27 @@ theorem Env.OuterProtKillFormsH_m281I.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarC
     {Γ : BC.LftCtx} {E E' : Env} (h : Env.OuterProtKillFormsH_m281I D Δ Γ E)
     (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
       E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
-    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors)
+    (hU : E'.upConstraints = E.upConstraints := by rfl) :
     Env.OuterProtKillFormsH_m281I D Δ Γ E' := by
-  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA hU
   have hP : Env.prot Γ E' = Env.prot Γ E := Env.prot_congr_perm rfl hA
   have hF : Env.frz Γ E' = Env.frz Γ E := by
     unfold Env.frz
     exact Finset.Subset.antisymm
       (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mp hp)
       (Env.reach_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hvis hh hp hnf ha hne
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr ho hvis ha hp hnf hne
   obtain ⟨hle, hb⟩ := hs _ ho
   have hread : ∀ {ρ : Path} {y : Value}, ρ.pos = π_b.pos → (EnvRead E' ρ y ↔ EnvRead E ρ y) :=
     fun hρ => by rw [EnvRead.iff_bindings, EnvRead.iff_bindings, hρ, hb]
   rw [hK]
   rw [hP] at hp
   rw [hF] at hnf
-  refine h π_b ℓ α₀ a τ_p_0 τ_p w ((hread rfl).mp hr) ?_ hle ?_
-    (List.mem_toFinset.mpr ((hH α₀).mp (List.mem_toFinset.mp hh))) hp hnf
-    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hne
-  · rintro ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs, hrQ, hm⟩
-    refine hfold ⟨π_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hpos, hprojs,
-      (hread hpos).mpr hrQ, ?_⟩
-    rwa [Env.chain_congr_perm hH hA α₀]
-  · rintro ⟨x, v, hv, hvv⟩
-    exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
+  refine h π_b ℓ α₀ a τ_p_0 τ_p w ((hread rfl).mp hr) hle ?_
+    (List.mem_toFinset.mpr ((hH a).mp (List.mem_toFinset.mp ha))) hp hnf hne
+  rintro ⟨x, v, hv, hvv⟩
+  exact hvis ⟨x, v, by rw [hb]; exact hv, hvv⟩
 
 /-- **The gate G₂ across a step whose outer positions are outer positions of the source with the
     same bindings** (round m9). -/
@@ -285,9 +282,10 @@ theorem Env.FksViewKillProt.outerSub_pop {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     {E E' : Env} (h : Env.FksViewKillProt D Δ Γ E)
     (hs : ∀ j, E'.curFrame.bindings.length ≤ j →
       E.curFrame.bindings.length ≤ j ∧ E'.bindings[j]? = E.bindings[j]?)
-    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    (hH : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (hA : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors)
+    (hU : E'.upConstraints = E.upConstraints := by rfl) :
     Env.FksViewKillProt D Δ Γ E' := by
-  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ E' = Env.hctx Γ E := Env.hctx_congr hH hA hU
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hvis ho hh ha hf
   obtain ⟨hle, hb⟩ := hs _ ho
   have hread : EnvRead E' π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) ↔
@@ -306,7 +304,8 @@ private theorem consAnonList_popFrame (held : List Value) (Ω : Env) :
   | nil => rfl
   | cons w held ih =>
       change Env.consAnon w (Env.consAnonList held Ω.popFrame) =
-        ⟨Env.popFrameElems (.binding .anon w :: (Env.consAnonList held Ω).elems)⟩
+        ⟨Env.popFrameElems (.binding .anon w :: (Env.consAnonList held Ω).elems),
+          (Env.consAnonList held Ω).upConstraints⟩
       rw [ih]
       rfl
 
@@ -456,7 +455,8 @@ theorem chain_outFrames_sub_popFrame (Ω : Env) (α₀ : Lifetime) :
 private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hv : Ω'.bindings.map Prod.snd = Ω.bindings.map Prod.snd)
-    (hw : Env.WellFormedAndLive D Δ Γ Ω) :
+    (hw : Env.WellFormedAndLive D Δ Γ Ω)
+    (hU : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
   have back {π : Path} {v : Value} (hr : EnvRead Ω' π v) : EnvRead Ω π v :=
     (read_of_values_eq hv).mp hr
@@ -471,7 +471,7 @@ private theorem wellFormed_of_values_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨q, hq, he.symm⟩
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
     id (Env.hctx_congr (fun _ => by rw [hidden_of_values_eq hv])
-      (fun _ => by rw [anchors_of_values_eq hv]))
+      (fun _ => by rw [anchors_of_values_eq hv]) hU)
   have hhid : Ω'.hidden = Ω.hidden := hidden_of_values_eq hv
   refine {
     declsWf := hw.declsWf
@@ -603,7 +603,7 @@ theorem popFrame_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hhid := hidden_of_values_eq hv
   have hanc := anchors_of_values_eq hv
   have hW : Env.hctx Γ (Env.consAnonList held Ω.popFrame) = Env.hctx Γ (Env.consAnonList held Ω) :=
-    Env.hctx_congr (fun _ => by rw [hhid]) (fun _ => by rw [hanc])
+    Env.hctx_congr (fun _ => by rw [hhid]) (fun _ => by rw [hanc]) (by simp)
   have hfrz : Env.frz Γ (Env.consAnonList held Ω.popFrame) =
       Env.frz Γ (Env.consAnonList held Ω) := by
     unfold Env.frz
@@ -623,6 +623,138 @@ theorem popFrame_e2_family {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   intro π_b ℓ α₀ τ_p_0 τ_p w hr hx ho
   rw [hW, hfrz]
   exact h.deadFormsOuter π_b ℓ α₀ τ_p_0 τ_p w ((read_of_values_eq hv).mp hr) (hIF hx) (hout ho)
+
+private theorem popFrame_named_getElem_le? (Ω : Env) {i : Nat} {x : String} {v : Value}
+    (hg : Ω.popFrame.bindings[i]? = some (.named x, v)) :
+    Ω.curFrame.bindings.length ≤ i ∧ Ω.bindings[i]? = some (.named x, v) := by
+  cases Ω with
+  | mk es U =>
+      induction es generalizing i with
+      | nil => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at hg
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              refine ⟨Nat.zero_le i, ?_⟩
+              simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using hg
+          | binding b w =>
+              cases i with
+              | zero => simp [Env.popFrame, Env.popFrameElems, Env.bindings] at hg
+              | succ j =>
+                  have hg' : (Env.mk es U).popFrame.bindings[j]? = some (.named x, v) := by
+                    simpa [Env.popFrame, Env.popFrameElems, Env.bindings] using hg
+                  obtain ⟨hle, hbg⟩ := ih hg'
+                  refine ⟨?_, ?_⟩
+                  · change (Env.mk es U).curFrame.bindings.length + 1 ≤ j + 1
+                    omega
+                  · simpa [Env.bindings] using hbg
+
+private theorem foldedSpineAlong_of_pinnableAlong_mb {Γ : BC.LftCtx} {H : Lifetime → Prop}
+    {ℓ : LoanId} {α₀ b : Lifetime} {τ_p_0 τ_p : BC.Ty} {u : Value} (hnf : b ∉ Γ.frozen) :
+    ∀ {v : Value} {P : PathElems},
+      Read v P (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p u) →
+      v.PinnableAlong H P →
+      (∀ Q name w, Read v Q (.var name w) → w.Frozen Γ) →
+      v.FoldedSpineAlong P
+  | _, [], _, _, _ => trivial
+  | v, e :: P', hr, hp, hvar => by
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have hp_c : c.PinnableAlong H P' := fun Q₁ e' Q₂ y hQ hrQ =>
+        hp (e :: Q₁) e' Q₂ y (by rw [hQ]; rfl) (Read.cons_iff.mpr ⟨c, hc, hrQ⟩)
+      have hvar_c : ∀ Q name w, Read c Q (.var name w) → w.Frozen Γ := fun Q name w hQ =>
+        hvar (e :: Q) name w (Read.cons_iff.mpr ⟨c, hc, hQ⟩)
+      have ih := foldedSpineAlong_of_pinnableAlong_mb hnf hrc hp_c hvar_c
+      cases v with
+      | box w =>
+          cases e with
+          | deref =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | mutBorrow _ _ _ _ _ w =>
+          cases e with
+          | deref =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | tuple vs =>
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              exact ⟨c, hc, ih⟩
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+      | adt _ _ _ _ _ vs _ _ _ =>
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              exact ⟨c, hc, ih⟩
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+      | variants _ _ _ vs _ =>
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              exact ⟨c, hc, ih⟩
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+      | fakeMutLoan _ w =>
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | shrLoan _ _ _ w =>
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | resLoan res _ _ _ _ w _ _ _ _ _ =>
+          cases res with
+          | false => exact (hp [] e P' _ rfl (.base rfl rfl) trivial).elim
+          | true =>
+              cases e with
+              | loan =>
+                  simp only [Value.childAt, Option.some.injEq] at hc
+                  subst hc
+                  exact ih
+              | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | activatedResLoan _ _ _ _ _ w =>
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | activatedResBorrow _ _ _ _ w =>
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | ifThenElse _ _ w _ _ =>
+          cases e with
+          | ifThenElse =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              exact ih
+          | var | deref | loan | cycle | bot | field _ => simp [Value.childAt] at hc
+      | var name w =>
+          cases e with
+          | var =>
+              simp only [Value.childAt, Option.some.injEq] at hc
+              subst hc
+              have hfz := Value.Frozen.read (hvar [] name w (.base rfl rfl)) hrc
+              exact (hnf hfz.2.1).elim
+          | deref | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      | bot | deadMutBorrow | deadShrBorrow | pinnedMutBorrow
+      | cyclicMutBorrow | cyclicResLoan | virtualMutLoan =>
+          exact (hp [] e P' _ rfl (.base rfl rfl) trivial).elim
+      | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow
+      | cyclicResBorrow | fnPtr =>
+          simp [Value.childAt] at hc
 
 /-- Held values stay outside the exiting frame's droppability obligation,
 while their links participate in the full invariant and counted acyclicity. -/
@@ -646,16 +778,18 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       ∃ π₀, EnvRead (Env.consAnonList held Ω) π₀ v ∧ rootPath id π₀ = π := by
     intro π v hn hr
     exact ⟨π, (read_of_values_eq hv).mp hr, rfl⟩
-  have hw' := wellFormed_of_values_eq hv h.core.wellFormedAndLive
+  have hU : (Env.consAnonList held Ω.popFrame).upConstraints =
+      (Env.consAnonList held Ω).upConstraints := by simp
+  have hw' := wellFormed_of_values_eq hv h.core.wellFormedAndLive hU
   have hcl' : (Env.consAnonList held Ω.popFrame).ClosedCycles :=
     closedCycles_relocate id h.closedCycles hfw hbw
   have hhid := hidden_of_values_eq hv
   have hW : Env.hctx Γ (Env.consAnonList held Ω.popFrame) = Env.hctx Γ (Env.consAnonList held Ω) :=
     id (Env.hctx_congr (fun _ => by rw [hhid])
-      (fun _ => by rw [anchors_of_values_eq hv]))
+      (fun _ => by rw [anchors_of_values_eq hv]) hU)
   have hnamed : ∀ x v, (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω.popFrame).bindings →
       (BC.Binder.named x, v) ∈ (Env.consAnonList held Ω).bindings := by
-    clear h hv hfw hbw hw' hcl' hhid hc hW
+    clear h hv hfw hbw hw' hcl' hhid hc hW hU
     intro x v hm
     induction held with
     | nil => exact popFrame_named_mem hm
@@ -799,8 +933,9 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           exact ⟨x, v, popFrame_named_getElem? (consAnonList_popFrame held Ω ▸ hget), hrv⟩
         · refine .inr (.inr ⟨by rw [← hhid]; exact hh, .inr ?_⟩)
           exact hl.of_bindings fun i hi => Env.consAnonList_bindings_getElem?_held hi
-    · intro π ℓ α₀ α τ_p_0 τ_p w hr hnv ho hh
-      refine ⟨π, w, (read_of_values_eq hv).mp hr, rfl, hnvO ho hnv, ?_, by rwa [← hhid]⟩
+    · intro π ℓ α₀ α τ_p_0 τ_p w hr hnv ho hh hαh
+      refine ⟨π, w, (read_of_values_eq hv).mp hr, rfl, hnvO ho hnv, ?_, by rwa [← hhid],
+        by rwa [← hhid]⟩
       rw [consAnonList_popFrame] at ho
       exact (curFrame_length_le_popFrame _).trans ho
   have hvf : Env.VarPayloadsFrozen Γ (Env.consAnonList held Ω.popFrame) :=
@@ -811,7 +946,7 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     h.hiddenPinned2.of_named (fun x v hm => .inl (hnamed x v hm)) (fun a ha => by rwa [hhid] at ha)
       (fun a ha => by rwa [hhid]) (fun p hp => by rwa [anchors_of_values_eq hv]) subset_rfl
   have hkT : Env.SimKitB D Δ Γ (Env.consAnonList held Ω.popFrame) :=
-    h.kitB.of_values_eq hv (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv])
+    h.kitB.of_values_eq hv (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv]) hU
   have hpre : Env.SimInvariant.PreFlip D Δ Γ held Ω.popFrame := by
     refine ⟨⟨hw', by
         simp only [hW]
@@ -824,18 +959,19 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         rw [Env.outFrames_consAnonList] at hq ⊢
         exact popFrame_outer_subset Ω hq) (fun a => by rw [hhid])
         (id (Env.hctx_congr (fun _ => by rw [hhid])
-          (fun _ => by rw [anchors_of_values_eq hv]))),
+          (fun _ => by rw [anchors_of_values_eq hv]) hU)),
       h.anchorsContained.of_subset (fun a => by rw [hhid])
         (fun p hp => by rw [anchors_of_values_eq hv]; exact hp) hvals,
         hp2T,
         h.anchorsAcyclic.of_anchors fun p hp => by rwa [anchors_of_values_eq hv] at hp,
-        Env.FrozenKillSteps2W.ofReal hfks2⟩
+        Env.FrozenKillSteps2W.ofReal hfks2,
+        by rw [consAnonList_popFrame]; exact h.upWf.popFrame⟩
     exact (h.core.outerFrozen.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toOuterFrozen
       (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
-        (fun _ => by rw [anchors_of_values_eq hv])))
+        (fun _ => by rw [anchors_of_values_eq hv]) hU))
     exact (h.core.outerAnch.stored.consAnonList (fun q hq => popFrame_outer_subset Ω hq)).toStored
       (Env.hctx_frozen_le_of_eq (Env.hctx_congr (fun _ => by rw [hhid])
-        (fun _ => by rw [anchors_of_values_eq hv])))
+        (fun _ => by rw [anchors_of_values_eq hv]) hU))
   exact hpre.toSimBO_m90I hvf hkT (popFrame_e2_family h hkT)
     (h.hiddenWfHeld.of_hidden (fun a ha => hhid ▸ ha) fun v hv _ ha => ⟨v, hv, ha⟩)
     (loansLandedOuter_popFrame_m90I h.loansLandedOuter)
@@ -848,16 +984,16 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         rw [consAnonList_popFrame] at hj ⊢
         exact ⟨(curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩
       exact ⟨Env.OuterProtKillForms.outerSub_pop h.outerProtKillForms hs (fun a => by rw [hhid])
-          (fun p => by rw [anchors_of_values_eq hv]),
+          (fun p => by rw [anchors_of_values_eq hv]) hU,
         Env.FksViewKillProt.outerSub_pop h.fksViewKillProt hs (fun a => by rw [hhid])
-          (fun p => by rw [anchors_of_values_eq hv]),
+          (fun p => by rw [anchors_of_values_eq hv]) hU,
         Env.OuterProtKillFormsH_m281I.outerSub_pop h.outerProtKillFormsH hs
-          (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv])⟩)
+          (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv]) hU⟩)
     /- `fks_view_hid` (round m114D): every value stays at its position; the callee's bindings
        turning anonymous is harmless (a subject's view is hidden, so it is never visible) -/
     (hfva := Env.FksViewHidUnprot_m112D.of_values_m114D h.core.wellFormedAndLive h.hiddenWf
       h.fksViewHidUnprot (fun j => by rw [← List.getElem?_map, ← List.getElem?_map, hv])
-      (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv]))
+      (fun a => by rw [hhid]) (fun p => by rw [anchors_of_values_eq hv]) hU)
     /- round m248B: `outer_unexposed` across the pop (the region outside the current frame only
        shrinks; values and anchor pairs kept) -/
     (hou := h.outerUnexposed.of_outerSub_m248B
@@ -872,7 +1008,8 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       (fun j hj => by
         rw [consAnonList_popFrame] at hj ⊢
         exact ⟨j, (curFrame_length_le_popFrame _).trans hj, popFrame_outer_getElem? _ hj⟩)
-      subset_rfl (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid])
+      subset_rfl (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [anchors_of_values_eq hv]))
+      (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid])
         (fun p => by rw [anchors_of_values_eq hv])))
     /- round m367B: `outer_mb_syn` across the pop (likewise; `frz` kept with the anchor pairs) -/
     /- round m418B: `rb_hidden_eq` across the pop (every value stays at its position, the hidden
@@ -887,6 +1024,39 @@ theorem popFrame_invariant_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       subset_rfl (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [anchors_of_values_eq hv]))
       (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid])
         (fun p => by rw [anchors_of_values_eq hv])))
+    (hpin2V := by
+      intro π ℓ α₀ b τ_p_0 τ_p w hr _ hpin hb
+      by_contra hnp
+      obtain ⟨x, root, hget, hpa⟩ := hpin
+      rw [consAnonList_popFrame] at hget
+      obtain ⟨hle, hget₀⟩ := popFrame_named_getElem_le? (Env.consAnonList held Ω) hget
+      have hr₀ := (read_of_values_eq hv).mp hr
+      have hroot : Read root π.projs (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := by
+        cases hr₀ with
+        | base hl hrd =>
+            simp only [Env.lookup, hget₀, Option.map_some, Option.some.injEq] at hl
+            cases hl
+            exact hrd
+      have hb₀ : b ∈ (Env.consAnonList held Ω).hidden := hhid ▸ hb
+      have hnfz : b ∉ Γ.frozen := fun hfz => h.hiddenWf.not_live b hb₀ (Γ.frozenLive hfz)
+      have hnfrz : b ∉ Env.frz Γ (Env.consAnonList held Ω) := fun hfrz =>
+        hnp (hP.symm ▸ Env.frz_subset_prot _ _ hfrz)
+      have hsp : root.FoldedSpineAlong π.projs :=
+        foldedSpineAlong_of_pinnableAlong_mb hnfz hroot hpa fun Q name u hQ =>
+          h.varFrozen (BC.Binder.named x, root) (List.mem_of_getElem? hget₀) hQ
+      rcases (h.outerMbSyn π.pos x root π.projs ℓ α₀ (some b) τ_p_0 τ_p w hle hget₀ hroot).2
+          b rfl hnfz hnfrz with hns | hfc
+      · exact hns hsp
+      · obtain ⟨P₁, e, P₂, T, n, hdr, τs, vs, ηs, ζ, φ, hPe, hrP₁, hmem⟩ := hfc
+        have hch : (Env.consAnonList held Ω.popFrame).chain b =
+            (Env.consAnonList held Ω).chain b :=
+          Env.chain_congr_perm (fun _ => by rw [hhid]) (fun _ => by rw [anchors_of_values_eq hv]) b
+        refine hpa P₁ e P₂ _ hPe hrP₁ ?_
+        rcases hmem with hbh | ⟨η, hη, hηc⟩
+        · exact ⟨b, hbh, .inl rfl⟩
+        · exact ⟨η, hη, .inr (hch.symm ▸ hηc)⟩)
+    (hhpin2V := h.heldHiddenPinned2V.of_consAnonList_eq (fun _ => by rw [hhid])
+      (fun _ => by rw [anchors_of_values_eq hv]))
 
 /-- At a fixed lifetime context, popping retains the full invariant and
     counted acyclicity once the exiting frame's values are droppable. -/

@@ -549,11 +549,15 @@ theorem fold_pass_wrapV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A 
     Write.resKept_of_kept hwAll hrAll fun r hr' => by simpa [Value.resFalseLoans] using hr'
   have hf := Env.RetargetFacts.updateCur hhw hinv.outerRevealedCovered hget hcur hb hhid
     (hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)) hres
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.virtualMutLoan ρ ρ N τ_N []) (Ω.update i out) :=
+    .base hl hwAll rfl
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
-  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.virtualMutLoan ρ ρ N τ_N []) (Ω.update i out) :=
-    .base hl hwAll rfl
+      (hpin2V := (show Env.CurHiddenPinned2V Γ₀ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).writeBlocker hew
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+        (fun a => by rw [hhid]) (fun p => by rw [hanc]))
   have hdvp' := hdvp.write_noVisibleBelow hew
     (fun e S h => by
       cases e with

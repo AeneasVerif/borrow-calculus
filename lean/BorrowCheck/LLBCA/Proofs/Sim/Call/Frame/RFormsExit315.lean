@@ -329,10 +329,10 @@ theorem Env.RFormsGE_m315B.exitCascade_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
   induction hch with
   | refl => exact h
   | @tail Ω₂ Ω₃ hch' hs ih =>
-      obtain ⟨-, hcm, hpm⟩ := Env.exitCascade_pos hch' hcore hpre
+      obtain ⟨hpos₂, hcm, hpm⟩ := Env.exitCascade_pos hch' hcore hpre
       obtain ⟨hhid₂, hanc₂⟩ := Env.exitCascade_hidAnc_m315B hch' hcore hpre
       have hctx : Env.hctx Γ Ω₂ = Env.hctx Γ Ω :=
-        Env.hctx_congr (fun x => by rw [hhid₂]) fun p => by rw [hanc₂]
+        Env.hctx_congr (fun x => by rw [hhid₂]) (fun p => by rw [hanc₂]) hpos₂.upEq
       have ih' : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω₂) Ω₂ := by rw [hctx]; exact ih
       have h₃ := ih'.cascadeStep_m315B (Env.exitCascade_tuN_m243A hch' _ _ hU)
         (fun x hx => by rw [hhid₂]; exact hSh x hx) hcm hpm hs

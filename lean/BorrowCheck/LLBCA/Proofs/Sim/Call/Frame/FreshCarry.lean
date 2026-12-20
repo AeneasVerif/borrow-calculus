@@ -29,7 +29,8 @@ theorem Env.KillCarry.addLive {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → F
   have hfreshTH : (Env.hctx Γ.thaw Ω).fresh α := Env.hctx_fresh hfreshT hαX hanch
   have hthaw : (Γ.addLive α).thaw = Γ.thaw.addLive α := rfl
   have hcomm : Env.hctx (Γ.thaw.addLive α) Ω = (Env.hctx Γ.thaw Ω).addLive α :=
-    Env.hctx_addLive hanch
+    Env.hctx_addLive hanch fun c hc he =>
+      hfresh.1 (he ▸ ((show Env.UpWf Γ Ω by simpa only [Env.consAnonList_nil] using hinv.upWf).1 c hc).2)
   have hnot : ∀ {τ : BC.Ty}, BC.Ty.ValidLifetimes (Γ.extend Ω.hidden []) τ →
       α ∉ τ.lifetimes :=
     fun hτ => BC.Ty.ValidLifetimes.not_mem_lifetimes hfreshH hτ
@@ -116,6 +117,7 @@ theorem Env.KillCarry.of_lftCtxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
       have hX : ∀ x ∈ Ω.hidden, x ∉ Γ₁.live := by
         simpa only [Env.consAnonList_nil] using hi₁.hiddenWf.not_live
       refine Env.KillCarry.of_ctxLe ⟨fun c hc => hle₁.2.2 _ _ (.assum hc), fun x hx => ?_⟩ hX hX'
+        (fun c _ h => hle₁.1 _ h)
       refine .dead rfl fun hl => hx ?_
       rcases hcov x hl with h | h
       · exact h
@@ -128,7 +130,10 @@ theorem Env.KillCarry.of_lftCtxLe {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
             fun he => hz.2 (he ▸ (Γ₁.liveValid c hc).2)⟩⟩
         have hzX : z ∉ Ω.hidden := fun hm => hX' z hm hz.1
         refine (Env.KillCarry.addLive hi₁ hfresh hzX).trans
-          (ih _ (hi₁.addLive hfresh hzX) ⟨fun x hx => ?_, hle₁.2.1,
+          (ih _ (hi₁.addLive hfresh hzX fun c hc he =>
+            hfresh.1 (he ▸ ((show Env.UpWf Γ₁ Ω by
+              simpa only [Env.consAnonList_nil] using hi₁.upWf).1 c hc).2))
+            ⟨fun x hx => ?_, hle₁.2.1,
             fun a b hab => hle₁.2.2 a b ((BC.Ctx.Le.addLive_rev z).lftLe hab)⟩ fun x hx => ?_)
         · rcases Finset.mem_insert.mp hx with rfl | hx
           · exact hz.1

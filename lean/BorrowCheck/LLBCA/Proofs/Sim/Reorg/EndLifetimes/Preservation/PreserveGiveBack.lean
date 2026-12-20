@@ -777,7 +777,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead_of {Δ : TyVarCtx}
         (by rw [BC.LftCtx.killSet_empty]; exact hlinks) hwf₂.borrowUnique
         (by rw [BC.LftCtx.killSet_empty]; exact hinv.pinnedLinks.at_hctx)
       rw [BC.LftCtx.killSet_empty, ← hctx] at h
-      exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic⟩,
+      exact h.toPinnedLinks_hctx, hstep.anchorsAcyclicW hinv.anchorsAcyclic, hstep.upWfPair hinv.upWf⟩,
     hnosb₂⟩
 
 /-- A give-back (`ReorgEnd-MutableBorrow-Kill`) preserves the phase invariant. As every

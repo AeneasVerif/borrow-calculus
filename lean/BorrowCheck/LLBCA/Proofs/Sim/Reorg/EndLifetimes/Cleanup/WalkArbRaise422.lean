@@ -125,33 +125,38 @@ theorem Value.RaiseDR_m385I.arbLeaf_of_m428B {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
 theorem Env.WalkGate.cur_m431B {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat}
     {root : Value} {Q : PathElems} {α₀ : Lifetime} {α : Option Lifetime}
     (hi : i < Ω.curFrame.bindings.length) (h : Env.WalkGate D Γ Tr Ω i root Q α₀ α) :
-    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨ (α = none ∧ α₀ ∈ Ω.hidden) := by
+    α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∨ (α = none ∧ α₀ ∈ Ω.hidden) ∨
+      (∃ a, α = some a ∧ a ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) := by
   have hoff : ∀ d, Ω.curFrame.bindings.length ≤ Call.Env.outOffset (d + 1) Ω := fun d => by
     simp only [Call.Env.outOffset]
     omega
-  rcases h with ⟨hge, -⟩ | ⟨d, hd, -⟩ | h | ⟨hge, -⟩ | h
+  rcases h with ⟨hge, -⟩ | ⟨d, hd, -⟩ | ⟨h, -⟩ | ⟨hge, -⟩ | h | ⟨a, hα, ha, -⟩
   · exact absurd hge (by omega)
   · exact absurd (le_trans (hoff d) hd) (by omega)
   · rcases h with h | ⟨ho, -⟩
     · exact .inl h
     · exact absurd ho (by simp only [Env.OutsideCurFrame]; omega)
   · exact absurd hge (by omega)
-  · exact .inr h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨a, hα, ha⟩)
 
 /-- **The crossing fact at a current-frame binding when no crossed borrow has a hidden initial
-    lifetime** (the walk gate selects only hidden initial lifetimes there,
+    or view lifetime** (the walk gate selects only hidden initial/view lifetimes there,
     `Env.WalkGate.cur_m431B`). -/
 theorem Value.WalkCrossTracked.of_notHidden_m428B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω : Env} {i : Nat} {root : Value} {Q : PathElems}
     {K K' : Value} {P : PathElems} (hcur : i < Ω.curFrame.bindings.length)
     (hnh : ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
       (τ_p_0 τ_p : BC.Ty) (w : Value), P = P₁ ++ .deref :: P₂ →
-      Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Ω.hidden) :
+      Read K P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      α₀ ∉ Ω.hidden ∧ ∀ a, α = some a → a ∉ Ω.hidden) :
     Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q) K K' P := by
   intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ _ hS
-  rcases Env.WalkGate.cur_m431B hcur hS with h | ⟨-, h⟩
-  · exact absurd (List.mem_toFinset.mp (Finset.mem_sdiff.mp h).1) (hnh P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁)
-  · exact absurd h (hnh P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁)
+  have hnh' := hnh P₁ P₂ ℓ α₀ α τ_p_0 τ_p w hP h₁
+  rcases Env.WalkGate.cur_m431B hcur hS with h | ⟨-, h⟩ | ⟨a, rfl, ha⟩
+  · exact absurd (List.mem_toFinset.mp (Finset.mem_sdiff.mp h).1) hnh'.1
+  · exact absurd h hnh'.1
+  · exact absurd (List.mem_toFinset.mp (Finset.mem_sdiff.mp ha).1) (hnh'.2 a rfl)
 
 /-- **AR-RAISE in a fold field** (round m428B; m422I cp. 3, crates HG / HG2): at a current-frame
     binding, the fold `K` at the folded spine `Q` (header kept) holds, at the loan spine `R` of its

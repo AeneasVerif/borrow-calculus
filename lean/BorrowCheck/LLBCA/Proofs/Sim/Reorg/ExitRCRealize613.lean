@@ -105,7 +105,8 @@ theorem Env.exitRCCand_of_gates_m613B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     { get := hget, cur := hcur, pin := hpa, readK := hrK, ct := hct, child := hch, writeC := hwKe,
       writeK := hwK, subK := hsK, wfK := hwfK', toBC := hto, ct' := hct', valid := halc',
       ack := hac, res := hres, varO := (RC608.Subtype.origin hsc hvl).1, cf := hcf,
-      jleaf := hgates.jleaf, fvh := hgates.fvh, subC := ⟨_, _, hsc⟩, cov := hgates.cov },
+      jleaf := hgates.jleaf, fvh := hgates.fvh, pin2V := hgates.pin2V, subC := ⟨_, _, hsc⟩,
+      cov := hgates.cov },
     hanchG, rfl, by omega, by omega, hprog⟩
 
 
@@ -202,7 +203,14 @@ theorem Env.exitRCCand_of_norm_m617B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     cases hd
   have hgates : Env.ExitRCGates_m613B D Δ Γ Ω π.pos out Q .loan m c' :=
     { jleaf := hsolo.jleaf hlt hhid hanc
-      fvh := fun U ℓ' β₀ a σ_0 σ u' hr hh hp _ _ => hsolo.fvh U ℓ' β₀ a σ_0 σ u' hr hh hp
+      fvh := fun U ℓ' β₀ a σ_0 σ u' hr _ hcond => by
+        rcases hcond with ⟨hh, hp, _⟩ | ⟨hah, hap, _⟩
+        · exact hsolo.fvh U ℓ' β₀ a σ_0 σ u' hr hh hp
+        · exact absurd (hVN' U ℓ' β₀ (some a) σ_0 σ u' hr
+            (.inr ⟨a, rfl, List.mem_toFinset.mp hah, hap⟩)).1 (by simp)
+      pin2V := fun U ℓ' β₀ b σ_0 σ u' hr _ hb => by
+        by_contra hap
+        exact absurd (hVN' U ℓ' β₀ (some b) σ_0 σ u' hr (.inr ⟨b, rfl, hb, hap⟩)).1 (by simp)
       cov := fun U ℓ' β₀ a σ_0 σ u' hr hh hp _ _ => hsolo.cov U ℓ' β₀ a σ_0 σ u' hr hh hp }
   refine ⟨hgates, hanch c' out hwK, ?_⟩
   /- progress: forward tracking of `M` -/
@@ -211,7 +219,7 @@ theorem Env.exitRCCand_of_norm_m617B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   · have hmbW := hwAll.openMbCount_add hrAll hbot hsp.noVml
     have hmbE := RC608.openMbCount_update_add (out := out) hv.get
     exact .inr (.inl (by omega))
-  · obtain ⟨rfl, hpa'⟩ := hVN' P' ℓ α₀ μ' τ_p_0 τ_p' w' hr' hv.init_hidden hv.init_unprot
+  · obtain ⟨rfl, hpa'⟩ := hVN' P' ℓ α₀ μ' τ_p_0 τ_p' w' hr' (.inl ⟨hv.init_hidden, hv.init_unprot⟩)
     have hfull := (hsolo P' ℓ α₀ none τ_p_0 τ_p' w' hr' hv.init_hidden hv.init_unprot).2
     have hgetOut : (Ω.update π.pos out).bindings[π.pos]? = some (.named x, out) := by
       rw [Env.bindings_update Ω π.pos out hv.get]

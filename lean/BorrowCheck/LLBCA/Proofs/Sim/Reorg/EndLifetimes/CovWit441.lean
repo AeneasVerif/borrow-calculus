@@ -156,9 +156,8 @@ theorem Env.CovWit_m437A.act {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String}
 theorem Env.CrossNonSubj_m230I.prefix_m441A {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {W S : PathElems} (h : Env.CrossNonSubj_m230I Γ Ω ⟨i, W ++ S⟩) :
     Env.CrossNonSubj_m230I Γ Ω ⟨i, W⟩ := by
-  intro q S' ℓ β₀ β' σ_0 σ u₀ hq hS' hr hβ₀ hβ₀p
+  intro q S' ℓ β₀ β' σ_0 σ u₀ hq hS' hr
   refine h q (S' ++ S) ℓ β₀ β' σ_0 σ u₀ ?_ (fun he => hS' (List.append_eq_nil_iff.mp he).1) hr
-    hβ₀ hβ₀p
   obtain ⟨qp, qs⟩ := q
   have hpos : i = qp := congrArg Path.pos hq
   have hprj : W = qs ++ S' := congrArg Path.projs hq

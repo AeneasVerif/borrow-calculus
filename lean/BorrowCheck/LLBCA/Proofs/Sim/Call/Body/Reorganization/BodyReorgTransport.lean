@@ -75,6 +75,9 @@ theorem directReorg_frozen_eq {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           intro γ hγ
           exact hfixed γ (fun he => hn (he ▸ hγ))
         _ = Ξ.frozen := by simp
+  | eliminateLifetime hfr _ hΓ _ _ =>
+      subst Ξ'
+      exact Finset.erase_eq_of_notMem hfr
   | substLifetimes hinj hfixed hΓ hΩ =>
       subst Ξ'
       calc
@@ -344,6 +347,7 @@ theorem directReorg_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       intro q hq
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hq
       exact ((hw p hp).toWF.substLifetimes _).toV
+  | eliminateLifetime _ _ _ _ hΩ => subst Ω'; exact hw
   | substLifetimes hinj hfixed hΓ hΩ =>
       subst Ω'
       intro q hq

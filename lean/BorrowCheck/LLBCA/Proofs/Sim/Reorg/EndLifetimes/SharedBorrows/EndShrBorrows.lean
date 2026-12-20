@@ -78,14 +78,19 @@ noncomputable def Env.endHardShrBorrows
   ⟨Ω.elems.map fun e =>
     match e with
     | .binding b v => .binding b (v.endHardShrBorrows Γ)
-    | .frame => .frame⟩
+    | .frame => .frame,
+   Ω.upConstraints⟩
+
+@[simp] theorem Env.upConstraints_endHardShrBorrows
+    (Γ : BC.LftCtx) (Ω : Env) :
+    (Ω.endHardShrBorrows Γ).upConstraints = Ω.upConstraints := rfl
 
 @[simp] theorem Env.bindings_endHardShrBorrows
     (Γ : BC.LftCtx) (Ω : Env) :
     (Ω.endHardShrBorrows Γ).bindings =
       Ω.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Γ)) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
@@ -98,14 +103,14 @@ noncomputable def Env.endHardShrBorrows
     (Ω.endHardShrBorrows Γ).outFrames.bindings =
       Ω.outFrames.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Γ)) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame =>
               simpa [Env.endHardShrBorrows, Env.outFrames] using
-                Env.bindings_endHardShrBorrows Γ ⟨rest⟩
+                Env.bindings_endHardShrBorrows Γ ⟨rest, ∅⟩
           | binding b v => exact ih
 
 @[simp] theorem Env.curFrame_bindings_endHardShrBorrows
@@ -113,13 +118,18 @@ noncomputable def Env.endHardShrBorrows
     (Ω.endHardShrBorrows Γ).curFrame.bindings =
       Ω.curFrame.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Γ)) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => rfl
       | cons e rest ih =>
           cases e with
           | frame => rfl
-          | binding b v => simpa [Env.endHardShrBorrows] using ih
+          | binding b v =>
+              change (b, v.endHardShrBorrows Γ) ::
+                  ((Env.mk rest U).endHardShrBorrows Γ).curFrame.bindings =
+                (b, v.endHardShrBorrows Γ) ::
+                  (Env.mk rest U).curFrame.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Γ))
+              exact congrArg (List.cons _) ih
 
 mutual
 def Value.NoHardShrBorrow

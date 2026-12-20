@@ -62,8 +62,8 @@ theorem BC.SubtypeTF.nodeAdt_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
       ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
         (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
         BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-        (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.HUC_m544 Ω α₀ t →
-          BC.LftSet.Good_m536C Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Ω α₀ t₁) ∧
+        (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.HUC_m544 Γ Ω α₀ t →
+          BC.LftSet.Good_m536C Γ Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Γ Ω α₀ t₁) ∧
         BC.SubtypeTF.NodeAdtCore_m554B D Δ Γ Α₁ (.adt T αs τs) t₁
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, t, Α, hn, h => by
@@ -71,8 +71,8 @@ theorem BC.SubtypeTF.nodeAdt_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
           ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
             (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
             BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-            (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.HUC_m544 Ω α₀ t →
-              BC.LftSet.Good_m536C Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Ω α₀ t₁) ∧
+            (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.HUC_m544 Γ Ω α₀ t →
+              BC.LftSet.Good_m536C Γ Ω α₀ Α₁ ∧ BC.Ty.HUC_m544 Γ Ω α₀ t₁) ∧
             BC.SubtypeTF.NodeAdtCore_m554B D Δ Γ Α₁ (.adt T αs τs) t₁ :=
         fun hc => ⟨t, Α, fun _ hs => hs, .nil, .refl, fun hg hu => ⟨hg, hu⟩, hc⟩
       have h₀ := h
@@ -124,7 +124,7 @@ theorem BC.SubtypeTF.nodeAdt_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
           obtain ⟨t₁, Α₁, hreb, hgp, htp, hgood, hcore⟩ :=
             BC.SubtypeTF.nodeAdt_m554B Ω α₀ ok n (by simp only [BC.Ty.size] at hn; omega) h'
           refine ⟨t₁, Α₁, fun s hs => .shrLoanRight rfl rfl (hreb s hs), .shrLoan hgp, .shrLoan htp,
-            fun hg hu => hgood (hg.insert_m544 fun x hx hh => hu x ?_ hh)
+            fun hg hu => hgood (hg.insert_m544 fun x hx => hu x ?_)
               (hu.sub fun x hx => ?_), hcore⟩
           · simp only [BC.Ty.lifetimes]
             exact Finset.mem_union_left _ (BC.LftVar.mem_freeLifetimes_coe_m544 hx)
@@ -155,10 +155,10 @@ theorem BC.SubtypeTF.nodeAdt_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
 
 /-- **Subtype-Refl is impossible at a source naming a hidden unshielded lifetime** (round m554B): the
     target would be the source, and a `HUC` target's hidden lifetimes are shielded. -/
-theorem BC.Ty.HUC_m544.refl_false_m554B {Ω : Env} {α₀ η : Lifetime} {σ : BC.Ty}
-    (hu : BC.Ty.HUC_m544 Ω α₀ σ) (hη : η ∈ σ.lifetimes) (hηh : η ∈ Ω.hidden)
+theorem BC.Ty.HUC_m544.refl_false_m554B {G : BC.LftCtx} {Ω : Env} {α₀ η : Lifetime} {σ : BC.Ty}
+    (hu : BC.Ty.HUC_m544 G Ω α₀ σ) (hη : η ∈ σ.lifetimes) (hηh : η ∈ Ω.hidden)
     (hηs : ¬ Env.Shielded_m536C Ω α₀ η) : False :=
-  hηs (hu η hη hηh)
+  hηs ((hu η hη).1 hηh)
 
 end BorrowCheck.LLBCA
 

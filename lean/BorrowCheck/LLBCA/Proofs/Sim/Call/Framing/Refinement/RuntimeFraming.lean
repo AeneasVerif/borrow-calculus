@@ -255,19 +255,31 @@ decreasing_by
 theorem runtimeEnv_substLifetimes_fixed {ρ : Lifetime → Lifetime} (Ω : Env)
     (h : ∀ α ∈ Ω.fullLifetimeSet, ρ α = α) : Ω.substLifetimes ρ = Ω := by
   have hb := ((forall_support (fun p : Binder × Value => p.2.fullLifetimes)
-    _ Ω.bindings ∅).mp h).2
+    _ Ω.bindings ∅).mp (fun α hα => h α (Finset.mem_union_left _ hα))).2
+  have hu : ∀ c ∈ Ω.upConstraints, BC.LftConstraint.substLifetimes ρ c = c := by
+    intro c hc
+    have hs : ρ c.shorter = c.shorter := h c.shorter
+      (Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨c, hc, Finset.mem_insert_self _ _⟩))
+    have hl : ρ c.longer = c.longer := h c.longer
+      (Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨c, hc,
+        Finset.mem_insert_of_mem (Finset.mem_singleton_self _)⟩))
+    cases c
+    simp only [BC.LftConstraint.substLifetimes, hs, hl]
   cases Ω with
-  | mk es =>
-      apply congrArg Env.mk
-      apply map_fixed
-      intro e he
-      cases e with
-      | frame => rfl
-      | binding b v =>
-          have hm : (b, v) ∈ (Env.mk es).bindings := by
-            simp only [Env.bindings]
-            exact List.mem_filterMap.mpr ⟨.binding b v, he, rfl⟩
-          exact congrArg (EnvElem.binding b) (runtimeValue_substLifetimes_fixed v (hb _ hm))
+  | mk es U =>
+      apply congrArg₂ Env.mk
+      · apply map_fixed
+        intro e he
+        cases e with
+        | frame => rfl
+        | binding b v =>
+            have hm : (b, v) ∈ (Env.mk es U).bindings := by
+              simp only [Env.bindings]
+              exact List.mem_filterMap.mpr ⟨.binding b v, he, rfl⟩
+            exact congrArg (EnvElem.binding b) (runtimeValue_substLifetimes_fixed v (hb _ hm))
+      · calc U.image (BC.LftConstraint.substLifetimes ρ)
+          _ = U.image id := Finset.image_congr hu
+          _ = U := Finset.image_id
 
 /-- The off-signature lift fixes the actual caller value representation, not
 only its visible lifetime support or BC image. -/
@@ -299,7 +311,8 @@ theorem collapse_lift_fixes_caller {f_d : BC.FunDecl} {σ : BC.RenSubst}
 theorem substLifetimes_pushCallFrame (ρ : Lifetime → Lifetime) (Ω_c Ω : Env) :
     (Ω_c.pushCallFrame Ω).substLifetimes ρ =
       (Ω_c.substLifetimes ρ).pushCallFrame (Ω.substLifetimes ρ) := by
-  simp only [Env.pushCallFrame, Env.substLifetimes, List.map_append, List.map_cons]
+  simp only [Env.pushCallFrame, Env.substLifetimes, List.map_append, List.map_cons,
+    Finset.image_union]
 
 /-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
     local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
@@ -347,10 +360,12 @@ private theorem Env.VariantsValid.of_hidden_rf {Γ : BC.LftCtx} {Ω : Env}
 stage. Its exact suffix and counted acyclicity are part of the result. -/
 theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_c Ω : Env} {Ω_t : BC.Env}
-    (hframe : EnvElem.frame ∉ Ω_c.elems)
+    (hframe : EnvElem.frame ∉ Ω_c.elems) (hu : Ω_c.upConstraints = ∅)
     (hinv : Env.SimInvariant D Δ Γ [] (Ω_c.pushCallFrame Ω))
     (hs : BC.Env.Subtype D Δ.toBC Γ (Ω_c.pushCallFrame Ω).toBC Ω_t)
-    (hv : BC.Env.ValidLifetimes Γ Ω_t) :
+    (hv : BC.Env.ValidLifetimes Γ Ω_t)
+    (hup_t : ∀ c ∈ (Ω_c.pushCallFrame Ω).upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) →
+      ∀ x τ, (x, τ) ∈ Ω_t.bindings → β ∉ τ.lifetimes) :
     ∃ Ω'_c : Env,
       EnvElem.frame ∉ Ω'_c.elems ∧
       Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ (Ω'_c.pushCallFrame Ω) ∧
@@ -359,14 +374,14 @@ theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hw : Env.WellFormedAndLive D Δ Γ (Ω_c.pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hsub, hi, ht⟩ :=
-    Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf
-  have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
+    Env.exists_retargeted_subtype_withCurFrame hinv hs hv hw.declsWf hup_t
+  have he := withCurFrame_pushCallFrame (Ω := Ω) hframe hu bs
   have hreorg : Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=
     Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive
       (Env.VariantsValid.of_hidden_rf hi.core.wellFormedAndLive.allLive hi.hiddenWf.2.2.1))
   rw [he] at hreorg hi ht
-  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, ht⟩
+  refine ⟨⟨bs.map (fun p => .binding p.1 p.2), ∅⟩, ?_, hreorg, hi, ht⟩
   simp only [List.mem_map]
   rintro ⟨p, hp, he⟩
   cases he

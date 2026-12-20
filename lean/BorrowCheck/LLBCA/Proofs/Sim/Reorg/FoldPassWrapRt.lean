@@ -581,7 +581,7 @@ theorem Env.wrapHidKept_of_guard_m311I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hg : Env.CrossAllExposedGood_m176C D Δ Γ Ω root Q T n αs τs vs ηs k f' P) :
     ∀ (P₁ P₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
       (w w' : Value), P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ Ω.hidden →
+      Write w P₂ (.bot (some c) τ_b) w' → (α₀ ∈ Ω.hidden ∨ ∃ a, α = some a ∧ a ∈ Ω.hidden) →
       Value.CrossTransfer D Δ (Env.hctx Γ Ω) w w' τ_p := by
   intro P₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hPe h₁ h₂ hhid G hle hty
   have hkc : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk
@@ -591,7 +591,10 @@ theorem Env.wrapHidKept_of_guard_m311I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   rcases (hg P₁ (.deref :: P₂) hPe (by simp)).2 with hgood | hfrz
   · exact (hgood vs[k] ℓ α₀ α τ_p_0 τ_p w w' hkc h₁ hr' G hle hty T_d hT hk').hasType hD hle
       hwf' (hre T_d hT hk') hr'
-  · exact absurd (Γ.frozenLive (hfrz vs[k] ℓ α₀ α τ_p_0 τ_p w hkc h₁).1) (hhw.not_live α₀ hhid)
+  · rcases hhid with hhid | ⟨a, rfl, hhid⟩
+    · exact absurd (Γ.frozenLive (hfrz vs[k] ℓ α₀ α τ_p_0 τ_p w hkc h₁).1) (hhw.not_live α₀ hhid)
+    · exact absurd (Γ.frozenLive ((hfrz vs[k] ℓ α₀ (some a) τ_p_0 τ_p w hkc h₁).2 a rfl))
+        (hhw.not_live a hhid)
 
 /-- **(K2) The WRAP in activated content crosses no borrow with a hidden initial lifetime**
     (round m314A, port of m311I's kernel-checked scratch lemma): the first conjunct of
@@ -804,16 +807,44 @@ theorem fold_pass_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
             (by rw [hτkeq]; exact hτkwf) hsQ hwP (by rw [hτkeq]; exact hbot)
             (hwff'.weak hD).toBCWF (hre T_d hT hk') hH.1 (hH.2 T_d hT hk')⟩)
   obtain ⟨hreorg, hinv', hto, hhid, hanc'⟩ := hinv.wrapAtDepthF_outerRt hk hget hspine hK hwK
-    hwfK hsQ hQ hwP hrt hcwf hforg hcomp hAb hP37 fun ho hf =>
+    hwfK hsQ hQ hwP hrt hcwf hforg hcomp hAb hP37
+    (fun ho hf =>
       match hg ho with
       | .inl hz => Env.crossGateRows_of_crossAllGood_m172A
           (Env.CrossAllGood_m171C.of_zeroCross hk hz hQ)
       | .inr (.inl hG) => Env.crossGateRows_of_exposedGood_m176C hget hk hK hwK hQ hwP hG.2
+          hf.hiddenWf
       | .inr (.inr hA) => Env.PassRowsAt.mono_m182B
           (fun q ⟨P₁, R, hPR, hR, hq, _⟩ => by
             subst hq hPR
             exact ⟨⟨R, by simp⟩, fun h => hR (by simpa using h)⟩)
-          (Env.passRowsActFoldKept_m182B hinv hf hget hk hK hwK hQ hwP hA.1 hA.2)
+          (Env.passRowsActFoldKept_m182B hinv hf hget hk hK hwK hQ hwP hA.1 hA.2))
+    (fun ho P₁ e T' ℓ α₀ a τ_p_0 τ_p w w' hP₁ hng hr₁ hr₁' hne hah hnp hifhc => by
+      rcases hg ho with hz | hG | hA
+      · subst hP₁
+        obtain ⟨m, hm, hmR⟩ := Read.split hQ
+        cases Read.det hm hr₁
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hmR
+        cases e with
+        | deref => exact (hz P₁ T' ℓ α₀ (some a) τ_p_0 τ_p w rfl hr₁).elim
+        | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc
+      · have hfrz := (hG.2 P₁ (e :: T') hP₁ (by simp)).2.resolve_left hng vs[k] ℓ α₀ (some a)
+          τ_p_0 τ_p w (List.getElem?_eq_getElem hk) hr₁
+        exact absurd (Γ₀.frozenLive (hfrz.2 a rfl))
+          ((by simpa only [Env.consAnonList_nil] using hinv.hiddenWf :
+            Env.HiddenWf Γ₀ Ω).not_live a hah)
+      · subst hP₁
+        obtain ⟨m, hm, hmR⟩ := Read.split hQ
+        cases Read.det hm hr₁
+        obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hmR
+        cases e with
+        | deref =>
+            exact (hA.2 P₁ T' ℓ α₀ (some a) τ_p_0 τ_p w w' rfl hr₁ hr₁').2.2.2 a rfl
+              (hinv.fksViewHidUnprot_nil_m114D ⟨π_b.pos, Q₀ ++ .field k :: P₁⟩ ℓ α₀ a τ_p_0 τ_p w
+                (.base hl (hK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hr₁)))
+                (Env.not_visiblePath_below_folded hget hK (.field k) P₁) hne
+                (.inr ⟨List.mem_toFinset.mpr hah, hnp, hifhc⟩))
+        | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc)
   have hew : EnvWrite Ω ⟨π_b.pos, Q₀⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update π_b.pos out) :=
     .base hl hwK rfl
@@ -851,14 +882,20 @@ theorem fold_pass_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
      WRAP in activated content ((K2): no crossed hidden initial lifetime) -/
   have hwch : Env.WrapCrossHid_m311 D Δ Γ₀ Ω (Ω.update π_b.pos out) := by
     refine ⟨π_b.pos, x, root, out, Q₀, T, n, some (αs, θ₀), τs, vs, ηs, none, φ, k, hk, Q, u, Ab,
-      f', hget, hK, hwK, hQ, hwP, fun ho P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ hh₁ => ?_,
+      f', hget, hK, hwK, hQ, hwP, fun ho P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ => ?_,
       rfl⟩
     rcases hg ho with hz | ⟨-, hG⟩ | ⟨-, hA⟩
     · exact absurd h₁ (hz P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ hPe)
-    · exact Env.wrapHidKept_of_guard_m311I hk hD hhw hwP (hwff'.weak hD).toBCWF ⟨T_d, hT, hk'⟩ hre
-        hG P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ hh₁
-    · exact absurd hh₁
-        (Env.wrapA_noHidCross_m311I hwP hA P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂)
+    · refine ⟨fun hh₁ => Env.wrapHidKept_of_guard_m311I hk hD hhw hwP (hwff'.weak hD).toBCWF
+          ⟨T_d, hT, hk'⟩ hre hG P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ (.inl hh₁),
+        fun a ha haH ht => Env.wrapHidKept_of_guard_m311I hk hD hhw hwP (hwff'.weak hD).toBCWF
+          ⟨T_d, hT, hk'⟩ hre hG P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ (.inr ⟨a, ha, haH⟩)
+          _ (BC.Ctx.Le.kill_self _ _) ht⟩
+    · refine ⟨fun hh₁ => absurd hh₁
+          (Env.wrapA_noHidCross_m311I hwP hA P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂),
+        fun a ha _ ht =>
+          (hA P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁
+            (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂)).2.2.2 a ha ht⟩
   have hcarry : Env.FoldPassCarryOn D Δ Γ₀ A Ω (Ω.update π_b.pos out) := by
     intro _ L Φ hL _ hReach hXrec
     by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
@@ -1104,14 +1141,29 @@ theorem fold_pass_wrapLeaf_m195B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       hkept P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁
         (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂)
   obtain ⟨hreorg, hinv', hto, hhid, hanc'⟩ := hinv.wrapAtDepthF_outerRt hk hget hspine hK hwK
-    hwfK hsW hW hwP hrt hcwf hforg hcomp hτb hP37 fun _ hf =>
+    hwfK hsW hW hwP hrt hcwf hforg hcomp hτb hP37
+    (fun _ hf =>
       Env.PassRowsAt.mono_m182B
         (fun q ⟨P₁, R, hPR, hR, hq, _⟩ => by
           subst hq hPR
           exact ⟨⟨R, by simp⟩, fun h => hR (by simpa using h)⟩)
         (Env.passRowsOwedKept_m192B hinv hf hget hk hK hwK hW hwP
           fun P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _ _ =>
-            hkept P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _)
+            hkept P₁ P₂ ℓ' α₀' α' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _))
+    (fun _ P₁ e T' ℓ α₀ a τ_p_0 τ_p w w' hP₁ _ hr₁ hr₁' hne hah hnp hifhc => by
+      subst hP₁
+      obtain ⟨m, hm, hmR⟩ := Read.split hW
+      cases Read.det hm hr₁
+      obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hmR
+      cases e with
+      | deref =>
+          exact hkept P₁ T' ℓ α₀ (some a) τ_p_0 τ_p w w' rfl hr₁ hr₁'
+            ((Env.hctx Γ₀ Ω).killOpt (some a))
+            (hinv.fksViewHidUnprot_nil_m114D ⟨π_b.pos, Q₀ ++ .field k :: P₁⟩ ℓ α₀ a τ_p_0 τ_p w
+              (.base hl (hK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hr₁)))
+              (Env.not_visiblePath_below_folded hget hK (.field k) P₁) hne
+              (.inr ⟨List.mem_toFinset.mpr hah, hnp, hifhc⟩))
+      | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd)
   have hew : EnvWrite Ω ⟨π_b.pos, Q₀⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update π_b.pos out) :=
     .base hl hwK rfl
@@ -1331,7 +1383,15 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRtL_m180B {D : BC.DeclCtx} {Δ : TyVa
     /- round m203A (plan K3): F‴ₕ across the `⊥`-wrap, no row `Env.SimKitOpen.fksVA` -/
     (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
       (Value.LoanSpineAlong.foldedSpine P hP) hrc hwP hf.hidden ha
-      (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _))
+      (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
+      fun _ P₁ e T' ℓ α₀ a τ_p_0 τ_p w _ hP₁ hr₁ _ _ _ _ _ => by
+        subst hP₁
+        obtain ⟨m, hm, hmR⟩ := Read.split hrc
+        cases Read.det hm hr₁
+        obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hmR
+        cases e with
+        | deref => exact (hz P₁ T' ℓ α₀ (some a) τ_p_0 τ_p w rfl hr₁).elim
+        | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd)
     /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the `⊥`-wrap, a
        leaf write (`Env.MembersUnexposed_m210C.leaf_m248B`) -/
     (houf := fun _ => by
@@ -1353,6 +1413,7 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRtL_m180B {D : BC.DeclCtx} {Δ : TyVa
           | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
         (Value.noSubjA_of_m402A rfl)
+        (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
         (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [ha])))
     /- round m367B: `outer_mb_syn` across the same leaf write -/
     (hmbf := fun _ => by
@@ -1366,7 +1427,16 @@ theorem Env.SimInvariant.wrapAtDepthF_outerRtL_m180B {D : BC.DeclCtx} {Δ : TyVa
               simp [Value.FoldedSpineAlong] at hs)
         (fun _ _ _ _ _ _ he => by cases he)
         (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
-        (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [ha]))),
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [ha])))
+    (hpin2V := fun _ => (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+      Env.CurHiddenPinned2V Γ Ω).writeOfSub_m216A hget
+      (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrc)) hwAll hf.hidden
+      (fun p => by rw [ha]) fun U _ _ _ _ _ _ hmU hal _ _ => by
+        cases U with
+        | nil => cases Read.det (.base rfl rfl) hmU
+        | cons e U' =>
+            exact (hal (Q ++ .field k :: P) e U' (.bot (some c) τ_b) rfl hwAll.readback
+              trivial).elim),
     hto, hf.hidden, ha⟩
   obtain ⟨u, hu, hus⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hu hew.read_written

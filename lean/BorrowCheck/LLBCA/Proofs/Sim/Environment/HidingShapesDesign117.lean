@@ -486,9 +486,13 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_lift_m117C {Δ : TyVarCtx} {Γ : BC
     (h : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω')
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
+    (hkept : N.ResKept u)
+    (hmb : ∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
-  h.keepsEC hI hanc hkept hfva
+  h.keepsEC hI hanc hkept hmb hfva
 
 /-- **The same, with F‴ₕ of the target from the rider** (round m121D, proved): a rewrite at the
     actual loan set whose new node meets the relaxed rider (round m126D: at F‴ₕ's contexts,
@@ -506,7 +510,11 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_liftR_m121D {Δ : TyVarCtx} {Γ : B
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc
-  exact h.keepsEC hI hanc hkept (h.fksViewHid_m119D hI hhid hanc' hmb)
+  exact h.keepsEC hI hanc hkept
+    (fun R ℓ α₀ a τ_p_0 τ_p w' hr => by
+      obtain ⟨R', w, hR', -⟩ := hmb.1 R ℓ α₀ a τ_p_0 τ_p w' hr
+      exact ⟨R', w, hR'⟩)
+    (h.fksViewHid_m119D hI hhid hanc' hmb)
 
 /-! ## The pass and the row without the two BC replay hypotheses (round m121D)
 

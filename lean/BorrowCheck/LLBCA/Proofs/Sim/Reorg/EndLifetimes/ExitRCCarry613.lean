@@ -43,7 +43,9 @@ theorem endKit_m613B (hk : Env.EndKit_m196C D Δ Γ Ω) (hcore : Env.SimInvarian
   exact ⟨hk.loansLandedOuter.updateCur_m350B h.get h.cur hHid hanc',
     hk.promiseLandedOuter.updateCur_m350B h.get h.cur hHid hanc',
     hk.simKitKS.updateCur_m561A hcore.visNS_m216A h.lookup h.cur hhid hanc',
-    hk.fksViewHidUnprot.rcWrite_m613B h hhid hanc⟩
+    hk.fksViewHidUnprot.rcWrite_m613B h hhid hanc,
+    hk.curHiddenPinned2V.writeOfSub_m216A h.get h.readAll h.writeAll hhid hanc'
+      (fun U ℓ β₀ b σ₀ σ u hr hpnn _ hb => h.pin2V U ℓ β₀ b σ₀ σ u hr hpnn hb)⟩
 
 /-- P3-N across an RC write (a current-frame write). -/
 theorem tuN_m613B (h : Env.ExitRCWrite_m613B D Δ Γ Ω i x root out Q e K K' c c')

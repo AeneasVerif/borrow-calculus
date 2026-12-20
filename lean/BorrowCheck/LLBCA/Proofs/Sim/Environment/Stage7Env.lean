@@ -760,6 +760,334 @@ theorem Env.prot_or_chain {Γ₀ Γ' : BC.LftCtx} {Ω Ω' : Env} {α₀ : Lifeti
       | head hab _ ih => exact fun hx => .head ⟨ha _ hab.1, hx⟩ (ih (hh _ hab.2))
     exact key ζ α₀ ht (hlive ζ hζ hz)
 
+/-! ### `Env.CurHiddenPinned2V` across writes, wraps, blockers, and unfolds -/
+
+theorem Env.CurHiddenPinned2V.writePush {Γ : BC.LftCtx} {Ω Ω'' : Env} {π : Path} {nt v : Value}
+    (h : Env.CurHiddenPinned2V Γ Ω) (hw : EnvWrite Ω π nt Ω'')
+    (hnt : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hh : ∀ a, a ∈ (Env.consAnon v Ω'').hidden ↔ a ∈ Ω.hidden)
+    (ha : ∀ p, p ∈ (Env.consAnon v Ω'').anchors ↔ p ∈ Ω.anchors) :
+    Env.CurHiddenPinned2V Γ (Env.consAnon v Ω'') := by
+  obtain ⟨a, Q⟩ := π
+  refine h.transport ?_ (fun b h' => (hh b).mp h')
+    (Env.prot_congr_perm rfl fun p => (ha p).symm).subset
+  rintro ⟨pos, P⟩ ℓ α₀ b τ_p_0 τ_p w ⟨hl, hrd⟩ hcur ⟨x, root, hb, hal⟩ -
+  cases pos with
+  | zero => simp at hb
+  | succ k =>
+  simp only [Env.bindings_consAnon, List.getElem?_cons_succ] at hb
+  have hv₀ : _ = root := Option.some.inj (hl.symm.trans (by simp [Env.lookup, hb]))
+  subst hv₀
+  rw [Env.chain_congr_perm (Ω := Env.consAnon v Ω'') (Ω' := Ω) hh ha] at hal
+  have hr'' : EnvRead Ω'' ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) :=
+    .base (by simp [Env.lookup, hb]) hrd
+  obtain ⟨root₀, hb₀⟩ := hw.named_getElem? hb
+  have hl₀ : Ω.lookup k = some root₀ := by simp [Env.lookup, hb₀]
+  have hcur₀ : ¬ Ω.OutsideCurFrame ⟨k, P⟩ := by
+    intro hout
+    apply hcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    simp only [Env.curFrame_consAnon, Env.bindings_consAnon, List.length_cons,
+      hw.curFrame_bindings_length]
+    exact Nat.succ_le_succ hout
+  have hnotBelow : ∀ S : PathElems, k = a → P = Q ++ S → False := by
+    intro S hk hP
+    subst hk hP
+    rcases EnvWrite.read_cases hw hr'' with ⟨hd, -⟩ | ⟨S', hS', hrS⟩ | ⟨S', hS', hne, -⟩
+    · exact hd.1 ⟨rfl, ⟨S, rfl⟩⟩
+    · exact hnt S' _ _ _ _ _ _ hrS
+    · obtain ⟨-, h2⟩ := Path.mk_eq_append.mp hS'
+      have := congrArg List.length h2
+      simp only [List.length_append] at this
+      exact hne (List.eq_nil_of_length_eq_zero (by omega))
+  obtain ⟨w₁, hr₀⟩ : ∃ w₁, EnvRead Ω ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w₁) := by
+    rcases EnvWrite.read_cases hw hr'' with ⟨-, hr⟩ | ⟨S', hS', -⟩ | ⟨S', -, hne, old, hold, hW⟩
+    · exact ⟨w, hr⟩
+    · obtain ⟨hk, hP⟩ := Path.mk_eq_append.mp hS'
+      exact (hnotBelow S' hk hP).elim
+    · obtain ⟨e, S'', rfl⟩ := List.exists_cons_of_ne_nil hne
+      obtain ⟨w₁, rfl⟩ := (Write.head_cons hW).2 _ _ _ _ _ _ rfl
+      exact ⟨w₁, hold⟩
+  exact ⟨⟨k, P⟩, ℓ, α₀, τ_p_0, τ_p, w₁, hr₀, hcur₀, x, root₀, hb₀,
+    hw.pinnableAlong_off (by simp [Env.lookup, hb]) hl₀ hnotBelow hrd hal⟩
+
+theorem Env.CurHiddenPinned2V.wrapPush {Γ : BC.LftCtx} {Ω Ω'' : Env} {π : Path} {old nt v : Value}
+    {E : PathElem} (h : Env.CurHiddenPinned2V Γ Ω) (hr : EnvRead Ω π old)
+    (hw : EnvWrite Ω π nt Ω'')
+    (hch : ∀ e d, nt.childAt e = some d → e = E ∧ d = old) (hE : nt.childAt E = some old)
+    (hroot : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hh : ∀ a, a ∈ (Env.consAnon v Ω'').hidden ↔ a ∈ Ω.hidden)
+    (ha : ∀ p, p ∈ (Env.consAnon v Ω'').anchors ↔ p ∈ Ω.anchors) :
+    Env.CurHiddenPinned2V Γ (Env.consAnon v Ω'') := by
+  obtain ⟨a, Q⟩ := π
+  refine h.transport ?_ (fun b h' => (hh b).mp h')
+    (Env.prot_congr_perm rfl fun p => (ha p).symm).subset
+  rintro ⟨pos, P⟩ ℓ α₀ b τ_p_0 τ_p w hrE hcur ⟨x, root, hb, hal⟩ -
+  cases pos with
+  | zero => simp at hb
+  | succ k =>
+  simp only [Env.bindings_consAnon, List.getElem?_cons_succ] at hb
+  have hrd : Read root P (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := by
+    obtain ⟨hl, hrd⟩ := hrE
+    have hlk' : (Env.consAnon v Ω'').lookup (k + 1) = some root := by simp [Env.lookup, hb]
+    rw [Option.some.inj (hl.symm.trans hlk')] at hrd
+    exact hrd
+  rw [Env.chain_congr_perm (Ω := Env.consAnon v Ω'') (Ω' := Ω) hh ha] at hal
+  have hlk : Ω''.lookup k = some root := by simp [Env.lookup, hb]
+  have hr'' : EnvRead Ω'' ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := .base hlk hrd
+  obtain ⟨root₀, hb₀⟩ := hw.named_getElem? hb
+  have hl₀ : Ω.lookup k = some root₀ := by simp [Env.lookup, hb₀]
+  have hcur₀ : ∀ P', ¬ Ω.OutsideCurFrame ⟨k, P'⟩ := by
+    intro P' hout
+    apply hcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    simp only [Env.curFrame_consAnon, Env.bindings_consAnon, List.length_cons,
+      hw.curFrame_bindings_length]
+    exact Nat.succ_le_succ hout
+  rcases EnvWrite.read_cases hw hr'' with ⟨hd, hr₀⟩ | ⟨S, hS, hrS⟩ | ⟨S', hS', hne, old', hold, hW⟩
+  · refine ⟨⟨k, P⟩, ℓ, α₀, τ_p_0, τ_p, w, hr₀, hcur₀ P, x, root₀, hb₀,
+      hw.pinnableAlong_off hlk hl₀ ?_ hrd hal⟩
+    intro S hk hP
+    subst hk hP
+    exact hd.1 ⟨rfl, ⟨S, rfl⟩⟩
+  · obtain ⟨hk, hP⟩ := Path.mk_eq_append.mp hS
+    subst hk hP
+    cases S with
+    | nil => exact (hroot _ _ _ _ _ _ (Read.det (.base rfl rfl) hrS)).elim
+    | cons e S' =>
+    obtain ⟨d, hd, hrd'⟩ := Read.cons_iff.mp hrS
+    obtain ⟨he, hdo⟩ := hch e d hd
+    rw [hdo] at hrd'
+    have hEe : nt.childAt e = some old := by rw [he]; exact hE
+    have hro : Read root₀ Q old := by
+      obtain ⟨hlo, hro⟩ := hr
+      rw [Option.some.inj (hlo.symm.trans hl₀)] at hro
+      exact hro
+    refine ⟨⟨k, Q ++ S'⟩, ℓ, α₀, τ_p_0, τ_p, w, .base hl₀ (Read.append hro hrd'), hcur₀ _,
+      x, root₀, hb₀, ?_⟩
+    have hnt : Read root Q nt := by
+      obtain ⟨hl', hrd''⟩ := EnvWrite.read_written hw
+      rw [hlk] at hl'
+      cases hl'
+      exact hrd''
+    intro P₁ e₁ P₂ u hP hu
+    rcases List.append_eq_append_iff.mp hP with ⟨a', h1, h2⟩ | ⟨c', h1, h2⟩
+    · subst h1
+      obtain ⟨o, ho, hou⟩ := Read.split hu
+      rw [Read.det ho hro] at hou
+      have hE' : Read nt [e] old := Read.cons_iff.mpr ⟨old, hEe, .base rfl rfl⟩
+      refine hal (Q ++ e :: a') e₁ P₂ u ?_ ?_
+      · rw [h2]; simp
+      · have := Read.append (Read.append hnt hE') hou
+        simpa using this
+    · cases c' with
+      | nil =>
+          simp only [List.append_nil] at h1
+          subst h1
+          simp only [List.nil_append] at h2
+          rw [Read.det hu hro]
+          have hE' : Read nt [e] old := Read.cons_iff.mpr ⟨old, hEe, .base rfl rfl⟩
+          refine hal (Q ++ [e]) e₁ P₂ old ?_ (Read.append hnt hE')
+          rw [← h2]; simp
+      | cons c₀ c'' =>
+          subst h1
+          obtain ⟨u'', hu'', -⟩ := Read.split (π₀ := P₁) (π₁ := c₀ :: (c'' ++ e :: S')) (by
+            simpa using hrd)
+          have hr₁ : EnvRead Ω'' ⟨k, P₁⟩ u'' := .base hlk hu''
+          rcases EnvWrite.read_cases hw hr₁ with ⟨hd, -⟩ | ⟨S₁, hS₁, -⟩ |
+              ⟨S₁, hS₁, hne₁, o₁, ho₁, hW₁⟩
+          · exact (hd.2 ⟨rfl, ⟨c₀ :: c'', rfl⟩⟩).elim
+          · obtain ⟨-, h3⟩ := Path.mk_eq_append.mp hS₁
+            have := congrArg List.length h3
+            simp at this
+          · obtain ⟨-, h3⟩ := Path.mk_eq_append.mp hS₁
+            have h4 : S₁ = c₀ :: c'' := List.append_cancel_left h3.symm
+            subst h4
+            rw [← EnvRead.det ho₁ (.base hl₀ hu), ← (Write.head_cons hW₁).1]
+            exact hal P₁ c₀ (c'' ++ e :: S') u'' (by simp) hu''
+  · obtain ⟨e, S'', rfl⟩ := List.exists_cons_of_ne_nil hne
+    obtain ⟨w₁, rfl⟩ := (Write.head_cons hW).2 _ _ _ _ _ _ rfl
+    refine ⟨⟨k, P⟩, ℓ, α₀, τ_p_0, τ_p, w₁, hold, hcur₀ P, x, root₀, hb₀,
+      hw.pinnableAlong_off hlk hl₀ ?_ hrd hal⟩
+    intro S hk hP
+    obtain ⟨-, h2⟩ := Path.mk_eq_append.mp hS'
+    have := congrArg List.length h2
+    have hP' : P = Q ++ S := hP
+    rw [hP'] at this
+    simp at this
+
+theorem Env.CurHiddenPinned2V.write {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {nt : Value}
+    (h : Env.CurHiddenPinned2V Γ Ω) (hw : EnvWrite Ω π nt Ω')
+    (hnt : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read nt S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hh : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (ha : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.CurHiddenPinned2V Γ Ω' := by
+  obtain ⟨hh₀, ha₀⟩ := Env.hidden_anchors_consAnon_of_hidden_nil (v := .tuple []) Ω'
+    (by simp [Value.hidden, Values.hidden])
+  refine (h.writePush (v := .tuple []) hw hnt (fun a => by rw [hh₀]; exact hh a)
+    (fun p => by rw [ha₀]; exact ha p)).of_consAnon
+    (fun a ha' => by rwa [hh₀] at ha') (fun p hp' => by rwa [ha₀] at hp')
+
+theorem Env.CurHiddenPinned2V.wrap {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old nt : Value}
+    {E : PathElem} (h : Env.CurHiddenPinned2V Γ Ω) (hr : EnvRead Ω π old)
+    (hw : EnvWrite Ω π nt Ω')
+    (hch : ∀ e d, nt.childAt e = some d → e = E ∧ d = old) (hE : nt.childAt E = some old)
+    (hroot : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hh : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (ha : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.CurHiddenPinned2V Γ Ω' := by
+  obtain ⟨hh₀, ha₀⟩ := Env.hidden_anchors_consAnon_of_hidden_nil (v := .tuple []) Ω'
+    (by simp [Value.hidden, Values.hidden])
+  refine (h.wrapPush (v := .tuple []) hr hw hch hE hroot (fun a => by rw [hh₀]; exact hh a)
+    (fun p => by rw [ha₀]; exact ha p)).of_consAnon
+    (fun a ha' => by rwa [hh₀] at ha') (fun p hp' => by rwa [ha₀] at hp')
+
+theorem Env.CurHiddenPinned2V.writeBlocker {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {nt : Value}
+    (h : Env.CurHiddenPinned2V Γ Ω) (hw : EnvWrite Ω π nt Ω')
+    (hblk : ∀ H, nt.PinBlocks H)
+    (hroot : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hh : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (ha : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.CurHiddenPinned2V Γ Ω' := by
+  obtain ⟨a, Q⟩ := π
+  refine h.transport ?_ (fun b h' => (hh b).mp h')
+    (Env.prot_congr_perm rfl fun p => (ha p).symm).subset
+  rintro ⟨k, P⟩ ℓ α₀ b τ_p_0 τ_p w ⟨hl, hrd⟩ hcur ⟨x, root, hb, hal⟩ -
+  have hv₀ : _ = root := Option.some.inj (hl.symm.trans (by simp [Env.lookup, hb]))
+  subst hv₀
+  rw [Env.chain_congr_perm (Ω := Ω') (Ω' := Ω) hh ha] at hal
+  have hr' : EnvRead Ω' ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := .base hl hrd
+  obtain ⟨root₀, hb₀⟩ := hw.named_getElem? hb
+  have hl₀ : Ω.lookup k = some root₀ := by simp [Env.lookup, hb₀]
+  have hcur₀ : ¬ Ω.OutsideCurFrame ⟨k, P⟩ := by
+    intro hout
+    apply hcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [hw.curFrame_bindings_length]
+  have hnotBelow : ∀ S : PathElems, k = a → P = Q ++ S → False := by
+    intro S hk hP
+    subst hk hP
+    rcases EnvWrite.read_cases hw hr' with ⟨hd, -⟩ | ⟨S', hS', hrS⟩ | ⟨S', hS', hne, -⟩
+    · exact hd.1 ⟨rfl, ⟨S, rfl⟩⟩
+    · obtain ⟨-, h2⟩ := Path.mk_eq_append.mp hS'
+      have hS : S = S' := List.append_cancel_left h2
+      subst hS
+      cases S with
+      | nil => exact hroot _ _ _ _ _ _ (Read.det hrS (.base rfl rfl)).symm
+      | cons e S'' =>
+          have hnt : EnvRead Ω' ⟨k, Q⟩ nt := hw.read_written
+          cases hnt with
+          | base hl' hrq =>
+              rw [hl] at hl'
+              cases hl'
+              exact hal Q e S'' nt rfl hrq (hblk _)
+    · obtain ⟨-, h2⟩ := Path.mk_eq_append.mp hS'
+      have := congrArg List.length h2
+      simp only [List.length_append] at this
+      exact hne (List.eq_nil_of_length_eq_zero (by omega))
+  obtain ⟨w₁, hr₀⟩ : ∃ w₁, EnvRead Ω ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w₁) := by
+    rcases EnvWrite.read_cases hw hr' with ⟨-, hr⟩ | ⟨S', hS', -⟩ | ⟨S', -, hne, old, hold, hW⟩
+    · exact ⟨w, hr⟩
+    · obtain ⟨hk, hP⟩ := Path.mk_eq_append.mp hS'
+      exact (hnotBelow S' hk hP).elim
+    · obtain ⟨e, S'', rfl⟩ := List.exists_cons_of_ne_nil hne
+      obtain ⟨w₁, rfl⟩ := (Write.head_cons hW).2 _ _ _ _ _ _ rfl
+      exact ⟨w₁, hold⟩
+  exact ⟨⟨k, P⟩, ℓ, α₀, τ_p_0, τ_p, w₁, hr₀, hcur₀, x, root₀, hb₀,
+    hw.pinnableAlong_off hl hl₀ hnotBelow hrd hal⟩
+
+theorem Env.CurHiddenPinned2V.unfold {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {old new : Value}
+    {γs : List Lifetime} (h : Env.CurHiddenPinned2V Γ Ω) (hrπ : EnvRead Ω π old)
+    (hw : EnvWrite Ω π new Ω') (hc : ∀ e, old.childAt e = new.childAt e)
+    (hold : ∀ H, old.PinBlocks H → ∃ η ∈ γs, H η)
+    (hnew : ∀ ℓ α₀ α τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+    (hmemH : ∀ a, a ∈ Ω.hidden ↔ a ∈ Ω'.hidden ∨ a ∈ γs)
+    (hγnh : ∀ a ∈ γs, a ∉ Ω'.hidden)
+    (hch : ∀ a η, η ∈ Env.chain Ω a → η ∈ Ω'.hidden → η ∈ Env.chain Ω' a) :
+    Env.CurHiddenPinned2V (Γ.extend γs []) Ω' := by
+  rintro ⟨k, P⟩ ℓ α₀ b τ_p_0 τ_p w hr hcur ⟨x, root', hb', hal'⟩ hb
+  have hlive : ∀ z, z ∈ γs → z ∈ (Γ.extend γs []).live := fun z hz =>
+    (BC.LftCtx.extend_nil_live Γ γs z).mpr (.inr hz)
+  by_cases hcase : ∃ η ∈ γs, η ∈ Ω.chain b
+  · obtain ⟨η, hηγ, hηc⟩ := hcase
+    refine Env.mem_prot_of_chain_live hηc (hlive η hηγ) (fun p hp => (hA p).mpr hp)
+      (fun z hz => ?_) hb
+    obtain ⟨c, hzc, -⟩ := Relation.TransGen.head'_iff.mp hz
+    exact ((hmemH z).mp hzc.2).imp_right (hlive z)
+  have hcase' : ∀ η ∈ γs, η ∉ Ω.chain b := fun η hη hc' => hcase ⟨η, hη, hc'⟩
+  have hHsub : ∀ η, (η = b ∨ η ∈ Ω.chain b) → (η = b ∨ η ∈ Ω'.chain b) := by
+    rintro η (rfl | hη)
+    · exact .inl rfl
+    · have hηh : η ∈ Ω.hidden := List.mem_toFinset.mp (Env.chain_subset_hidden Ω b hη)
+      exact .inr (hch b η hη (((hmemH η).mp hηh).resolve_right fun hγ => hcase' η hγ hη))
+  have hP : Env.prot Γ Ω ⊆ Env.prot (Γ.extend γs []) Ω' :=
+    Env.prot_mono_of_anchors (fun z hz => (BC.LftCtx.extend_nil_live Γ γs z).mpr (.inl hz))
+      (fun p hp => (hA p).mpr hp)
+  have hl' : Ω'.lookup k = some root' := by simp [Env.lookup, hb']
+  have hrd : Read root' P (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl hrd =>
+        rw [hl'] at hl
+        cases hl
+        exact hrd
+  obtain ⟨root₀, hb₀⟩ := hw.named_getElem? hb'
+  have hl₀ : Ω.lookup k = some root₀ := by simp [Env.lookup, hb₀]
+  have hcur₀ : ¬ Ω.OutsideCurFrame ⟨k, P⟩ := by
+    intro hout
+    apply hcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [hw.curFrame_bindings_length]
+  obtain ⟨a, Q⟩ := π
+  have hsrc : ∃ w₁, EnvRead Ω ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w₁) := by
+    rcases EnvWrite.read_cases hw hr with ⟨-, hr0⟩ | ⟨S, hS, hRS⟩ | ⟨S, -, hne, old', hold', hW⟩
+    · exact ⟨w, hr0⟩
+    · cases S with
+      | nil => exact absurd (Read.det hRS (.base rfl rfl)).symm (hnew _ _ _ _ _ _)
+      | cons e S' =>
+          obtain ⟨d, hd, hdS⟩ := Read.cons_iff.mp hRS
+          rw [← hc] at hd
+          refine ⟨w, ?_⟩
+          rw [hS]
+          exact hrπ.append (Read.cons_iff.mpr ⟨d, hd, hdS⟩)
+    · obtain ⟨e, S'', rfl⟩ := List.exists_cons_of_ne_nil hne
+      obtain ⟨w₁, rfl⟩ := (Write.head_cons hW).2 _ _ _ _ _ _ rfl
+      exact ⟨w₁, hold'⟩
+  obtain ⟨w₁, hr₀⟩ := hsrc
+  refine hP (h ⟨k, P⟩ ℓ α₀ b τ_p_0 τ_p w₁ hr₀ hcur₀ ⟨x, root₀, hb₀, ?_⟩ ((hmemH b).mpr (.inl hb)))
+  intro P₁ e P₂ u hP hu hblk
+  obtain ⟨u'', hu'', -⟩ := Read.split (π₀ := P₁) (π₁ := e :: P₂)
+    ((show P = P₁ ++ e :: P₂ from hP) ▸ hrd)
+  have hr₁ : EnvRead Ω' ⟨k, P₁⟩ u'' := .base hl' hu''
+  have hu₀ : EnvRead Ω ⟨k, P₁⟩ u := .base hl₀ hu
+  have hblk' : u.PinBlocks (fun η => η = b ∨ η ∈ Ω'.chain b) := hblk.of_imp hHsub
+  rcases EnvWrite.read_cases hw hr₁ with ⟨-, hr⟩ | ⟨S, hS, hRS⟩ | ⟨S, -, hne, old', hold', hW⟩
+  · rw [EnvRead.det hr hu₀] at hu''
+    exact hal' P₁ e P₂ u hP hu'' hblk'
+  · cases S with
+    | nil =>
+        have hu0 : u = old := by
+          have hS' : (⟨k, P₁⟩ : Path) = ⟨a, Q⟩ := by
+            obtain ⟨h1, h2⟩ := Path.mk_eq_append.mp hS
+            simp [h1, h2]
+          rw [hS'] at hu₀
+          exact EnvRead.det hu₀ hrπ
+        subst hu0
+        obtain ⟨η, hηγ, hη⟩ := hold _ hblk
+        rcases hη with rfl | hη
+        · exact hγnh _ hηγ hb
+        · exact hcase' η hηγ hη
+    | cons e' S' =>
+        obtain ⟨d, hd, hdS⟩ := Read.cons_iff.mp hRS
+        rw [← hc] at hd
+        have hsrc' : EnvRead Ω ⟨k, P₁⟩ u'' := by
+          rw [hS]
+          exact hrπ.append (Read.cons_iff.mpr ⟨d, hd, hdS⟩)
+        rw [EnvRead.det hsrc' hu₀] at hu''
+        exact hal' P₁ e P₂ u hP hu'' hblk'
+  · obtain ⟨e', S'', rfl⟩ := List.exists_cons_of_ne_nil hne
+    rw [← EnvRead.det hold' hu₀] at hblk'
+    exact hal' P₁ e P₂ u'' hP hu'' ((Write.head_cons hW).1 _ |>.mpr hblk')
+
 end BorrowCheck.LLBCA
 
 end

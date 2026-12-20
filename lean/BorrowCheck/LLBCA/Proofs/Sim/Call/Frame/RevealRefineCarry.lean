@@ -199,15 +199,17 @@ theorem Env.RevealCarry.directRefine {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hW : Env.hctx Γ.thaw Ω' = Env.hctx Γ.thaw Ω :=
-    id (Env.hctx_congr (fun x => by rw [h.hidden_eq]) (h.anchors_iff hwf.declsWf))
+    id (Env.hctx_congr (fun x => by rw [h.hidden_eq]) (h.anchors_iff hwf.declsWf) h.upConstraints_eq)
   cases h with
   | physical hlook hsub _ _ hc hw hcur =>
       have hΩ := hw.root_eq hlook
       subst hΩ
       exact Env.RevealCarry.of_outFrames_eq (update_outFrames_current _ _ _ hcur)
         (fun a ha => by rwa [hc.hidden_eq hlook] at ha)
-        fun p hp => (Env.anchors_update_iff hlook (fun q => by
-          simp only [Subtype.anchorList_eq hsub]) p).mpr hp
+        (fun p hp => (Env.anchors_update_iff hlook (fun q => by
+          simp only [Subtype.anchorList_eq hsub]) p).mpr hp)
+        (Env.hctx_up_of_sub (by simp) (fun x hx => .inl (by rwa [hc.hidden_eq hlook]))
+          (fun _ _ hl hnh => ⟨hl, fun hm => hnh (by rwa [hc.hidden_eq hlook] at hm)⟩))
   | initial hlook hr _ _ hw hc hroot =>
       refine Env.RevealCarry.of_root hlook hroot hW
         fun F E j hl hk => hk.write_leaf hl (.inr (by simp [Value.toBC])) hr hw

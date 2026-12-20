@@ -46,35 +46,36 @@ open BorrowCheck.BC (LftCtx)
 /-! ### Frame depth and the current frame -/
 
 private theorem Env.depthAt_outside_fdc : ∀ (es : List EnvElem) (i : Nat),
-    1 ≤ Env.depthAt es i → (Env.mk es).curFrame.bindings.length ≤ i
+    1 ≤ Env.depthAt es i → (Env.mk es ∅).curFrame.bindings.length ≤ i
   | [], _, h => by simp [Env.depthAt] at h
-  | .frame :: _, _, _ => by simp
+  | .frame :: _, _, _ => by simp [Env.curFrame, Env.bindings]
   | .binding _ _ :: _, 0, h => by simp [Env.depthAt] at h
   | .binding _ _ :: es, i + 1, h => by
       have ih := Env.depthAt_outside_fdc es i (by simpa [Env.depthAt] using h)
-      simpa using ih
+      simpa [Env.curFrame, Env.bindings] using ih
 
 private theorem Env.depthAt_of_outside_fdc : ∀ (es : List EnvElem) (i : Nat),
-    i < (Env.mk es).bindings.length → (Env.mk es).curFrame.bindings.length ≤ i →
+    i < (Env.mk es ∅).bindings.length → (Env.mk es ∅).curFrame.bindings.length ≤ i →
       1 ≤ Env.depthAt es i
-  | [], _, h, _ => by simp at h
+  | [], _, h, _ => by simp [Env.bindings] at h
   | .frame :: _, _, _, _ => by simp [Env.depthAt]
-  | .binding _ _ :: _, 0, _, h => by simp at h
+  | .binding _ _ :: _, 0, _, h => by simp [Env.curFrame, Env.bindings] at h
   | .binding _ _ :: es, i + 1, h₁, h₂ => by
       simp only [Env.depthAt]
-      exact Env.depthAt_of_outside_fdc es i (by simpa using h₁) (by simpa using h₂)
+      exact Env.depthAt_of_outside_fdc es i (by simpa [Env.bindings] using h₁)
+        (by simpa [Env.curFrame, Env.bindings] using h₂)
 
 /-- A position of a frame of depth `≥ 1` lies outside the current frame. -/
 theorem Env.outsideCurFrame_of_depth {Ω : Env} {π : Path} (h : 1 ≤ Ω.frameDepth π.pos) :
     Ω.OutsideCurFrame π := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, _⟩ := Ω
   exact Env.depthAt_outside_fdc es π.pos h
 
 /-- A read position outside the current frame lies in a frame of depth `≥ 1`. -/
 theorem Env.depth_of_outsideCurFrame {Ω : Env} {π : Path} {v : Value} (hr : EnvRead Ω π v)
     (h : Ω.OutsideCurFrame π) : 1 ≤ Ω.frameDepth π.pos := by
-  obtain ⟨es⟩ := Ω
-  have hlt : π.pos < (Env.mk es).bindings.length := by
+  obtain ⟨es, U⟩ := Ω
+  have hlt : π.pos < (Env.mk es U).bindings.length := by
     cases hr with
     | base hlook _ =>
         by_contra hge
@@ -270,12 +271,13 @@ theorem Env.reach_eq_of_folds_fdc {Ω Ω' : Env} (hf : Ω'.folds = Ω.folds) (Z 
     when every depth-`k` subject after it is carried. -/
 theorem Env.FrameDeadForms.wrap {Γ : LftCtx} {Ω Ω' : Env} {k : Nat} (hk : 1 ≤ k)
     (h : Env.FrameDeadForms D Δ Γ k Ω) (hf : Ω'.folds = Ω.folds)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl)
     (hback : ∀ (π' : Path) (ℓ : LoanId) (α₀ : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       k ≤ Ω'.frameDepth π'.pos → EnvRead Ω' π' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) →
       Env.FdfCarried Γ Γ k Ω Ω' π' ℓ α₀ τ_p_0 τ_p w) :
     Env.FrameDeadForms D Δ Γ k Ω' := by
   refine h.transport hk ?_ ?_ hback
-  · rw [Env.hctx_eq_of_folds hf]
+  · rw [Env.hctx_eq_of_folds hf hu]
     exact BC.Ctx.Le.refl _
   · simp only [Env.frz, Env.reach_eq_of_folds_fdc hf]
     exact subset_rfl
@@ -284,7 +286,7 @@ theorem Env.FrameDeadForms.wrap {Γ : LftCtx} {Ω Ω' : Env} {k : Nat} (hk : 1 �
 
 private theorem Env.depthAt_substLifetimes_fdc (σ : Lifetime → Lifetime) :
     ∀ (es : List EnvElem) (i : Nat),
-      Env.depthAt ((Env.mk es).substLifetimes σ).elems i = Env.depthAt es i
+      Env.depthAt ((Env.mk es ∅).substLifetimes σ).elems i = Env.depthAt es i
   | [], _ => rfl
   | .frame :: es, i => by
       have ih := Env.depthAt_substLifetimes_fdc σ es i
@@ -299,7 +301,7 @@ private theorem Env.depthAt_substLifetimes_fdc (σ : Lifetime → Lifetime) :
 /-- A lifetime substitution keeps the frame depths. -/
 theorem Env.frameDepth_substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) (i : Nat) :
     (Ω.substLifetimes σ).frameDepth i = Ω.frameDepth i := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, -⟩ := Ω
   exact Env.depthAt_substLifetimes_fdc σ es i
 
 /-- A folded value hiding a chain stays so along a lifetime substitution. -/
@@ -433,12 +435,15 @@ theorem Env.frozen_frz_killSet_of_folds {Γ : LftCtx} {Ω Ω' : Env} {Α : Finse
     simp only [Env.frz, Env.reach_eq_of_folds_fdc hf]
     exact Env.reach_mono hsub ha
 
-/-- The hidden extensions weaken into a killed context when the folds are kept. -/
+/-- The hidden extensions weaken into a killed context when the folds and upward hidden constraints
+    are kept and upward targets stay live. -/
 theorem Env.hctx_le_killSet_of_folds {Γ : LftCtx} {Ω Ω' : Env} {Α : Finset Lifetime}
-    (hhw : Env.HiddenWf Γ Ω) (hf : Ω'.folds = Ω.folds) :
+    (hhw : Env.HiddenWf Γ Ω) (hf : Ω'.folds = Ω.folds)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ (Γ.kill Α).live) :
     BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Α) Ω') := by
-  rw [Env.hctx_eq_of_folds hf]
-  exact Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Α)
+  rw [Env.hctx_eq_of_folds hf hu]
+  exact Env.hctx_le_of_le hhw (BC.Ctx.Le.killSet_self Γ Α) hup_live
 
 end BorrowCheck.LLBCA
 

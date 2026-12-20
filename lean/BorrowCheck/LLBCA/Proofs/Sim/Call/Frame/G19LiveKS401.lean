@@ -234,6 +234,131 @@ theorem Value.ContainerLiveForms_m401.write_beside {K : BC.LftCtx} {Ω : Env}
       cases hc
   exact fun ℓ α₀ τ_p_0 τ_p w hr hnh hh => h Q₀ e R y d ℓ α₀ τ_p_0 τ_p w hQ₀ hy₀ hct hyd hr hnh hh
 
+/-- Proof-only (TRAP #4B): below a typed container at a visible path of `root`, every mutable
+    borrow whose view equals its hidden initial lifetime `α₀`, outside the folded values hiding
+    `α₀` or its anchor chain in `Ω`, with `α₀` protected in `Γ_out` and outside `Ω.reach F_base`,
+    has its kill-step at `some α₀` in `K`. -/
+def Value.ContainerSelfViewKS (D : BC.DeclCtx) (Δ : TyVarCtx) (K Γ_out : BC.LftCtx)
+    (Ω : Env) (F_base : Finset Lifetime) (root : Value) : Prop :=
+  ∀ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c : Value) (ℓ : LoanId) (α₀ : Lifetime)
+    (τ_p_0 τ_p : BC.Ty) (w : Value),
+    root.VisibleAlong Q₀ → Read root Q₀ y → y.IsContentContainer → y.childAt e = some c →
+    Read c R (.mutBorrow ℓ α₀ (some α₀) τ_p_0 τ_p w) →
+    ¬ y.InsideFoldedHidingIn α₀ (Env.chain Ω α₀) (e :: R) →
+    α₀ ∈ Ω.hidden → α₀ ∈ Env.prot Γ_out Ω → α₀ ∉ Ω.reach F_base →
+    HasType D Δ (K.killOpt (some α₀)) ∅ w τ_p
+
+theorem Value.ContainerSelfViewKS.mono {K K' Γ_out : BC.LftCtx} {Ω : Env} {F_base : Finset Lifetime}
+    {root : Value} (h : root.ContainerSelfViewKS D Δ K Γ_out Ω F_base) (hle : BC.Ctx.Le K K') :
+    root.ContainerSelfViewKS D Δ K' Γ_out Ω F_base :=
+  fun Q₀ e R y c ℓ α₀ τ_p_0 τ_p w hv hy hct hyc hr hnh hh hp hnf =>
+    HasType.mono (hle.kill (some α₀))
+      (h Q₀ e R y c ℓ α₀ τ_p_0 τ_p w hv hy hct hyc hr hnh hh hp hnf)
+
+theorem Value.ContainerSelfViewKS.env {K Γ_out : BC.LftCtx} {Ω Ω' : Env} {F_base : Finset Lifetime}
+    {root : Value} (h : root.ContainerSelfViewKS D Δ K Γ_out Ω F_base)
+    (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors)
+    (hhid : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden)
+    (hrh : ∀ η ∈ root.hidden, η ∈ Ω'.hidden) :
+    root.ContainerSelfViewKS D Δ K Γ_out Ω' F_base := by
+  intro Q₀ e R y c ℓ α₀ τ_p_0 τ_p w hv hy hct hyc hr hnh hh hp hnf
+  have hanc_fwd : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors := fun p hp => (hanc p).mpr hp
+  have hanc_bwd : ∀ p ∈ Ω'.anchors, p ∈ Ω.anchors := fun p hp => (hanc p).mp hp
+  refine h Q₀ e R y c ℓ α₀ τ_p_0 τ_p w hv hy hct hyc hr (fun hi => hnh ?_) (hhid _ hh)
+    (Env.reach_mono_of_anchors subset_rfl hanc_bwd hp)
+    (fun hrf => hnf (Env.reach_mono_of_anchors subset_rfl hanc_fwd hrf))
+  exact hi.mono_chain_m401 fun η hη hc =>
+    Env.mem_chain_of_anchors hanc_fwd hc (hrh η (hy.hidden_subset η hη))
+
+theorem Value.ContainerSelfViewKS.of_eraseTypes {K Γ_out : BC.LftCtx} {Ω : Env}
+    {F_base : Finset Lifetime} {r r' : Value}
+    (h : r.ContainerSelfViewKS D Δ K Γ_out Ω F_base) (he : r.eraseTypes = r'.eraseTypes) :
+    r'.ContainerSelfViewKS D Δ K Γ_out Ω F_base := by
+  let Rel : Value → Value → Prop := fun v v' => v.eraseTypes = v'.eraseTypes
+  have hchild : ∀ {v v' : Value} {e : PathElem} {c' : Value}, Rel v v' →
+      v'.childAt e = some c' → ∃ c, v.childAt e = some c ∧ Rel c c' :=
+    fun hr hc => Value.eraseTypes_childAt hr hc
+  have hvc : ∀ {v v' : Value} {e : PathElem} {c' : Value}, Rel v v' →
+      v'.visibleChildAt e = some c' → ∃ c, v.visibleChildAt e = some c := by
+    intro v v' e c' hr hc'
+    have hs : (v.visibleChildAt e).isSome := by
+      rw [← Value.eraseTypes_visibleChildAt_isSome, hr, Value.eraseTypes_visibleChildAt_isSome,
+        hc']
+      rfl
+    exact Option.isSome_iff_exists.mp hs
+  intro Q₀ e R y' c' ℓ α₀ τ_p_0 τ_p w hvis hy' hct' hyc' hr hnh hh hp hnf
+  obtain ⟨y, hy, hyy⟩ := Value.rel_read_back hchild he hy'
+  have hct : y.IsContentContainer := by
+    rw [← Value.isContentContainer_eraseTypes, hyy, Value.isContentContainer_eraseTypes]
+    exact hct'
+  have hyc : y.childAt e = some c' := by
+    rw [← Value.childAt_eraseTypes_container hct, hyy, Value.childAt_eraseTypes_container hct',
+      hyc']
+  refine h Q₀ e R y c' ℓ α₀ τ_p_0 τ_p w (Value.rel_visibleAlong_back hchild hvc he hvis) hy hct
+    hyc hr (fun hi => hnh ?_) hh hp hnf
+  rcases (Value.insideFoldedHidingIn_cons_m401 hyc).mp hi with hf | hc
+  · exact (Value.insideFoldedHidingIn_cons_m401 hyc').mpr (.inl (hf.of_eraseTypes hyy))
+  · exact (Value.insideFoldedHidingIn_cons_m401 hyc').mpr (.inr hc)
+
+theorem Value.ContainerSelfViewKS.strictView {K Γ_out : BC.LftCtx} {Ω : Env}
+    {F_base : Finset Lifetime} {r : Value}
+    (h : r.ContainerSelfViewKS D Δ K Γ_out Ω F_base) :
+    r.strictView.ContainerSelfViewKS D Δ K Γ_out Ω F_base := by
+  intro Q₀' e R' y' c' ℓ α₀ τ_p_0 τ_p w' hvis' hy' hct' hyc' hr' hnh hh hp hnf
+  obtain ⟨Q₀, y, hy, hnode_y, hvisQ, -, -⟩ := Value.strictView_backRead Q₀' r y' hy'
+  obtain ⟨hct, cy, hyc, hcc⟩ : y.IsContentContainer ∧
+      ∃ cy, y.childAt e = some cy ∧ (c' = cy ∨ c' = cy.strictView) := by
+    rcases hnode_y with rfl | ⟨rfl, hns⟩
+    · exact ⟨hct', c', hyc', .inl rfl⟩
+    · refine ⟨(Value.strictView_isContentContainer hns).mp hct', ?_⟩
+      rcases Value.childAt_strictView hyc' with ⟨cy, hcy, hc⟩ | ⟨ℓ, x, hx, -⟩
+      · exact ⟨cy, hcy, hc.symm⟩
+      · exact absurd ⟨ℓ, x, hx⟩ hns
+  have hfy : ∀ {ch : Finset Lifetime}, y.FoldHidesIn_m401 α₀ ch → y'.FoldHidesIn_m401 α₀ ch := by
+    intro ch hf
+    rcases hnode_y with rfl | ⟨rfl, -⟩
+    · exact hf
+    · exact hf.strictView
+  rcases hcc with rfl | rfl
+  · refine h Q₀ e R' y c' ℓ α₀ τ_p_0 τ_p w' (hvisQ hvis') hy hct hyc hr' (fun hi => hnh ?_) hh hp
+      hnf
+    rcases (Value.insideFoldedHidingIn_cons_m401 hyc).mp hi with hf | hc
+    · exact (Value.insideFoldedHidingIn_cons_m401 hyc').mpr (.inl (hfy hf))
+    · exact (Value.insideFoldedHidingIn_cons_m401 hyc').mpr (.inr hc)
+  · obtain ⟨Q, w, hQ, htoBC, ht⟩ := Value.strictView_mutBorrow_hiding hr'
+    have hk := h Q₀ e Q y cy ℓ α₀ τ_p_0 τ_p w (hvisQ hvis') hy hct hyc hQ (fun hi => hnh ?_) hh hp
+      hnf
+    · unfold HasType at hk ⊢
+      rwa [← htoBC]
+    · rcases (Value.insideFoldedHidingIn_cons_m401 hyc).mp hi with hf | hc
+      · exact (Value.insideFoldedHidingIn_cons_m401 hyc').mpr (.inl (hfy hf))
+      · exact (Value.insideFoldedHidingIn_cons_m401 hyc').mpr (.inr (hc.of_along_m401 ht))
+
+theorem Value.ContainerSelfViewKS.write_beside {K Γ_out : BC.LftCtx} {Ω : Env}
+    {F_base : Finset Lifetime} {u_c v u' : Value} {Pw : PathElems}
+    (h : u_c.ContainerSelfViewKS D Δ K Γ_out Ω F_base) (hvisP : u_c.VisibleAlong Pw)
+    (hw : Write u_c Pw v u') {Q₀ R : PathElems} {e : PathElem} {y d : Value}
+    (hQ : u'.VisibleAlong Q₀) (hy : Read u' Q₀ y) (hct : y.IsContentContainer)
+    (hyd : y.childAt e = some d) (hn : ¬ Pw <+: Q₀ ++ e :: R) :
+    ∀ ℓ α₀ τ_p_0 τ_p w, Read d R (.mutBorrow ℓ α₀ (some α₀) τ_p_0 τ_p w) →
+      ¬ y.InsideFoldedHidingIn α₀ (Env.chain Ω α₀) (e :: R) →
+      α₀ ∈ Ω.hidden → α₀ ∈ Env.prot Γ_out Ω → α₀ ∉ Ω.reach F_base →
+      HasType D Δ (K.killOpt (some α₀)) ∅ w τ_p := by
+  have hQ₀ : u_c.VisibleAlong Q₀ := (hw.visibleAlong_iff Q₀ fun e' S hS =>
+    hn ⟨e' :: S ++ e :: R, by rw [hS]; simp⟩).mp hQ
+  have hy₀ : Read u_c Q₀ y := by
+    rcases hw.read_cases hy with ⟨-, hs⟩ | ⟨S, hS, -⟩ | ⟨S, hPS, hne, old, hold, hwo⟩
+    · exact hs
+    · exact absurd ⟨S ++ e :: R, by rw [hS]; simp⟩ hn
+    · exfalso
+      obtain ⟨e', S', rfl⟩ := List.exists_cons_of_ne_nil hne
+      have hold_ct : old.IsContentContainer := (hwo.isContentContainer_cons).mp hct
+      obtain ⟨c, hc⟩ := Value.VisibleAlong.visibleChildAt_of_read' (hPS ▸ hvisP) hold
+      rw [hold_ct.visibleChildAt] at hc
+      cases hc
+  exact fun ℓ α₀ τ_p_0 τ_p w hr hnh hh hp hnf =>
+    h Q₀ e R y d ℓ α₀ τ_p_0 τ_p w hQ₀ hy₀ hct hyd hr hnh hh hp hnf
+
 end BorrowCheck.LLBCA
 
 namespace BorrowCheck.LLBCA.Call
@@ -244,10 +369,10 @@ namespace BorrowCheck.LLBCA.Call
     a visible path, with a hidden initial lifetime, off the folded values hiding it or its anchor
     chain, has its live form in the caller's context after the call, or its initial lifetime is
     in `Γ.live \ G` or reached from it. -/
-def CallerLiveForms_m401 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env)
-    (u : Value) : Prop :=
+def CallerLiveForms_m401 (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (Γ' : BC.LftCtx) (Ω' : Env) (u : Value) : Prop :=
   ∀ G : Finset Lifetime, (∀ p ∈ Ω.anchors, p.1 ∉ G) →
-    u.ContainerLiveForms_m401 D Δ (Env.hctx Γ Ω') Ω' (Γ.live \ G)
+    u.ContainerLiveForms_m401 D Δ (Env.hctx Γ' Ω') Ω' (Γ.live \ G)
 
 end BorrowCheck.LLBCA.Call
 

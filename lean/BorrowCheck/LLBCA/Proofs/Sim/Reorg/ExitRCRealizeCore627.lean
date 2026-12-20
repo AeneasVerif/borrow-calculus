@@ -238,10 +238,16 @@ structure Env.ExitRCGates_m613B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
     (σ_0 σ : BC.Ty) (u : Value), Read c' U (.mutBorrow ℓ β₀ β σ_0 σ u) →
     Env.FksAt D Δ Γ (Ω.update i out) ⟨i, (Q ++ [e]) ++ U⟩ β₀ β σ u
   fvh : ∀ (U : PathElems) (ℓ : LoanId) (β₀ a : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
-    Read c' U (.mutBorrow ℓ β₀ (some a) σ_0 σ u) → β₀ ∈ Ω.hidden.toFinset →
-    β₀ ∉ Env.prot Γ Ω → a ≠ β₀ →
-    ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, (Q ++ [e]) ++ U⟩ β₀ →
+    Read c' U (.mutBorrow ℓ β₀ (some a) σ_0 σ u) → a ≠ β₀ →
+    ((β₀ ∈ Ω.hidden.toFinset ∧ β₀ ∉ Env.prot Γ Ω ∧
+        ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, (Q ++ [e]) ++ U⟩ β₀) ∨
+      (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧
+        ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, (Q ++ [e]) ++ U⟩ a)) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ u σ
+  pin2V : ∀ (U : PathElems) (ℓ : LoanId) (β₀ b : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
+    Read c' U (.mutBorrow ℓ β₀ (some b) σ_0 σ u) →
+    out.PinnableAlong (fun η => η = b ∨ η ∈ Ω.chain b) ((Q ++ [e]) ++ U) →
+    b ∈ Ω.hidden → b ∈ Env.prot Γ Ω
   cov : ∀ (U : PathElems) (ℓ : LoanId) (β₀ α : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
     Read c' U (.mutBorrow ℓ β₀ (some α) σ_0 σ u) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
     α ∈ Ω.hidden → α ∉ Env.prot Γ Ω →
@@ -318,7 +324,9 @@ end RC617
     (`Env.exitRCCand_of_norm_m617B`). -/
 def Value.RcNorm_m617B (Γ : BC.LftCtx) (Ω : Env) (c' : Value) : Prop :=
   ∀ (U : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (σ_0 σ : BC.Ty)
-    (u : Value), Read c' U (.mutBorrow ℓ β₀ β σ_0 σ u) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
+    (u : Value), Read c' U (.mutBorrow ℓ β₀ β σ_0 σ u) →
+    ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+      ∃ a, β = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) →
     β = none ∧ c'.PinAlong U
 
 /-- **Normal content of a dead-good type is SOLO** (m611C's C4 through m618I's route): each such
@@ -332,18 +340,20 @@ theorem Value.RcNorm_m617B.solo {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hwf : c'.WellFormed D Δ (Env.hctx Γ Ω) Α ad) (hah : c'.AnchorsHidden)
     (hhl : c'.HiddenLive (Env.hctx Γ Ω)) : Value.RcSolo_m613B D Δ Γ Ω c' := by
   intro U ℓ β₀ β σ_0 σ u hr hh hp
-  obtain ⟨rfl, hpa⟩ := h U ℓ β₀ β σ_0 σ u hr hh hp
+  obtain ⟨rfl, hpa⟩ := h U ℓ β₀ β σ_0 σ u hr (.inl ⟨hh, hp⟩)
   refine ⟨rfl, ?_⟩
   have hgN := Value.deadGood_pinAlong_m256A hD hpa hr hwf hah hhl (hto ▸ hg)
   simp only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] at hgN
   exact hgN.apply (P := []) .nil (.emptyDead rfl)
 
 /-- Proof-only (round m617B): **visible realized content** — every mutable borrow of `c'` whose
-    initial lifetime is hidden and unprotected lies at a BC-visible path of `c'` (positional only:
-    its view is then `none` by itself, `Value.RcVis_m617B.norm`). -/
+    initial lifetime or view is hidden and unprotected lies at a BC-visible path of `c'`
+    (positional only: its view is then `none` by itself, `Value.RcVis_m617B.norm`). -/
 def Value.RcVis_m617B (Γ : BC.LftCtx) (Ω : Env) (c' : Value) : Prop :=
   ∀ (U : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (σ_0 σ : BC.Ty)
-    (u : Value), Read c' U (.mutBorrow ℓ β₀ β σ_0 σ u) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
+    (u : Value), Read c' U (.mutBorrow ℓ β₀ β σ_0 σ u) →
+    ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω) ∨
+      ∃ a, β = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω) →
     c'.VisibleAlong U
 
 /-- **A hidden-unprotected borrow at a visible path of a hidden-free content is normalized**: its
@@ -355,8 +365,8 @@ theorem Value.RcVis_m617B.norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : c'.RcVis_m617B Γ Ω) (hto : c'.toBC = κ) (hX : ∀ z ∈ Ω.hidden, z ∉ κ.lifetimes)
     (hwf : c'.WellFormed D Δ (Env.hctx Γ Ω) Α ad) (hval : c'.AllValidLifetimes (Env.hctx Γ Ω)) :
     c'.RcNorm_m617B Γ Ω := by
-  intro U ℓ β₀ β σ_0 σ u hr hh hp
-  have hvis := h U ℓ β₀ β σ_0 σ u hr hh hp
+  intro U ℓ β₀ β σ_0 σ u hr hcond
+  have hvis := h U ℓ β₀ β σ_0 σ u hr hcond
   refine ⟨?_, Value.PinAlong.of_visibleAlong hvis⟩
   cases β with
   | none => rfl
@@ -365,13 +375,16 @@ theorem Value.RcVis_m617B.norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hyκ : y ∈ κ.lifetimes := by
         rw [← hto]
         exact hr.toBC_lifetimes_subset hvis (by simp [Value.toBC, BC.Ty.lifetimes])
-      have hwfN := Value.WellFormed.read_at_spine hr hwf
-        (Value.PinAlong.foldedSpine U (Value.PinAlong.of_visibleAlong hvis))
-      have hle : BC.LftLe (Env.hctx Γ Ω) (some y) (some β₀) := hwfN.1
-      have hyv := (hval.read hr).2.1
-      rcases (Env.hctx_live_mem_iff Γ Ω y).mp (BC.LftValid_some.mp hyv) with hyl | hyh
-      · exact hp (Env.prot_of_liveLe hhw hyl hh hle)
-      · exact hX y hyh hyκ
+      rcases hcond with ⟨hh, hp⟩ | ⟨a, ha, hah, -⟩
+      · have hwfN := Value.WellFormed.read_at_spine hr hwf
+          (Value.PinAlong.foldedSpine U (Value.PinAlong.of_visibleAlong hvis))
+        have hle : BC.LftLe (Env.hctx Γ Ω) (some y) (some β₀) := hwfN.1
+        have hyv := (hval.read hr).2.1
+        rcases (Env.hctx_live_mem_iff Γ Ω y).mp (BC.LftValid_some.mp hyv) with hyl | hyh
+        · exact hp (Env.prot_of_liveLe hhw hyl hh hle)
+        · exact hX y hyh hyκ
+      · cases ha
+        exact hX y hah hyκ
 
 end BorrowCheck.LLBCA
 

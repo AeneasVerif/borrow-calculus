@@ -40,13 +40,17 @@ theorem Value.notMb_of_m366A {x : Value} (hx : x.isMb_m366A = false) :
 theorem Value.mbSyn_slRemove_m366A {E : Env} {big small : Value} {g : Lifetime → Prop}
     (h : Value.SlRemoveTuD big small)
     (hb : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-      (w : Value), Read big P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-      ¬ big.FoldedSpineAlong P ∨ big.InsideFoldedHidingChainAlong E P α₀) :
+      (w : Value), Read big P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (g α₀ → ¬ big.FoldedSpineAlong P ∨ big.InsideFoldedHidingChainAlong E P α₀) ∧
+      (∀ a, α = some a → g a →
+        ¬ big.FoldedSpineAlong P ∨ big.InsideFoldedHidingChainAlong E P a)) :
     ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
-      (w : Value), Read small P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-      ¬ small.FoldedSpineAlong P ∨ small.InsideFoldedHidingChainAlong E P α₀ := by
+      (w : Value), Read small P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (g α₀ → ¬ small.FoldedSpineAlong P ∨ small.InsideFoldedHidingChainAlong E P α₀) ∧
+      (∀ a, α = some a → g a →
+        ¬ small.FoldedSpineAlong P ∨ small.InsideFoldedHidingChainAlong E P a) := by
   obtain ⟨W, m, vis, ℓs, αs, hr, hw⟩ := h
-  intro P ℓ α₀ α τ_p_0 τ_p w hm hg
+  intro P ℓ α₀ α τ_p_0 τ_p w hm
   obtain ⟨P', hP, hc⟩ := PathElems.ShiftTuD.exists_tuD W P
   obtain ⟨n', hn', hk⟩ := Read.slFwd_tuD hr hw hm hP fun he he' => by
     obtain ⟨Y, hY, rfl⟩ := hc (he ▸ List.prefix_refl W)
@@ -58,9 +62,14 @@ theorem Value.mbSyn_slRemove_m366A {E : Env} {big small : Value} {g : Lifetime �
       rw [hw'] at hn'
       exact ⟨w', hn'⟩
   obtain ⟨w', hbig⟩ := hbig
-  rcases hb P' ℓ α₀ α τ_p_0 τ_p w' hbig hg with hns | hfc
-  · exact .inl fun hs => hns (Value.FoldedSpineAlong.slFwd_tuD hr hw hs hP)
-  · exact .inr (Value.InsideFoldedHidingChainAlong.slBack_tuD hr hw hfc hP)
+  have h' := hb P' ℓ α₀ α τ_p_0 τ_p w' hbig
+  refine ⟨fun hg => ?_, fun a ha hg => ?_⟩
+  · rcases h'.1 hg with hns | hfc
+    · exact .inl fun hs => hns (Value.FoldedSpineAlong.slFwd_tuD hr hw hs hP)
+    · exact .inr (Value.InsideFoldedHidingChainAlong.slBack_tuD hr hw hfc hP)
+  · rcases h'.2 a ha hg with hns | hfc
+    · exact .inl fun hs => hns (Value.FoldedSpineAlong.slFwd_tuD hr hw hs hP)
+    · exact .inr (Value.InsideFoldedHidingChainAlong.slBack_tuD hr hw hfc hP)
 
 end BorrowCheck.LLBCA
 

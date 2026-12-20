@@ -151,7 +151,8 @@ theorem Env.SimInvariant.restoreKS_m209C {Γ Γ' : LftCtx} {held : List Value} {
     (hkaH : Env.RestoreClassAH_m287A D Δ Γ Γ' (Env.consAnonList held Ω)) :
     Env.SimKitKS D Δ Γ' held Ω := by
   have hle := Env.hctx_le_mono (Ω := Env.consAnonList held Ω) hΓ h.hiddenWf.not_live
-    fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl)
+    (fun x hx hl => h.hiddenWf.not_live x hx (hlive' x hl))
+    (fun _ _ h => hlive h)
   obtain ⟨h1, h2, h3⟩ := Env.simKitKS_restore_split_m209C hlive' hlive hle
     (fun x hx => h.hiddenWf.not_live x hx) h.outerProtKillForms h.fksViewKillProt
     h.outerProtKillFormsH hka.classA (Env.restoreClassB_of_hid_m209C hkb) hkaH

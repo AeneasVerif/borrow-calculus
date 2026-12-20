@@ -43,33 +43,36 @@ theorem goodBelow_none {Θ : BC.LftCtx} {a : Lifetime} {r : Option Lifetime}
     (`RC608.Prog`). By strong induction on the ADT nodes of the container's content, then on the size
     of its component. -/
 theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List Lifetime}
-    (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Θ : BC.LftCtx} {ℓ : LoanId} {α₀ a : Lifetime}
+    (hh : HideCtx Γ γs) {A : Lifetime → Prop} {Θ : BC.LftCtx} {ℓ : LoanId} {α₀ a t : Lifetime}
     {τ_p_0 : BC.Ty} :
     ∀ (N M : Nat) {Ω : Env} {i : Nat} {x : String} {root : Value} {Q : PathElems}
       {e : PathElem} {c : Value} {κ : BC.Ty} {P : PathElems} {μ : Option Lifetime}
       {τ_p : BC.Ty} {w : Value},
     c.adtCount = N → sizeOf κ = M →
-    Env.SimInvariant D Δ (hideBase Γ γs) [] Ω → Env.DeadVisiblePinnedP A Ω →
+    Env.SimInvariant D Δ (hideBase Γ γs) [] Ω →
+    (∀ c ∈ Ω.upConstraints, c.longer ∉ γs) →
+    Env.DeadVisiblePinnedP A Ω →
     Env.hctx (hideBase Γ γs) Ω = Θ →
-    (α₀ ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-      (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ α₀) →
-    ¬ Ω.ProtAfterHide Γ γs α₀ → BC.LftLe Θ (some a) (some α₀) →
+    (t ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+      (fun x y => (x, y) ∈ Ω.anchors ∧ (x ∈ Ω.hidden ∨ x ∈ γs)) γ t) →
+    ¬ Ω.ProtAfterHide Γ γs t → BC.LftLe Θ (some a) (some t) →
     i < Ω.curFrame.bindings.length → Ω.bindings[i]? = some (.named x, root) →
-    Cont D root Q e c κ → root.PinAlong (Q ++ e :: P) → Ω.PinnablePath α₀ ⟨i, Q ++ e :: P⟩ →
+    Cont D root Q e c κ → root.PinAlong (Q ++ e :: P) → Ω.PinnablePath t ⟨i, Q ++ e :: P⟩ →
     Read c P (.mutBorrow ℓ α₀ μ τ_p_0 τ_p w) → BC.LftLe Θ μ (some a) →
     (∀ y ∈ κ.lifetimes, ¬ BC.NormBad Θ a (some y)) →
-    ∃ Ω', Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω' ∧ Prog Ω Ω' ℓ α₀ τ_p_0 := by
+    (∀ y ∈ κ.lifetimes, y ∈ Ω.hidden → root.InsideFoldedHidingAlong (Q ++ [e]) y) →
+    ∃ Ω', Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω' ∧ Prog Ω Ω' ℓ α₀ t τ_p_0 := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ihN =>
   intro M
   induction M using Nat.strong_induction_on with
   | _ M ihM =>
-  intro Ω i x root Q e c κ P μ τ_p w hN hM hinv hdvp hΘ hAr hnp haα hcur hget hcont hpa hpin hrM
-    hμ hgood
+  intro Ω i x root Q e c κ P μ τ_p w hN hM hinv hγ_up hdvp hΘ hAr hnp haα hcur hget hcont hpa hpin hrM
+    hμ hgood hcont_hid
   have hrc : Read root (Q ++ [e]) c := hcont.read
   obtain ⟨c', out, X', hwAll, hrX', hnX', hcX', hstep, hget', hexact, hsc, hvl, hadt, hres, hu,
-    hu', hrl, hmb⟩ := rc_step (A := A) hinv hdvp hcur hget (Value.PinAlong.prefix hpa) hcont
+    hu', hrl, hmb⟩ := rc_step (A := A) hinv hdvp hcur hget (Value.PinAlong.prefix hpa) hcont hcont_hid
   set Ω₁ := Ω.update i out
   have hinv₁ : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω₁ := hstep.2.1
   have hdvp₁ : Env.DeadVisiblePinnedP A Ω₁ := hstep.2.2.2.1
@@ -78,13 +81,13 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
   have hΘ₁ : Env.hctx (hideBase Γ γs) Ω₁ = Θ := by
     rw [← hΘ]
     exact Env.hctx_congr (fun z => by rw [hhid₁]) hanc₁
-  have hchain : Env.chain Ω₁ α₀ = Env.chain Ω α₀ :=
-    Env.chain_congr_perm (fun z => by rw [hhid₁]) hanc₁ α₀
+  have hchain : Env.chain Ω₁ t = Env.chain Ω t :=
+    Env.chain_congr_perm (fun z => by rw [hhid₁]) hanc₁ t
   have hcur₁ : i < Ω₁.curFrame.bindings.length := by
     rw [Env.curFrame_bindings_length_update]
     exact hcur
   /- the subject in the source content -/
-  set H : Lifetime → Prop := fun η => η = α₀ ∨ η ∈ Ω.chain α₀
+  set H : Lifetime → Prop := fun η => η = t ∨ η ∈ Ω.chain t
   obtain ⟨x₀, root₀, hget₀, hpal⟩ := hpin
   rw [hget] at hget₀
   obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hget₀)
@@ -138,7 +141,7 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
     (List.mem_append.mp h).elim hvarQe hv'
   have hpaOut : out.PinAlong ((Q ++ [e]) ++ P') :=
     Value.PinnableAlong.pinAlong hrM' hpinOut hvarNew
-  have hpin₁ : Ω₁.PinnablePath α₀ ⟨i, Q ++ e :: P'⟩ :=
+  have hpin₁ : Ω₁.PinnablePath t ⟨i, Q ++ e :: P'⟩ :=
     ⟨x, out, hget', by
       rw [hchain]
       rw [List.append_assoc, List.singleton_append] at hpinOut
@@ -168,8 +171,8 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
           refine Read.toBC_lifetimes_subset hr' hvis ?_
           simp [Value.toBC, BC.Ty.lifetimes]
     subst hnone
-    exact ⟨Ω₁, hstep, .inr (.inr ⟨hrl₁, hmb₁, ⟨i, Q ++ e :: P'⟩, τ_p', w', hrE, hinvis,
-      hpin₁⟩)⟩
+    exact ⟨Ω₁, hstep, .inr (.inr ⟨hrl₁, hmb₁, ⟨i, Q ++ e :: P'⟩, x, out, τ_p', w', hcur₁, hget',
+      by simpa using hrM', by simpa using hpaOut, hinvis, hpin₁⟩)⟩
   /- below the first opaque node `F` of the realized content: the next container -/
   have hFsub : F.toBC.lifetimes ⊆ κ.lifetimes := hexact ▸ Read.toBC_lifetimes_subset hrF hv₁
   have hFsize : sizeOf F.toBC ≤ sizeOf κ := hexact ▸ sizeOf_toBC_le_of_visible hrF hv₁
@@ -180,18 +183,18 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
   have hpaN : out.PinAlong ((Q ++ e :: P₁) ++ e₁ :: P₂) := by
     rw [← hpath]
     simpa using hpaOut
-  have hpinN : Ω₁.PinnablePath α₀ ⟨i, (Q ++ e :: P₁) ++ e₁ :: P₂⟩ := by
+  have hpinN : Ω₁.PinnablePath t ⟨i, (Q ++ e :: P₁) ++ e₁ :: P₂⟩ := by
     rw [← hpath]
     exact hpin₁
-  have hAr₁ : α₀ ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
-      (fun x y => (x, y) ∈ Ω₁.anchors ∧ (x ∈ Ω₁.hidden ∨ x ∈ γs)) γ α₀ := by
+  have hAr₁ : t ∈ γs ∨ ∃ γ ∈ γs, Relation.TransGen
+      (fun x y => (x, y) ∈ Ω₁.anchors ∧ (x ∈ Ω₁.hidden ∨ x ∈ γs)) γ t := by
     rcases hAr with h | ⟨γ, hγ, hT⟩
     · exact .inl h
-    · refine .inr ⟨γ, hγ, Relation.TransGen.mono (fun _ _ h => ⟨(hanc₁ _).mpr h.1, ?_⟩) γ α₀ hT⟩
+    · refine .inr ⟨γ, hγ, Relation.TransGen.mono (fun _ _ h => ⟨(hanc₁ _).mpr h.1, ?_⟩) γ t hT⟩
       rw [hhid₁]
       exact h.2
-  have hnp₁ : ¬ Ω₁.ProtAfterHide Γ γs α₀ := fun h =>
-    hnp ((Env.protAfterHide_congr hhid₁ hanc₁ α₀).mp h)
+  have hnp₁ : ¬ Ω₁.ProtAfterHide Γ γs t := fun h =>
+    hnp ((Env.protAfterHide_congr hhid₁ hanc₁ t).mp h)
   have hwfG : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω₁ := by
     simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
   rcases opaque_cases hpF hnF (fun T n τs vs V he => by
@@ -203,14 +206,21 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
     have hcont₂ : Cont D out (Q ++ e :: P₁) .loan d τ₂ := .inl ⟨_, hrF₂, hs₂, rfl, hc₂⟩
     have hgood₂ : ∀ y ∈ τ₂.lifetimes, ¬ BC.NormBad Θ a (some y) := fun y hy =>
       hgood y (hFsub (Value.actStored_lifetimes_m473A hs₂ hy))
+    have hcont_hid₂ : ∀ y ∈ τ₂.lifetimes, y ∈ Ω₁.hidden →
+        out.InsideFoldedHidingAlong ((Q ++ e :: P₁) ++ [.loan]) y := fun y hy hyh => by
+      have hyk : y ∈ κ.lifetimes := hFsub (Value.actStored_lifetimes_m473A hs₂ hy)
+      simpa [List.append_assoc] using write_insideFoldedHidingAlong_above (R := P₁ ++ [.loan]) hwAll
+        (hcont_hid y hyk (by rwa [hhid₁] at hyh))
     have hsz : sizeOf τ₂ < M := hM ▸ lt_of_lt_of_le (actStored_size hs₂) hFsize
     by_cases hlt : d.adtCount < N
-    · obtain ⟨Ω₂, hst₂, hpr₂⟩ := ihN _ hlt (sizeOf τ₂) rfl rfl hinv₁ hdvp₁ hΘ₁ hAr₁ hnp₁ haα
-        hcur₁ hget' hcont₂ hpaN hpinN hrd hμ' hgood₂
+    · obtain ⟨Ω₂, hst₂, hpr₂⟩ := ihN _ hlt (sizeOf τ₂) rfl rfl hinv₁
+        (by simpa only [Ω₁, Env.upConstraints_update] using hγ_up) hdvp₁ hΘ₁ hAr₁ hnp₁ haα
+        hcur₁ hget' hcont₂ hpaN hpinN hrd hμ' hgood₂ hcont_hid₂
       exact ⟨Ω₂, hstep.trans hst₂, hpr₂.of_le hrl₁ hmb₁⟩
     · have hdN : d.adtCount = N := by omega
-      obtain ⟨Ω₂, hst₂, hpr₂⟩ := ihM _ hsz hdN rfl hinv₁ hdvp₁ hΘ₁ hAr₁ hnp₁ haα
-        hcur₁ hget' hcont₂ hpaN hpinN hrd hμ' hgood₂
+      obtain ⟨Ω₂, hst₂, hpr₂⟩ := ihM _ hsz hdN rfl hinv₁
+        (by simpa only [Ω₁, Env.upConstraints_update] using hγ_up) hdvp₁ hΘ₁ hAr₁ hnp₁ haα
+        hcur₁ hget' hcont₂ hpaN hpinN hrd hμ' hgood₂ hcont_hid₂
       exact ⟨Ω₂, hstep.trans hst₂, hpr₂.of_le hrl₁ hmb₁⟩
   · /- a folded field: unanchored (`hidden_wf`) and headed (well-formedness) -/
     have hcons₁ : Env.consAnonList [] Ω₁ = Ω₁ := by simp [Env.consAnonList]
@@ -239,15 +249,26 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
     have hgood₂ : ∀ y ∈ (T_d.fieldTypesExists n αs τs (ηs.map some))[k].lifetimes,
         ¬ BC.NormBad Θ a (some y) := by
       rw [← hΘ₁]
-      exact Env.foldPass_fieldType_not_normBad hh hhw₁ hAr₁ hnp₁ (hΘ₁ ▸ haα)
+      exact Env.foldPass_fieldType_not_normBad hh hhw₁ (hcons₁ ▸ hinv₁.upWf)
+        (by simpa only [Ω₁, Env.upConstraints_update] using hγ_up) hAr₁ hnp₁ (hΘ₁ ▸ haα)
         (EnvRead.mem_folds (π := ⟨i, Q ++ e :: P₁⟩) (.base hl₁' hrF₂))
         (fun y hy => by rw [hΘ₁]; exact hgood y (hFsub hy)) hk'
+    have hcont_hid₂ : ∀ y ∈ (T_d.fieldTypesExists n αs τs (ηs.map some))[k].lifetimes,
+        y ∈ Ω₁.hidden → out.InsideFoldedHidingAlong ((Q ++ e :: P₁) ++ [.field k]) y :=
+      fun y hy hyh => by
+        rcases ABS.mem_fieldTypes_lifetimes (T := T) (List.getElem?_eq_getElem hk') hy with h | h
+        · have hyk : y ∈ κ.lifetimes := hFsub (by simpa only [Value.toBC_folded_m192B] using h)
+          simpa [List.append_assoc] using write_insideFoldedHidingAlong_above (R := P₁ ++ [.field k])
+            hwAll (hcont_hid y hyk (by rwa [hhid₁] at hyh))
+        · exact ⟨Q ++ e :: P₁, .field k, [], T, n, some (αs, θ), τs, vs, ηs, none, φ, rfl, hrF₂,
+            by simpa using h⟩
     have hlt : d.adtCount < N := by
       have h1 := (adtCount_child_lt (Value.pinChildAt_childAt hpF)).2 _ _ _ _ _ _ _ _ _ rfl
       have h2 := adtCount_read_le hrF
       omega
-    obtain ⟨Ω₂, hst₂, hpr₂⟩ := ihN _ hlt _ rfl rfl hinv₁ hdvp₁ hΘ₁ hAr₁ hnp₁ haα
-      hcur₁ hget' hcont₂ hpaN hpinN hrd hμ' hgood₂
+    obtain ⟨Ω₂, hst₂, hpr₂⟩ := ihN _ hlt _ rfl rfl hinv₁
+      (by simpa only [Ω₁, Env.upConstraints_update] using hγ_up) hdvp₁ hΘ₁ hAr₁ hnp₁ haα
+      hcur₁ hget' hcont₂ hpaN hpinN hrd hμ' hgood₂ hcont_hid₂
     exact ⟨Ω₂, hstep.trans hst₂, hpr₂.of_le hrl₁ hmb₁⟩
 
 end RC608

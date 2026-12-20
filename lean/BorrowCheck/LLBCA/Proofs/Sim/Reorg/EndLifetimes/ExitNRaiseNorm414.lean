@@ -584,19 +584,40 @@ def Env.NRaiseLNormDR_m420A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     (round m420A): above a hidden lifetime `Γ^Ω` orders only hidden lifetimes
     (`Env.hctx_lftLe_hidden`). The "good" predicate of the producer's index facts. -/
 theorem Env.hidLe_notHidden_m420A {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {γ : Lifetime} (hγ : γ ∈ Ω.hidden) {y : Lifetime} (hy : y ∉ Ω.hidden) :
+    (hup : Env.UpWf Γ Ω) {γ : Lifetime} (hγ : γ ∈ Ω.hidden) {y : Lifetime}
+    (hy : y ∉ Ω.hidden) (hupY : ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some y)) :
     ¬ BC.LftLe (Env.hctx Γ Ω) (some γ) (some y) := by
   intro hle
-  obtain ⟨y', hy', hy'h⟩ := Env.hctx_lftLe_hidden hhw.not_live hle γ rfl hγ
-  cases hy'
-  exact hy hy'h
+  rcases Env.hctx_lftLe_hidden hhw.not_live hup hle γ rfl hγ with
+    ⟨y', hy', hy'h⟩ | ⟨c, hcu, y', hy', hcy⟩
+  · cases hy'
+    exact hy hy'h
+  · cases hy'
+    exact hupY c hcu hcy
+
+/-- **A hidden lifetime is below no BC-view lifetime of a named binding** (round m420A + `up_wf`):
+    such lifetimes are neither hidden (`HiddenWf`) nor above an upward target (`UpWf`). -/
+theorem Env.hidLe_notNamed_m420A {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {x : String} {root : Value}
+    (hbind : (BC.Binder.named x, root) ∈ Ω.bindings) {γ : Lifetime} (hγ : γ ∈ Ω.hidden)
+    {y : Lifetime} (hy : y ∈ root.toBC.lifetimes) :
+    ¬ BC.LftLe (Env.hctx Γ Ω) (some γ) (some y) := by
+  refine Env.hidLe_notHidden_m420A hhw hup hγ ?_ ?_
+  · intro hyh
+    have h3 := hhw.2.2.1 x root hbind
+    have : y ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hyh, hy⟩
+    rw [h3] at this
+    exact Finset.notMem_empty y this
+  · exact fun c hcu hcy => hup.2.1 c hcu y hcy x root hbind hy
 
 /-- **An existential of an unanchored fold on a pinnable path is not below the view** (round m420A;
     the exit twin of `Env.foldPass_existential_not_normBad`): a hidden `η ≤ a ≤ α₀` is `α₀` or in
     `α₀`'s anchor chain (`Env.hidden_le_chain`), so the fold hiding `η` blocks pinning on the path
     — against `hpin`. -/
 theorem Env.existential_not_le_view_m420A {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {a α₀ : Lifetime} (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) {i : Nat}
+    {a α₀ : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hnpα₀ : α₀ ∉ Env.prot Γ Ω)
+    (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) {i : Nat}
     {b : BC.Binder} {root : Value} (hget : Ω.bindings[i]? = some (b, root)) {P : PathElems}
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P) {Q₁ S : PathElems}
     {e : PathElem} (hP : P = Q₁ ++ e :: S) {T : String} {n : Nat} {hdr : Option AdtHeader}
@@ -608,7 +629,7 @@ theorem Env.existential_not_le_view_m420A {Γ : BC.LftCtx} {Ω : Env} (hhw : Env
   have hηh : η ∈ Ω.hidden := (EnvRead.base (π := ⟨i, Q₁⟩) hl hrK).hidden_subset η
     (by simp [Value.hidden, hη])
   refine hpin Q₁ e S _ hP hrK ⟨η, by simp [Value.ownHidden, Value.foldInfo, hη], ?_⟩
-  exact Env.hidden_le_chain hhw hηh (hle.trans haα₀)
+  exact Env.hidden_le_chain hhw hηh hα₀ hnpα₀ (hle.trans haα₀)
 
 
 /-- The BC image of a path is taken element-wise. -/
@@ -674,11 +695,13 @@ theorem Value.StructAlong.slPathFP_m420A : ∀ {v : Value} {R : PathElems}, v.St
        protecting the view — or hidden, below a non-hidden member). Then
        `BC.SubtypeTF.replace_norm_struct_m420A`. -/
 theorem Env.nraiseLCand_of_invisibleFold_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {π : Path}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {π : Path}
     {x : String} {root : Value} (hget : Ω.bindings[π.pos]? = some (.named x, root))
     (hpa : root.PinAlong π.projs) {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hrr : Read root π.projs (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
     (ha : a ∈ Ω.hidden) (hnp : a ∉ Env.prot Γ Ω)
+    (hα₀ : α₀ ∈ Ω.hidden) (hnpα₀ : α₀ ∉ Env.prot Γ Ω)
     (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀))
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs)
     (hshape : Env.ExitInvisibleFold_m420A D root π) :
@@ -812,7 +835,7 @@ theorem Env.nraiseLCand_of_invisibleFold_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} 
     rw [h3] at this
     simp at this
   have hGroot : ∀ y ∈ root.toBC.lifetimes, G (some y) := fun y hy γ hγ _ =>
-    Env.hidLe_notHidden_m420A hhw hγ (hroot y hy)
+    Env.hidLe_notNamed_m420A hhw hup hmemΩ hγ hy
   have hGΑ₀ : ∀ μ ∈ Value.alphaAt Γh ∅ root Q₀, G μ :=
     Value.alphaAt_good_visible_m420A hGd hGn Q₀ hvQ₀ hGroot (by simp)
   have hGΑK : ∀ μ ∈ ΑK, G μ := Value.alphaAt_good_struct_m420A hGd R hR hGΑ₀
@@ -851,8 +874,8 @@ theorem Env.nraiseLCand_of_invisibleFold_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} 
         have hex : ∀ η ∈ ηs₀ ++ ηs, ¬ BC.LftLe Γh (some η) (some a) := by
           intro η hη
           rcases List.mem_append.mp hη with hη | hη
-          · exact Env.existential_not_le_view_m420A hhw haα₀ hget hpin hP hK₀ hη
-          · exact Env.existential_not_le_view_m420A hhw haα₀ hget hpin hP' hrK hη
+          · exact Env.existential_not_le_view_m420A hhw hα₀ hnpα₀ haα₀ hget hpin hP hK₀ hη
+          · exact Env.existential_not_le_view_m420A hhw hα₀ hnpα₀ haα₀ hget hpin hP' hrK hη
         -- the lifetimes of `K'`'s header are those of `K₀`'s field type at `R`
         have hK'sub : ∀ y, (some y ∈ αs' ∨ ∃ v ∈ τs', y ∈ v.lifetimes) →
             y ∈ (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀].lifetimes := by

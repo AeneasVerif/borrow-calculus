@@ -8,9 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.RenSubst
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Source-body transport obligations. Checking maps are produced by transport;
-    no runtime body execution is assumed. -/
-structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx)
+/-- Source-body transport obligations, decoupled into caller contexts `(Γ_bc, Γ_l)`.
+    Checking maps are produced by transport; no runtime body execution is assumed. -/
+structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ_bc Γ_l : BC.LftCtx)
     (f_d : BC.FunDecl) (σ : BC.RenSubst) (saved : Env) : Prop where
   /-- Produced from the actual declaration's symbol-free initial environment/body. -/
   entry : ∀ (ν₀ : SymbolicId → SymbolicId) (runtimeEntry : Env)
@@ -19,7 +19,7 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
       ((sourceEntryImportedSymbolicIds f_d σ saved runtimeEntry callerContinuation).image ν₀)
       ((blockSymbolicIds f_d.body ∪ f_d.output.symbolicIds).image ν₀) f_d.env
   morph : ∀ Ξ, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
-    FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ Ξ σ.applyLft)
+    FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ (liftContext Γ_bc Ξ σ.applyLft)
   statement : ∀ (ν : SymbolicId → SymbolicId) (imported protectedSymbols : Finset SymbolicId)
       Ξ Ω Ω_a s Out,
     Function.Injective ν →
@@ -39,11 +39,11 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
         (statementWithSymbolicIds ρ s) Out_r ∧
         ∀ o_r ∈ Out_r, ∃ o₀ ∈ Out,
           BC.Outcome.LayoutEquivalent D o_r (outcomeWithSymbolicIds ρ o₀)) ∧
-      BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft)
+      BC.EvalStmt D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft)
         Ω_a
         (instantiateStatementWithSymbolicIds ν σ (statementWithSymbolicIds ρ s)) Out' ∧
       ∀ o ∈ Out',
-        SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν ρ
+        SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν ρ
           (imported.image ν) (protectedSymbols.image ν) Out o
   subtype : ∀ (ν : SymbolicId → SymbolicId) (imported protectedSymbols : Finset SymbolicId) Ξ Ω Ω' Ω_a,
     Function.Injective ν →
@@ -57,20 +57,26 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     ∃ ρ : SymbolicId → SymbolicId,
       PreparedCheckingMap (imported.image ν) (Ω.symbolicIds ∪ protectedSymbols.image ν) ρ ∧
       BC.Env.Subtype D f_d.tyVarCtx Ξ (Ω.substSymbolicIds ρ) (Ω'.substSymbolicIds ρ) ∧
-      BC.Env.Subtype D Δ.toBC (liftContext Γ Ξ σ.applyLft)
+      BC.Env.Subtype D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft)
         Ω_a
         (instantiateEnvWithSymbolicIds ν σ (Ω'.substSymbolicIds ρ)) ∧
       PreparedSourceNamespace (imported.image ν) (protectedSymbols.image ν) (Ω'.substSymbolicIds ρ)
   context : ∀ Ξ Ξ',
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
-    (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft)
+    (liftContext Γ_bc Ξ σ.applyLft).Le (liftContext Γ_bc Ξ' σ.applyLft)
   valid : ∀ ν Ξ Ω, Function.Injective ν → BC.Env.ValidLifetimes Ξ Ω →
-    BC.Env.ValidLifetimes (liftContext Γ Ξ σ.applyLft)
+    BC.Env.ValidLifetimes (liftContext Γ_bc Ξ σ.applyLft)
       (instantiateEnvWithSymbolicIds ν σ Ω)
+  /-- Every named binding in the saved caller frames has its BC-view lifetimes live in `Γ_bc`. -/
+  savedValidBC : ∀ x v, (BC.Binder.named x, v) ∈ saved.bindings →
+    ∀ a ∈ v.toBC.lifetimes, a ∈ Γ_bc.live
+  /-- Off-signature lifetimes avoid `Γ_l.live` (so `frozen_sdiff_liftContext_subset` applies
+      across arbitrary callee transitions `Ξ ↦ Ξ'`). -/
+  offSigAvoids : ∀ α, α ∉ f_d.lifetimes → σ.applyLft α ∉ Γ_l.live
   /-- Runtime realization is needed only for symbol-free declaration syntax;
       fixed physical caller identities remain in the finite imported support. -/
   reorg : ∀ {Φ : Nat → Finset Lifetime} (ν₀ ν : SymbolicId → SymbolicId)
-      (imported protectedSymbols : Finset SymbolicId) Ξ Ξ' Ω_s Ω_s' E,
+      (imported protectedSymbols : Finset SymbolicId) Ξ Ξ' Ω_s Ω_s' (Γ_rt : BC.LftCtx) E,
     Function.Injective ν₀ →
     Function.Injective ν →
     NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν →
@@ -79,27 +85,31 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
     protectedSymbols = ∅ →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
-    Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
+    BC.LftCtx.ConservativeExt (liftContext Γ_bc Ξ σ.applyLft) Γ_rt →
+    Γ_rt.frozen = Γ_l.live ∪ (liftContext Γ_bc Ξ σ.applyLft).frozen →
+    Env.UpIsolated (liftContext Γ_bc Ξ σ.applyLft) Γ_rt E →
+    BC.Env.ValidLifetimes (liftContext Γ_bc Ξ σ.applyLft) (E.toBCWithSymbolicIds ν) →
+    Env.SimInvariant D Δ Γ_rt [] E →
     BC.Env.LayoutEquivalent D (E.toBCWithSymbolicIds ν) (instantiateEnvWithSymbolicIds ν₀ σ Ω_s) →
     (∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
-    FrameTransportOn Γ.live saved E.outFrames →
+    FrameTransportOn Γ_l.live saved E.outFrames →
     BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s' →
     ∃ ρ : SymbolicId → SymbolicId,
       PreparedCheckingMap (imported.image ν₀) (Ω_s.symbolicIds ∪ protectedSymbols.image ν₀) ρ ∧
       (∃ Ω_r, BC.Reorg D f_d.tyVarCtx Ξ (Ω_s.substSymbolicIds ρ) Ξ' Ω_r ∧
         BC.Env.LayoutEquivalent D Ω_r (Ω_s'.substSymbolicIds ρ)) ∧
-      (∃ Ω_i, BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft)
+      (∃ Ω_i, BC.Reorg D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft)
         (instantiateEnvWithSymbolicIds ν₀ σ (Ω_s.substSymbolicIds ρ))
-        (liftContext Γ Ξ' σ.applyLft) Ω_i ∧
+        (liftContext Γ_bc Ξ' σ.applyLft) Ω_i ∧
         BC.Env.LayoutEquivalent D Ω_i
           (instantiateEnvWithSymbolicIds ν₀ σ (Ω_s'.substSymbolicIds ρ))) ∧
       (∃ Ω_a',
-        BC.Reorg D Δ.toBC (liftContext Γ Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
-          (liftContext Γ Ξ' σ.applyLft) Ω_a' ∧
+        BC.Reorg D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) (E.toBCWithSymbolicIds ν)
+          (liftContext Γ_bc Ξ' σ.applyLft) Ω_a' ∧
         BC.Env.LayoutEquivalent D Ω_a'
           (instantiateEnvWithSymbolicIds ν₀ σ (Ω_s'.substSymbolicIds ρ)) ∧
-        PreparedReorgFrameResult D Δ Γ₀ Φ (liftContext Γ Ξ σ.applyLft) E
-          (liftContext Γ Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
+        PreparedReorgFrameResult D Δ Γ₀ Φ (liftContext Γ_bc Ξ σ.applyLft) Γ_rt E
+          (liftContext Γ_bc Ξ' σ.applyLft) Ω_a' ν₀ (imported ∪ protectedSymbols)) ∧
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ'.frozen) ∧
       (∀ p ∈ Ω_s'.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
       PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
@@ -111,10 +121,11 @@ structure SourceTransport (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ Γ : BC.LftCtx
       in the caller), so the instantiation commutes with opening binders. -/
   closed : ∀ a, (σ.ty a).ClosedIn []
   /-- Lifetimes fresh in the body context (the existential lifetimes Eval-Match-Adt reveals)
-      have runtime images fresh in the runtime context. -/
+      have runtime images fresh in `liftContext Γ_bc Ξ σ.applyLft` and outside `Γ_l.live`. -/
   reveal : ∀ (Ξ : BC.LftCtx) (k : Nat) (γs : List Lifetime),
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → BC.Fresh k γs Ξ.lifetimes →
-    BC.Fresh k (γs.map σ.applyLft) (liftContext Γ Ξ σ.applyLft).lifetimes
+    BC.Fresh k (γs.map σ.applyLft) (liftContext Γ_bc Ξ σ.applyLft).lifetimes ∧
+      ∀ γ ∈ γs, σ.applyLft γ ∉ Γ_l.live
 
 private theorem operandSymbolicIds_empty (op : BC.Operand) : operandSymbolicIds op = ∅ := by
   apply BC.Operand.rec
@@ -220,26 +231,32 @@ theorem callee_source_symbolicIds_empty {D : BC.DeclCtx} {f_d : BC.FunDecl}
 /-- Build every interface from the actual CALL clauses and freshness.
 No runtime statement/block witness is an input to this construction. -/
 theorem callee_sourceTransport
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {αs : List Lifetime} {τs : List BC.Ty}
     {saved : Env}
     (hD : D.WellFormed) (hwf : f_d.WellFormed D)
+    (hcons_caller : BC.LftCtx.ConservativeExt Γ_bc Γ_l)
     (hlenτ : f_d.typeVars.length = τs.length)
     (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α → αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
+    (hfresh : SubstFresh σ.applyLft f_d Γ_l αs τs saved) (hfull : SubstFreshFull σ f_d τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hτsym : ∀ τ ∈ τs, τ.symbolicIds = ∅)
-    (hlLive : ∀ τ ∈ τs, τ.LiveLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
+    (hlLive : ∀ τ ∈ τs, τ.LiveLifetimes Γ_bc)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ_bc)
     (hmove : ∀ j τ, τs[j]? = some τ → f_d.varIsMove j = true → τ.Moveable D Δ.toBC)
     (hcopy : ∀ j τ, τs[j]? = some τ → f_d.varIsCopy j = true → BC.Copyable D Δ.toBC τ)
     (hf : ∀ j τ, τs[j]? = some τ → f_d.varIsForget j = true →
-      BC.Forgettable D Δ.toBC Γ ∅ false τ)
-    (hΓ₀ : Γ₀.frozen ⊆ Γ.live) :
-    SourceTransport D Δ Γ₀ Γ f_d σ saved := by
-  have hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ := fun τ hτ => (hlLive τ hτ).allValid
+      BC.Forgettable D Δ.toBC Γ_bc ∅ false τ)
+    (hsavedValid : ∀ x v, (BC.Binder.named x, v) ∈ saved.bindings →
+      ∀ a ∈ v.toBC.lifetimes, a ∈ Γ_bc.live)
+    (hΓ₀ : Γ₀.frozen ⊆ Γ_l.live) :
+    SourceTransport D Δ Γ₀ Γ_bc Γ_l f_d σ saved := by
+  have hfresh_bc : SubstFresh σ.applyLft f_d Γ_bc αs τs saved :=
+    ⟨hfresh.1, fun α hα => ⟨fun hm => (hfresh.2 α hα).1 (hcons_caller.live_sub hm),
+      (hfresh.2 α hα).2⟩⟩
+  have hl : ∀ τ ∈ τs, τ.ValidLifetimes Γ_bc := fun τ hτ => (hlLive τ hτ).allValid
   have hcl : ∀ a, (σ.ty a).ClosedIn [] := by
     intro a
     by_cases ha : a ∈ f_d.typeVars
@@ -274,16 +291,16 @@ theorem callee_sourceTransport
       ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α :=
     fun α ha => Ξ.frozenLive (hs α ha)
   have hm (Ξ : BC.LftCtx) (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) :=
-    liftContext_source_morphism hσlft hfresh (hsourceLive Ξ hs)
+    liftContext_source_morphism hσlft hfresh_bc (hsourceLive Ξ hs)
   have hwv (τ : BC.Ty) (hτ : τ.WellFormed D f_d.tyVarCtx) :
       (τ.subst σ).WellFormed D Δ.toBC :=
     callee_wellFormed_subst hD hwf.2.1 hlenτ.symm hσty hw hτ
   have hlv (Ξ : BC.LftCtx) (τ : BC.Ty) (hτ : τ.ValidLifetimes Ξ) :
-      (τ.subst σ).ValidLifetimes (liftContext Γ Ξ σ.applyLft) :=
+      (τ.subst σ).ValidLifetimes (liftContext Γ_bc Ξ σ.applyLft) :=
     callee_allValid_subst hσty hfallback hcl hl hτ
   have hcopyValid (Ξ : BC.LftCtx) :
       ∀ j τ, τs[j]? = some τ → f_d.varIsCopy j = true →
-        τ.ValidLifetimes (liftContext Γ Ξ σ.applyLft) := by
+        τ.ValidLifetimes (liftContext Γ_bc Ξ σ.applyLft) := by
     intro j τ hj _
     have hjv : j < f_d.typeVars.length := by
       have := (List.getElem?_eq_some_iff.mp hj).1
@@ -295,13 +312,13 @@ theorem callee_sourceTransport
       hlv Ξ (.var f_d.typeVars[j]) (BC.Ty.ValidLifetimes_var.mpr trivial)
   have hcopyA (Ξ : BC.LftCtx) {υ υ' : BC.Ty} (hc : BC.Copy D f_d.tyVarCtx υ υ') :
       ∃ υ_a, BC.Copy D Δ.toBC (υ.subst σ) υ_a ∧
-        CopyApprox D Δ.toBC (liftContext Γ Ξ σ.applyLft) υ_a (υ'.subst σ) :=
+        CopyApprox D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) υ_a (υ'.subst σ) :=
     callee_copy_subst_approx hσty hcopy (hcopyValid Ξ) hc
   have hforget : ∀ (Ξ : BC.LftCtx) (τ : BC.Ty) (inside : Bool),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       τ.WellFormedLayout D f_d.tyVarCtx →
       BC.Forgettable D f_d.tyVarCtx Ξ ∅ inside τ →
-      BC.Forgettable D Δ.toBC (liftContext Γ Ξ σ.applyLft) ∅ inside (τ.subst σ) := by
+      BC.Forgettable D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) ∅ inside (τ.subst σ) := by
     intro Ξ τ inside hs ha hf'
     simpa only [Finset.image_empty] using
       forgettable_subst hD f_d.typeVars.toFinset (hm Ξ hs) (type_variable_forget_support f_d)
@@ -313,33 +330,33 @@ theorem callee_sourceTransport
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalRv D f_d.tyVarCtx Ξ Ω rv τ Ω' →
-      ∃ τ_a, BC.EvalRv D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+      ∃ τ_a, BC.EvalRv D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) (substEnv σ Ω)
         (rv.subst σ) τ_a (substEnv σ Ω') ∧
-        CopyApprox D Δ.toBC (liftContext Γ Ξ σ.applyLft) τ_a (τ.subst σ) := by
+        CopyApprox D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) τ_a (τ.subst σ) := by
     intro Ξ Ω Ω' rv τ hs hwΩ he
-    have hlift : ∀ α, BC.LftLive Ξ α → BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) :=
+    have hlift : ∀ α, BC.LftLive Ξ α → BC.LftLive (liftContext Γ_bc Ξ σ.applyLft) (σ.applyLft α) :=
       fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
     refine evalRv_subst hD (hm Ξ hs) hlift hcl hwv (hlv Ξ)
       (fun υ hu => callee_allLive_subst hσty hfallback hcl hlLive hu)
       (fun υ hu => callee_moveable_subst hσty hmove hu)
       (fun υ hu => callee_copyable_subst hσty hcopy hu)
       (fun υ υ' hc => hcopyA Ξ hc)
-      ((liftContext Γ Ξ σ.applyLft).live ∪ BC.Tys.fullLifetimes τs)
+      ((liftContext Γ_bc Ξ σ.applyLft).live ∪ BC.Tys.fullLifetimes τs)
       (fun a => (hZτ a).trans Finset.subset_union_right) ?_
       (fun a ha => value_subst_symbolicIds_empty hσsym ha) ?hoff he hwΩ
     case hoff =>
       intro y hy
       have hyf : y ∉ f_d.lifetimes := fun h =>
         hy (BC.LftCtx.live_sub_lifetimes _ _ (Ξ.frozenLive (hs y h)))
-      have hF := hfresh.2 y hyf
+      have hF := hfresh_bc.2 y hyf
       have hinj : ∀ x, σ.applyLft x = σ.applyLft y → x = y := by
         intro x he
         by_cases hx : x ∈ f_d.lifetimes
         · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
           have hm' := List.mem_of_getElem? (hσlft i _ (List.getElem?_eq_getElem hi))
           exact (hF.2.1 (he ▸ hm')).elim
-        · exact hfresh.1 x y hx hyf he
-      have hnotlive : σ.applyLft y ∉ (liftContext Γ Ξ σ.applyLft).live := by
+        · exact hfresh_bc.1 x y hx hyf he
+      have hnotlive : σ.applyLft y ∉ (liftContext Γ_bc Ξ σ.applyLft).live := by
         intro h
         rcases (liftContext_live _ _ _ _).mp h with h | ⟨β, hβ, he⟩
         · exact hF.1 h
@@ -352,7 +369,7 @@ theorem callee_sourceTransport
         · exact (hfull y hyf).1 v hv h
     intro Ξ₁ βs C g a hβ hmor ha hfa
     have hvars : ∀ x, BC.TyVarForget f_d.tyVarCtx x →
-        BC.Forgettable D Δ.toBC ((liftContext Γ Ξ σ.applyLft).extend βs C) ∅ false
+        BC.Forgettable D Δ.toBC ((liftContext Γ_bc Ξ σ.applyLft).extend βs C) ∅ false
           ((⟨g, σ.ty⟩ : BC.RenSubst).applyTy x) := by
       intro x hx
       refine (callee_type_variable_forgettable hD hσty hw hl hf
@@ -372,10 +389,10 @@ theorem callee_sourceTransport
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.call p g βs υs ops) Out →
       ∃ Ω', Out = {.state .unit Ξ Ω'} ∧
-        BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+        BC.EvalStmt D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) (substEnv σ Ω)
           (.call p g (βs.map σ.applyLft) (υs.map (BC.Ty.subst σ))
             (ops.map (BC.Operand.subst σ)))
-          {.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
+          {.state .unit (liftContext Γ_bc Ξ σ.applyLft) (substEnv σ Ω')} ∧
         ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω p g βs υs ops Out hs hwΩ he
     apply evalCall_subst hD (hm Ξ hs)
@@ -386,7 +403,7 @@ theorem callee_sourceTransport
       (fun υ υ' hc => hcopyA Ξ hc) ?_ ?_ he hwΩ
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
-        callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
+        callee_subtype_subst hD hσlft hσty hfresh_bc (hsourceLive Ξ hs)
           hw hl hf ha.toLayout hsub
     · intro a inside ha hf'
       exact hforget Ξ a inside hs ha.toLayout hf'
@@ -396,10 +413,10 @@ theorem callee_sourceTransport
       (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
       BC.EvalStmt D f_d.tyVarCtx Ξ Ω (.callPtr p o βs ops) Out →
       ∃ Ω', Out = {.state .unit Ξ Ω'} ∧
-        BC.EvalStmt D Δ.toBC (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
+        BC.EvalStmt D Δ.toBC (liftContext Γ_bc Ξ σ.applyLft) (substEnv σ Ω)
           (.callPtr p (o.subst σ) (βs.map σ.applyLft)
             (ops.map (BC.Operand.subst σ)))
-          {.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')} ∧
+          {.state .unit (liftContext Γ_bc Ξ σ.applyLft) (substEnv σ Ω')} ∧
         ∀ p ∈ Ω'.bindings, p.2.WellFormedV D f_d.tyVarCtx := by
     intro Ξ Ω p o βs ops Out hs hwΩ he
     apply evalCallPtr_subst hD (hm Ξ hs)
@@ -409,14 +426,14 @@ theorem callee_sourceTransport
       (fun υ hu => callee_allLive_subst hσty hfallback hcl hlLive hu) he hwΩ
     · intro a b ha hb hsub
       simpa only [Finset.image_empty] using
-        callee_subtype_subst hD hσlft hσty hfresh (hsourceLive Ξ hs)
+        callee_subtype_subst hD hσlft hσty hfresh_bc (hsourceLive Ξ hs)
           hw hl hf ha.toLayout hsub
     · intro a inside ha hf'
       exact hforget Ξ a inside hs ha.toLayout hf'
   have hle : ∀ Ξ Ξ' : BC.LftCtx, (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → Ξ.Le Ξ' →
-      (liftContext Γ Ξ σ.applyLft).Le (liftContext Γ Ξ' σ.applyLft) := by
+      (liftContext Γ_bc Ξ σ.applyLft).Le (liftContext Γ_bc Ξ' σ.applyLft) := by
     intro Ξ Ξ' hs he
-    exact liftContext_le hσlft hfresh (fun α ha => Ξ'.frozenLive (he.2.1 α (hs α ha))) he
+    exact liftContext_le hσlft hfresh_bc (fun α ha => Ξ'.frozenLive (he.2.1 α (hs α ha))) he
   have hargsSym : ∀ a, (σ.applyTy a).symbolicIds = ∅ := by
     intro a
     by_cases ha : a ∈ f_d.typeVars
@@ -426,14 +443,15 @@ theorem callee_sourceTransport
       simp only [BC.Ty.symbolicIds]
   have hinstValid : ∀ (ν : SymbolicId → SymbolicId), Function.Injective ν → ∀ (Ξ : BC.LftCtx)
       (q : BC.Ty), q.ValidLifetimes Ξ →
-      (instantiateValueWithSymbolicIds ν σ q).ValidLifetimes (liftContext Γ Ξ σ.applyLft) := by
+      (instantiateValueWithSymbolicIds ν σ q).ValidLifetimes (liftContext Γ_bc Ξ σ.applyLft) := by
     intro ν hν Ξ q hq
     obtain ⟨η, hη⟩ := exists_callerImage_permutation saved hν hfallback
     rw [← instantiateValueWithSymbolicIds_conjugate ν σ η hη q, allValidLifetimes_substSymbolicIds]
     exact hlv Ξ _ ((allValidLifetimes_substSymbolicIds _ Ξ q).mpr hq)
   have hreveal : ∀ (Ξ : BC.LftCtx) (k : Nat) (γs : List Lifetime),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) → BC.Fresh k γs Ξ.lifetimes →
-      BC.Fresh k (γs.map σ.applyLft) (liftContext Γ Ξ σ.applyLft).lifetimes := by
+      BC.Fresh k (γs.map σ.applyLft) (liftContext Γ_bc Ξ σ.applyLft).lifetimes ∧
+        ∀ γ ∈ γs, σ.applyLft γ ∉ Γ_l.live := by
     intro Ξ k γs hsig hfreshγ
     have hnotsig : ∀ γ ∈ γs, γ ∉ f_d.lifetimes := by
       intro γ hγ hs
@@ -442,20 +460,22 @@ theorem callee_sourceTransport
           (BC.LftCtx.mem_lifetimes_iff_live Ξ).mpr (hsourceLive Ξ hsig γ hs)⟩
       rw [hfreshγ.2.2] at hm'
       exact Finset.notMem_empty γ hm'
-    refine ⟨by rw [List.length_map, hfreshγ.1], ?_, ?_⟩
+    refine ⟨⟨by rw [List.length_map, hfreshγ.1], ?_, ?_⟩,
+      fun γ hγ => (hfresh.2 γ (hnotsig γ hγ)).1⟩
     · exact hfreshγ.2.1.map_on
-        (fun x hx y hy he => hfresh.1 x y (hnotsig x hx) (hnotsig y hy) he)
+        (fun x hx y hy he => hfresh_bc.1 x y (hnotsig x hx) (hnotsig y hy) he)
     · apply Finset.eq_empty_of_forall_notMem
       intro x hx
       obtain ⟨hx₁, hx₂⟩ := Finset.mem_inter.mp hx
       obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hx₁)
-      have hl' := (liftContext_source_live_iff hσlft hfresh (hsourceLive Ξ hsig) γ).mp
+      have hl' := (liftContext_source_live_iff hσlft hfresh_bc (hsourceLive Ξ hsig) γ).mp
         ((BC.LftCtx.mem_lifetimes_iff_live _).mp hx₂)
       have hm' : γ ∈ γs.toFinset ∩ Ξ.lifetimes := Finset.mem_inter.mpr
         ⟨List.mem_toFinset.mpr hγ, (BC.LftCtx.mem_lifetimes_iff_live Ξ).mpr hl'⟩
       rw [hfreshγ.2.2] at hm'
       exact Finset.notMem_empty γ hm'
-  refine ⟨?_, hm, ?_, ?_, hle, ?_, ?_, hargsSym, hcl, hreveal⟩
+  refine ⟨?_, hm, ?_, ?_, hle, ?_, hsavedValid, fun α hα => (hfresh.2 α hα).1, ?_,
+    hargsSym, hcl, hreveal⟩
   · intro ν₀ runtimeEntry callerContinuation
     obtain ⟨hinputs, hbody⟩ :
         (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.symbolicIds = ∅) ∧
@@ -524,10 +544,10 @@ theorem callee_sourceTransport
         (hwE : ∀ q ∈ E.bindings, q.2.WellFormedV D f_d.tyVarCtx)
         (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.call p f αs τs ops)
           {.state .unit Ξ₀ E'}) :
-        BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
+        BC.EvalStmt D Δ.toBC (liftContext Γ_bc Ξ₀ σ.applyLft) (substEnv σ E)
           (.call p f (αs.map σ.applyLft) (τs.map (BC.Ty.subst σ))
             (ops.map (BC.Operand.subst σ)))
-          {.state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
+          {.state .unit (liftContext Γ_bc Ξ₀ σ.applyLft) (substEnv σ E')} := by
       obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcall Ξ₀ E p f αs τs ops _ hs₀ hwE hE
       have heq : E' = E'' := state_singleton_env_eq hOutE
       subst E''
@@ -537,10 +557,10 @@ theorem callee_sourceTransport
         (hwE : ∀ q ∈ E.bindings, q.2.WellFormedV D f_d.tyVarCtx)
         (hE : BC.EvalStmt D f_d.tyVarCtx Ξ₀ E (.callPtr p o βs ops)
           {.state .unit Ξ₀ E'}) :
-        BC.EvalStmt D Δ.toBC (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E)
+        BC.EvalStmt D Δ.toBC (liftContext Γ_bc Ξ₀ σ.applyLft) (substEnv σ E)
           (.callPtr p (o.subst σ) (βs.map σ.applyLft)
             (ops.map (BC.Operand.subst σ)))
-          {.state .unit (liftContext Γ Ξ₀ σ.applyLft) (substEnv σ E')} := by
+          {.state .unit (liftContext Γ_bc Ξ₀ σ.applyLft) (substEnv σ E')} := by
       obtain ⟨E'', hOutE, htarget, hwE'⟩ := hcallPtr Ξ₀ E p o βs ops _ hs₀ hwE hE
       have heq : E' = E'' := state_singleton_env_eq hOutE
       subst E''
@@ -549,7 +569,7 @@ theorem callee_sourceTransport
     obtain ⟨Out_r, hchecking, hCr⟩ := M_r.statement hD he hsymS hs hwΩ (Ω.substSymbolicIds ρ)
       (env_wellFormed_substSymbolicIds ρ hwΩ) (.refl _)
     obtain ⟨Out_a, htarget, hCa⟩ := instantiated_atomic_statement (f_d := f_d)
-      (fun Ξ₀ => liftContext Γ Ξ₀ σ.applyLft) ν ρ σ η hD hη hargsSym hwv hm
+      (fun Ξ₀ => liftContext Γ_bc Ξ₀ σ.applyLft) ν ρ σ η hD hη hargsSym hwv hm
       (fun Ξ₀ hs₀ α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
       (fun Ξ₀ hs₀ {E E' rv τ} hwE hE => hrv Ξ₀ E E' rv τ hs₀ hwE hE)
       hrawCall hrawCallPtr
@@ -575,7 +595,7 @@ theorem callee_sourceTransport
         exact ⟨hs', hwE, hpreparedEnd E⟩
   · intro ν imported protectedSymbols Ξ Ω Ω' Ω_a hν himport hprepared hs hwΩ he hc' hwa hr
     obtain ⟨ρ, hρ, hchecking, hinst, hp⟩ :=
-      callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh
+      callee_prepared_envSubtype hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh_bc
         hw hl hf hν hprepared hs hwΩ he
     have hfix : Ω.substSymbolicIds ρ = Ω := by
       calc
@@ -592,12 +612,12 @@ theorem callee_sourceTransport
     obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hp
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
     exact hinstValid ν hν Ξ q.2 (hv q.1 q.2 hq)
-  · intro Φ ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' E hν₀ hν hagree himport
-      hprepared hprotectedEmpty hs hwΩ hi hb hv hframe he
+  · intro Φ ν₀ ν imported protectedSymbols Ξ Ξ' Ω_s Ω_s' Γ_rt E hν₀ hν hagree himport
+      hprepared hprotectedEmpty hs hwΩ hcons hfrz_rt hiso hvalid_bc hi hb hv hframe he
     subst protectedSymbols
     simp only [Finset.union_empty] at hagree ⊢
     obtain ⟨ρ, hρ, hchecking, hinst, hfix, -, -, hprepared'⟩ :=
-      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh hfull hs
+      callee_prepared_reorg hD hwf.2.1 hlenτ hσlft hσty hfallback hfresh_bc hfull hs
         hw hl heargs hf hν₀ himport hprepared hwΩ he
     have himages : ∀ a, (σ.applyTy a).symbolicIds ⊆ imported := by
       intro a s hs
@@ -624,9 +644,13 @@ theorem callee_sourceTransport
         (runtimeSourceEnv η θ σ Ω_s) := by
       rw [hconj, hfix]
       exact hb
+    have houter : ∀ x v, (BC.Binder.named x, v) ∈ E.outFrames.bindings →
+        ∀ a ∈ v.toBC.lifetimes, a ∈ Γ_bc.live :=
+      outer_validBC_of_frameTransportOn hframe hsavedValid
     obtain ⟨⟨E_a, hactual, hlayout, hrt⟩, hs', hwΩ'⟩ :=
-      callee_reorg_realization η θ hD hσlft hσty hfallback hfresh hfull hs hw hl heargs hf
-        hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hi hb' hv he
+      callee_reorg_realization η θ hD hcons_caller hσlft hσty hfallback hfresh hfull hs hw hl
+        heargs hf hwv hΓ₀ hθ himages hη havoid hν hagree hwΩ hcons hfrz_rt hiso hvalid_bc houter
+        hi hb' hv he
     rw [hconj] at hlayout
     exact ⟨ρ, hρ, hchecking, hinst, ⟨E_a, hactual, hlayout, hrt⟩,
       hs', hwΩ', hprepared'⟩

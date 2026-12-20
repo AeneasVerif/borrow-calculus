@@ -76,10 +76,16 @@ structure Env.ExitRCWrite_m613B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
     (σ_0 σ : BC.Ty) (u : Value), Read c' U (.mutBorrow ℓ β₀ β σ_0 σ u) →
     Env.FksAt D Δ Γ (Ω.update i out) ⟨i, (Q ++ [e]) ++ U⟩ β₀ β σ u
   fvh : ∀ (U : PathElems) (ℓ : LoanId) (β₀ a : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
-    Read c' U (.mutBorrow ℓ β₀ (some a) σ_0 σ u) → β₀ ∈ Ω.hidden.toFinset →
-    β₀ ∉ Env.prot Γ Ω → a ≠ β₀ →
-    ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, (Q ++ [e]) ++ U⟩ β₀ →
+    Read c' U (.mutBorrow ℓ β₀ (some a) σ_0 σ u) → a ≠ β₀ →
+    ((β₀ ∈ Ω.hidden.toFinset ∧ β₀ ∉ Env.prot Γ Ω ∧
+        ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, (Q ++ [e]) ++ U⟩ β₀) ∨
+      (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧
+        ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, (Q ++ [e]) ++ U⟩ a)) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ u σ
+  pin2V : ∀ (U : PathElems) (ℓ : LoanId) (β₀ b : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
+    Read c' U (.mutBorrow ℓ β₀ (some b) σ_0 σ u) →
+    out.PinnableAlong (fun η => η = b ∨ η ∈ Ω.chain b) ((Q ++ [e]) ++ U) →
+    b ∈ Ω.hidden → b ∈ Env.prot Γ Ω
   /-- Round m617B: the new content is an LLBCα subtype of the old one (at some index and loan
       set); the former END gates `pmb` / `phi` / `rb` follow from it (`Env.ExitRCWrite_m613B.rb`,
       `Env.ExitRCWrite_m613B.exitKit`). -/
@@ -225,7 +231,7 @@ theorem Env.FrozenKillStepsHeld2.rcWrite_m613B {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     rw [hlen]
     exact Nat.not_le.mpr h.cur
   refine .of_parts (fun q ℓ' β₀ β τ0 τp u hx hnv hc hhc => ?_)
-    (fun q ℓ' β₀ b' τ0 τp u ⟨hx, hnv, ho, hh', hfz⟩ => ?_)
+    (fun q ℓ' β₀ b' τ0 τp u ⟨hx, hnv, ho, hh', hb', hfz⟩ => ?_)
   · rcases h.mb_back hx with ⟨U, rfl, hU⟩ | ⟨hq, u₀, hx₀, he⟩
     · exact (h.jleaf U ℓ' β₀ β τ0 τp u hU).1 hnv hc hhc
     · obtain ⟨hpi, hph, hpn, hpr⟩ := Env.posKept_of_write hw q hq
@@ -247,7 +253,8 @@ theorem Env.FrozenKillStepsHeld2.rcWrite_m613B {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       have hout : Ω.OutsideCurFrame q := by
         unfold Env.OutsideCurFrame at ho ⊢
         rwa [hlen] at ho
-      have hO₀ := hO q ℓ' β₀ b' τ0 τp u₀ ⟨hx₀, hpi hnv, hout, by rwa [hhid] at hh', hfz⟩
+      have hO₀ := hO q ℓ' β₀ b' τ0 τp u₀
+        ⟨hx₀, hpi hnv, hout, by rwa [hhid] at hh', by rwa [hhid] at hb', hfz⟩
       rw [hK]
       exact Env.fksHasType_of_toBC_m613B he hO₀
 
@@ -264,16 +271,20 @@ theorem Env.FksViewHidUnprot_m112D.rcWrite_m613B {Δ : TyVarCtx} {Γ : BC.LftCtx
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
   have hK : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω :=
     Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
-  intro q ℓ' β₀ a τ0 τp u hx hnv hh hp hne hhc
-  rw [hhid] at hh
-  rw [hP'] at hp
+  intro q ℓ' β₀ a τ0 τp u hx hnv hne hcase
   rw [hK]
   rcases h.mb_back hx with ⟨U, rfl, hU⟩ | ⟨hq, u₀, hx₀, he⟩
-  · exact h.fvh U ℓ' β₀ a τ0 τp u hU hh hp hne hhc
+  · refine h.fvh U ℓ' β₀ a τ0 τp u hU hne ?_
+    rcases hcase with ⟨hh, hp, hhc⟩ | ⟨hh, hp, hhc⟩
+    · exact .inl ⟨by rwa [hhid] at hh, by rwa [hP'] at hp, hhc⟩
+    · exact .inr ⟨by rwa [hhid] at hh, by rwa [hP'] at hp, hhc⟩
   · obtain ⟨hpi, hph, -, -⟩ := Env.posKept_of_write hw q hq
-    have hhc₀ : ¬ Ω.InsideFoldedHidingChain q β₀ := fun hi =>
-      hhc (Env.InsideFoldedHidingChain.transport (fun η hη => (hch β₀) ▸ hη) hph hi)
-    exact Env.fksHasType_of_toBC_m613B he (hf q ℓ' β₀ a τ0 τp u₀ hx₀ (hpi hnv) hh hp hne hhc₀)
+    refine Env.fksHasType_of_toBC_m613B he (hf q ℓ' β₀ a τ0 τp u₀ hx₀ (hpi hnv) hne ?_)
+    rcases hcase with ⟨hh, hp, hhc⟩ | ⟨hh, hp, hhc⟩
+    · exact .inl ⟨by rwa [hhid] at hh, by rwa [hP'] at hp, fun hi =>
+        hhc (Env.InsideFoldedHidingChain.transport (fun η hη => (hch β₀) ▸ hη) hph hi)⟩
+    · exact .inr ⟨by rwa [hhid] at hh, by rwa [hP'] at hp, fun hi =>
+        hhc (Env.InsideFoldedHidingChain.transport (fun η hη => (hch a) ▸ hη) hph hi)⟩
 
 namespace Env.ExitRCWrite_m613B
 
@@ -409,7 +420,9 @@ theorem facts (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPrem
     Env.toBC_update_of_toBC hl hto', Call.FrameTransport.of_outFrames_eq hout, hh, ha,
     fun hx => h.var_back hx, fun hk => h.exitKit hk hK,
     fun L Φ => Call.Env.KillCarry.of_outFrames_eq hout (fun a h' => by rwa [hh] at h')
-      (fun p hp => by rwa [ha]),
+      (fun p hp => by rwa [ha])
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩)),
     fun L Φ hP3 => hP3.update_cur_m453B h.get h.cur⟩
 
 end Env.ExitRCWrite_m613B

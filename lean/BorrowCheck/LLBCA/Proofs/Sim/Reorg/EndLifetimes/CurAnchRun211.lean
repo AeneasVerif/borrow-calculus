@@ -232,7 +232,7 @@ theorem Env.CurAnchOK_m211B.endLifetimes {D : BC.DeclCtx} {Γ : BC.LftCtx} {G : 
   have hi' : i < Ω.curFrame.bindings.length := by
     rw [Env.curFrame_bindings_length_of_frames hend.left]
     exact hi
-  have hr := List.Forall₂.getElem?_rel hend.right i
+  have hr := List.Forall₂.getElem?_rel hend.2.1 i
   rw [hget'] at hr
   revert hr
   generalize hg : Ω.bindings[i]? = a

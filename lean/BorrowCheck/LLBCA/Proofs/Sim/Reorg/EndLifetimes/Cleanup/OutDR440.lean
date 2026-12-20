@@ -471,7 +471,7 @@ theorem Env.outDRLive_m440B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
     (hlive : ¬ BC.LftDead (Env.hctx Γ Ω) b) (hge : BC.LftGe (Env.hctx Γ Ω) α b) :
     ∃ b', b = some b' ∧ b' ∈ Ω.hidden ∧ b' ∉ ηs ∧
       b' ∈ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes ∧
-      (b' = α₀ ∨ b' ∈ Env.chain Ω α₀) := by
+      ((b' = α₀ ∨ b' ∈ Env.chain Ω α₀) ∨ ∃ a, α = some a ∧ (b' = a ∨ b' ∈ Env.chain Ω a)) := by
   cases b with
   | none => exact absurd (.emptyDead rfl) hlive
   | some b' =>
@@ -486,7 +486,8 @@ theorem Env.outDRLive_m440B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
       have hoff : ∀ d, Ω.curFrame.bindings.length ≤ Call.Env.outOffset (d + 1) Ω := fun d => by
         simp only [Call.Env.outOffset]
         omega
-      rcases hsel with (⟨hge₂, -⟩ | ⟨d, hd, -⟩ | ⟨hs, hnh⟩ | ⟨hge₂, -⟩ | ⟨rfl, -⟩) | ⟨hge₂, -⟩
+      rcases hsel with
+        (⟨hge₂, -⟩ | ⟨d, hd, -⟩ | ⟨hs, hnh⟩ | ⟨hge₂, -⟩ | ⟨rfl, -⟩ | ⟨a, rfl, ha, hnh⟩) | ⟨hge₂, -⟩
       · exact absurd hge₂ (by omega)
       · exact absurd (le_trans (hoff d) hd) (by omega)
       · rcases hs with hα | ⟨ho, -⟩
@@ -494,7 +495,7 @@ theorem Env.outDRLive_m440B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
           obtain ⟨a, ha, hah, -⟩ := Env.lftLe_unprot_m99B hhw.not_live hle rfl
             (List.mem_toFinset.mp hαh) hαp hlive
           obtain rfl := Option.some.inj ha
-          have hchain := Env.hctx_lftLe_hidden_chain hhw.2.1 hle hah
+          have hchain := Env.hctx_lftLe_hidden_chain hhw.2.1 hle hah (List.mem_toFinset.mp hαh) hαp
           have hnη : b' ∉ ηs := fun hη => hnh ⟨⟨i, Q⟩, .field 0, [], T, n, some (αs, θ₀), τs, vs, ηs,
             none, φ, rfl, rfl, .base hl hrK, by
               rcases hchain with rfl | hc
@@ -504,11 +505,27 @@ theorem Env.outDRLive_m440B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifet
             BC.Ty.StructAt.lifetimes_m440B hst (by
               simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
           rcases ABS.mem_fieldTypes_lifetimes (T := T) (List.getElem?_eq_getElem hk') hmemF with h | h
-          · exact ⟨b', rfl, hah, hnη, h, hchain⟩
+          · exact ⟨b', rfl, hah, hnη, h, .inl hchain⟩
           · exact absurd (by simpa using h) hnη
         · exact absurd ho (by simp only [Env.OutsideCurFrame]; omega)
       · exact absurd hge₂ (by omega)
       · exact (BC.LftLe.not_le_none hl' hge).elim
+      · obtain ⟨hah, hap⟩ := Finset.mem_sdiff.mp ha
+        obtain ⟨c', hc', hc'h, -⟩ := Env.lftLe_unprot_m99B hhw.not_live hge rfl
+          (List.mem_toFinset.mp hah) hap hlive
+        obtain rfl := Option.some.inj hc'
+        have hchain := Env.hctx_lftLe_hidden_chain hhw.2.1 hge hc'h (List.mem_toFinset.mp hah) hap
+        have hnη : b' ∉ ηs := fun hη => hnh ⟨⟨i, Q⟩, .field 0, [], T, n, some (αs, θ₀), τs, vs, ηs,
+          none, φ, rfl, rfl, .base hl hrK, by
+            rcases hchain with rfl | hc
+            · exact .inl hη
+            · exact .inr ⟨b', hη, hc⟩⟩
+        have hmemF : b' ∈ ((T_d.fieldTypesExists n αs τs (ηs.map some))[k]).lifetimes :=
+          BC.Ty.StructAt.lifetimes_m440B hst (by
+            simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+        rcases ABS.mem_fieldTypes_lifetimes (T := T) (List.getElem?_eq_getElem hk') hmemF with h | h
+        · exact ⟨b', rfl, hc'h, hnη, h, .inr ⟨a, rfl, hchain⟩⟩
+        · exact absurd (by simpa using h) hnη
       · exact absurd hge₂ (by omega)
 
 /-! ### The outer-level DEAD-RIGHT-F and the residue of row `deadRightUngated` (round m440B) -/

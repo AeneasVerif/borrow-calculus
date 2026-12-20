@@ -944,16 +944,19 @@ def ReorgEnd.PinIfHard_m447A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
         (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Value.SubjA_m402A
         (· ∉ (Env.hctx (Γ.kill Alpha) Ω).live) Ω Ω ∧
       Env.SynPlainR_m537 (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
-        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Value.MbAt_m402A g Ω Ω
+        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Value.MbAt_m402A g Ω Ω ∧
+      Env.SynPlainR_m537 (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
+        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Value.MbViewAt_m625A g Ω Ω
 
 /-- **At a regular End stage (E)'s hypothesis is vacuous** (every named current-frame root is
     endable in the phase context, as for `Endable.g19RunIfHard_m384A`). -/
 theorem Endable.pinIfHard_m447A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (h : Endable D Δ (Γ.kill Alpha) Ω) : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω := by
   rintro ⟨pos, x, r₀, hget, hne⟩
   exfalso
-  exact hne (hinv.endable_hctx_m384A hgroup (List.mem_of_getElem? hget)
+  exact hne (hinv.endable_hctx_m384A hgroup hup_live (List.mem_of_getElem? hget)
     (h (List.mem_of_getElem? hget)))
 
 /-- **Stage (E) at the End run's states, from the B8 hypothesis** (round m447A): when a named
@@ -963,6 +966,7 @@ theorem Endable.pinIfHard_m447A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω :
 theorem ReorgEnd.PinIfHard_m447A.run {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_b s : Env}
     (h : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hne : ReorgEnd.NonEndableCurRoot_m376A D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hs : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s) :
@@ -970,19 +974,19 @@ theorem ReorgEnd.PinIfHard_m447A.run {Γ : BC.LftCtx} {Alpha : Finset Lifetime} 
       Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
         (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g (fun α₀ η => η = α₀ ∨ η ∈ Ω.chain α₀) s := by
   classical
-  obtain ⟨hDF, g, hg, h0, -, -⟩ := h hne
+  obtain ⟨hDF, g, hg, h0, -, -, -⟩ := h hne
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1) (fun c hc _ => hup_live c hc)
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  exact ⟨g, hg, ReorgEnd.pinRun_m447A (hDF hinv hgroup) hsb hbatch hs h0
+  exact ⟨g, hg, ReorgEnd.pinRun_m447A (hDF hinv hgroup hup_live) hsb hbatch hs h0
     hwfΩ.toWellFormed.variantsWf⟩
 
 end BorrowCheck.LLBCA

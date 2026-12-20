@@ -25,27 +25,27 @@ node-wise constructions (`Value.RbEqOn.of_childAt`).
 namespace BorrowCheck.LLBCA
 
 /-- **`rb_hidden_eq(Ω)`** (`doc/Proofs/llbca.typ`, § Self-referential values): every reserved
-    borrow of `Ω`, at any path of any binding, whose initial reservation lifetime `α₀` or initial
-    borrow lifetime `β₀` is hidden has `α₀ = β₀`. -/
+    borrow of `Ω`, at any path of any binding, whose initial borrow lifetime `β₀` is hidden has
+    `α₀ = β₀`. -/
 def Env.RbHiddenEq (Ω : Env) : Prop :=
   ∀ (π : Path) (res : Bool) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty)
     (β₀ : Lifetime) (β : Option Lifetime) (τ_f_0 τ_f : BC.Ty),
     EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) →
-    (α₀ ∈ Ω.hidden ∨ β₀ ∈ Ω.hidden) → α₀ = β₀
+    β₀ ∈ Ω.hidden → α₀ = β₀
 
 /-- The value-level form of `rb_hidden_eq`: every reserved borrow inside `v` whose initial
-    lifetime `α₀` or `β₀` is in `H` has `α₀ = β₀`. -/
+    borrow lifetime `β₀` is in `H` has `α₀ = β₀`. -/
 def Value.RbEqOn (H : List Lifetime) (v : Value) : Prop :=
   ∀ (P : PathElems) (res : Bool) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p : BC.Ty)
     (τs : List BC.Ty) (β₀ : Lifetime) (β : Option Lifetime) (τ_f_0 τ_f : BC.Ty),
-    Read v P (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) → (α₀ ∈ H ∨ β₀ ∈ H) → α₀ = β₀
+    Read v P (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) → β₀ ∈ H → α₀ = β₀
 
-/-- The node-level form: if `v` itself is a reserved borrow with an initial lifetime in `H`, its
-    two initial lifetimes agree. -/
+/-- The node-level form: if `v` itself is a reserved borrow with future initial lifetime in `H`,
+    its two initial lifetimes agree. -/
 def Value.RbNodeOn (H : List Lifetime) (v : Value) : Prop :=
   ∀ (res : Bool) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p : BC.Ty) (τs : List BC.Ty) (β₀ : Lifetime)
     (β : Option Lifetime) (τ_f_0 τ_f : BC.Ty),
-    v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f → (α₀ ∈ H ∨ β₀ ∈ H) → α₀ = β₀
+    v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f → β₀ ∈ H → α₀ = β₀
 
 /-! ### Value level -/
 
@@ -58,7 +58,7 @@ theorem Value.RbEqOn.read {H : List Lifetime} {v w : Value} {P : PathElems} (h :
 theorem Value.RbEqOn.anti {H H' : List Lifetime} {v : Value} (h : v.RbEqOn H)
     (hH : ∀ a ∈ H', a ∈ H) : v.RbEqOn H' :=
   fun P res ℓ a₀ α τ_p τs b₀ β g f hr hh =>
-    h P res ℓ a₀ α τ_p τs b₀ β g f hr (hh.imp (hH _) (hH _))
+    h P res ℓ a₀ α τ_p τs b₀ β g f hr (hH _ hh)
 
 /-- The node itself. -/
 theorem Value.RbEqOn.node {H : List Lifetime} {v : Value} (h : v.RbEqOn H) : v.RbNodeOn H :=
@@ -79,10 +79,8 @@ theorem Value.RbNodeOn.resBorrow {H : List Lifetime} {res : Bool} {ℓ : LoanId}
   intro res' ℓ' a₀' α' τ_p' τs' b₀' β' g' f' he hh
   simp only [Value.resBorrow.injEq] at he
   obtain ⟨-, -, rfl, -, -, -, rfl, -, -, -⟩ := he
-  rcases h with ⟨ha, hb⟩ | he
-  · rcases hh with h' | h'
-    · exact absurd h' ha
-    · exact absurd h' hb
+  rcases h with ⟨_, hb⟩ | he
+  · exact absurd hh hb
   · exact he
 
 /-- **Node-wise construction**: the node and every child. -/
@@ -261,20 +259,13 @@ theorem Env.RbHiddenEq.map {Ω Ω' : Env} {σ : Lifetime → Lifetime}
     (hhid : ∀ y ∈ Ω'.hidden, ∃ x ∈ Ω.hidden, y = σ x) :
     Env.RbHiddenEq Ω' := by
   intro π' res' ℓ' a₀' α' τ_p' τs' b₀' β' g' f' hr hh
-  rcases hrb π' res' ℓ' a₀' α' τ_p' τs' b₀' β' g' f' hr with ⟨ha, hb⟩ | hex
-  · rcases hh with h' | h'
-    · exact absurd h' ha
-    · exact absurd h' hb
+  rcases hrb π' res' ℓ' a₀' α' τ_p' τs' b₀' β' g' f' hr with ⟨_, hb⟩ | hex
+  · exact absurd hh hb
   · obtain ⟨π, res, ℓ, a₀, α, τ_p, τs, b₀, β, g, f, hr₀, rfl, rfl, hrefl⟩ := hex
-    rcases hh with h' | h'
-    · obtain ⟨x, hx, hxe⟩ := hhid _ h'
-      have := (hrefl x hx).1 hxe
-      subst this
-      rw [h π res ℓ a₀ α τ_p τs b₀ β g f hr₀ (.inl hx)]
-    · obtain ⟨x, hx, hxe⟩ := hhid _ h'
-      have := (hrefl x hx).2 hxe
-      subst this
-      rw [h π res ℓ a₀ α τ_p τs b₀ β g f hr₀ (.inr hx)]
+    obtain ⟨x, hx, hxe⟩ := hhid _ hh
+    have := (hrefl x hx).2 hxe
+    subst this
+    rw [h π res ℓ a₀ α τ_p τs b₀ β g f hr₀ hx]
 
 /-- **σ = id**: every reserved borrow of `Ω'` is one of `Ω` (same initial lifetimes) or new with
     visible initial lifetimes, and `hidden(Ω') ⊆ hidden(Ω)`. -/

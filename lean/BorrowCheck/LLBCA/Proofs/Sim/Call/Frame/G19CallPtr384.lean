@@ -62,28 +62,31 @@ theorem ReorgEnd.G19Entry_m388A.of_at_m395A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     cover `hcov` of its dying caller nodes (`ReorgEnd.landInv_entry_m391A`), which
     `callPtr_frozen_induction_step` derives from the callee's depth-0 `FreshCovered` carry of
     `{γ}` and the output's endable source at the destination. -/
-theorem callPtr_g19RunForms_m388A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem callPtr_g19RunForms_m388A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_out : BC.LftCtx}
     {γ : Lifetime} {Ωr : Env}
-    (hsome : ∀ a, ReorgEnd.G19EntryAt_m395A D Δ (Γ.freshBelow γ) {γ} Ωr (some a))
-    (hnone : ReorgEnd.G19EntryAt_m395A D Δ (Γ.freshBelow γ) {γ} Ωr none)
+    (hsome : ∀ a, ReorgEnd.G19EntryAt_m395A D Δ Γ_out {γ} Ωr (some a))
+    (hnone : ReorgEnd.G19EntryAt_m395A D Δ Γ_out {γ} Ωr none)
+    (hview : ReorgEnd.G19ViewEntry D Δ Γ_out {γ} Ωr)
     (hcc : Ωr.ClosedCycles)
     (hcov : ∀ {pos : Nat} {x : String} {u' : Value},
       Ωr.curFrame.bindings[pos]? = some (.named x, u') →
-      ¬ u'.Endable D Δ (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) →
+      ¬ u'.Endable D Δ (Env.hctx (Γ_out.kill {γ}) Ωr) →
       ∀ {Pc : PathElems} {c : Value}, Read u' Pc c → u'.ForgetFreeAlong Pc →
-      (∃ a, BC.LftDead (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) (some a) ∧
+      (∃ a, BC.LftDead (Env.hctx (Γ_out.kill {γ}) Ωr) (some a) ∧
         a ∈ c.hardInitLfts ∧ a ∈ c.ownInitLfts) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, c ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
-      ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, Pc⟩ ∨
+      ReorgEnd.EntryCovered_m380A D Δ Γ_out {γ} Ωr ⟨pos, Pc⟩ ∨
         ∃ P₁ P₂ d, Pc = P₁ ++ P₂ ∧ Read u' P₁ d ∧
-          ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr) Α
+          ∃ Α inside, BC.Forgettable D Δ.toBC (Env.hctx (Γ_out.kill {γ}) Ωr) Α
             inside d.toBC) :
-    ReorgEnd.G19RunIfHard_m384A D Δ (Γ.freshBelow γ) {γ} Ωr := fun _ =>
-  ReorgEnd.g19RunForms_m388A
-    (ReorgEnd.G19Entry_m388A.of_at_m395A fun α => by
-      cases α with
-      | none => exact hnone
-      | some a => exact hsome a)
-    (ReorgEnd.g19Land_of_landInv_m391A (ReorgEnd.landInv_entry_m391A hcc hcov))
+    ReorgEnd.G19RunIfHard_m384A D Δ Γ_out {γ} Ωr := fun _ =>
+  let hLand := ReorgEnd.g19Land_of_landInv_m391A (ReorgEnd.landInv_entry_m391A hcc hcov)
+  ⟨ReorgEnd.g19RunForms_m388A
+      (ReorgEnd.G19Entry_m388A.of_at_m395A fun α => by
+        cases α with
+        | none => exact hnone
+        | some a => exact hsome a)
+      hLand,
+    ReorgEnd.g19ViewRunForms hview hLand⟩
 
 end BorrowCheck.LLBCA.Call

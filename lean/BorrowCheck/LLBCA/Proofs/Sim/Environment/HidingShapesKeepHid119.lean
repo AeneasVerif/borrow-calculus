@@ -55,6 +55,7 @@ theorem Env.FksViewHidUnprot_m112D.field_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {P : PathElems}
     {N u f' : Value} (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω)
+    (hi : i < Ω.curFrame.bindings.length)
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.adt T n false αs τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false αs τs (vs.set k f') ηs ζ φ) out)
@@ -80,8 +81,10 @@ theorem Env.FksViewHidUnprot_m112D.field_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
   have hp2 : Env.HiddenPinned2 Γ Ω := by
     simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-  exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget hH
-    hA hsp (Value.not_visibleAlong_foldField_m77B hrK) hrAll hwAll hmb
+  have hp2V : Env.CurHiddenPinned2V Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hI.curHiddenPinned2V
+  exact hsrc.rewrite_m119D hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hi
+    hget hH hA hsp (Value.not_visibleAlong_foldField_m77B hrK) hrAll hwAll hmb
 
 /-! ## Per class -/
 
@@ -91,9 +94,9 @@ theorem Env.FoldFieldRewrite.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (h : Env.FoldFieldRewrite D Δ Γ N u Ω Ω') (hhid : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (hmb : Value.MbFoldBack_m119D N u) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hi, hget, hQ, hrK, hwK,
     hP, hrN, hwP, -, -, -, -, rfl⟩ := h
-  exact Env.FksViewHidUnprot_m112D.field_m119D hk hI hget hQ hrK hwK hP hrN hwP hhid hanc
+  exact Env.FksViewHidUnprot_m112D.field_m119D hk hI hi hget hQ hrK hwK hP hrN hwP hhid hanc
     (hmb.toK_m126D _)
 
 /-- **F‴ₕ across a rewrite at the actual loan set** (`Env.FoldFieldRewriteAt_m109C`, class
@@ -103,9 +106,9 @@ theorem Env.FoldFieldRewriteAt_m109C.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.L
     (h : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω') (hhid : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
-  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, hQ, hrK, hwK,
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hi, hget, hQ, hrK, hwK,
     hP, hrN, hwP, -, -, -, -, rfl⟩ := h
-  exact Env.FksViewHidUnprot_m112D.field_m119D hk hI hget hQ hrK hwK hP hrN hwP hhid hanc hmb
+  exact Env.FksViewHidUnprot_m112D.field_m119D hk hI hi hget hQ hrK hwK hP hrN hwP hhid hanc hmb
 
 /-- **F‴ₕ across DEAD-RIGHT-F** (class `dr`; no residue): a wrap at `.bot`. -/
 theorem Env.FoldDeadRightStep.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -155,9 +158,9 @@ theorem Env.FoldWrapVStepEC_m72D.fksViewHid_m119D {Mb : Value → Prop} {Δ : Ty
     (h : Env.FoldWrapVStepEC_m72D Mb D Δ Γ Ω Ω') : Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨-, -, -, -, -, -, hhid, hanc⟩ := h.reorg_m72D hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1
-  obtain ⟨i, π, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, -, -,
+  obtain ⟨i, π, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, N, f', ρ, τ_N, -, hi,
     hget, hQ, hrK, hwK, -, hP, hrN, hwP, -, -, -, -, -, -, -, -, rfl⟩ := h
-  refine Env.FksViewHidUnprot_m112D.field_m119D hk hI hget hQ hrK hwK hP hrN hwP hhid hanc
+  refine Env.FksViewHidUnprot_m112D.field_m119D hk hI hi hget hQ hrK hwK hP hrN hwP hhid hanc
     (Value.MbFoldBack_m119D.toK_m126D (Value.MbFoldBack_m119D.wrap (e₀ := .loan) (fun e c => ?_)
       (fun _ _ _ _ _ _ he => by cases he) (fun _ _ he => by cases he)) _)
   cases e with

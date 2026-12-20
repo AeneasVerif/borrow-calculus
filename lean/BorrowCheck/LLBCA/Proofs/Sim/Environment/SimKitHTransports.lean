@@ -166,7 +166,8 @@ theorem Env.SimKitB.movePush {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω�
       (∀ ℓ α₀ α τ_p_0 τ_p w, u = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → α₀ ∉ Ω₀.hidden)) ∨
       ∃ e₀, Value.WrapOf v u e₀) :
     Env.SimKitB D Δ Γ (Env.consAnon u Ω₁) := by
-  have hK : Env.hctx Γ (Env.consAnon u Ω₁) = Env.hctx Γ Ω₀ := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ (Env.consAnon u Ω₁) = Env.hctx Γ Ω₀ :=
+    Env.hctx_congr hH hA (by cases hw; subst_vars; rfl)
   obtain ⟨x, root, hbr, hvr⟩ := hvis
   have hrr : Read root π.projs v := by
     obtain ⟨b', v', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
@@ -217,7 +218,8 @@ theorem Env.SimKitB.wrapPlacePush {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hupmb : ∀ ℓ α₀ β τ_p_0 τ_p τ_c c, u ≠ .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c c)
     (huphi : ∀ T n cons hdr τs vs ηs ζ, u ≠ .adt T n cons hdr τs vs ηs ζ true) :
     Env.SimKitB D Δ Γ (Env.consAnon u Ω₁) := by
-  have hK : Env.hctx Γ (Env.consAnon u Ω₁) = Env.hctx Γ Ω₀ := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ (Env.consAnon u Ω₁) = Env.hctx Γ Ω₀ :=
+    Env.hctx_congr hH hA (by cases hw; subst_vars; rfl)
   obtain ⟨x, root, hbr, hvr⟩ := hvis
   have hrr : Read root π.projs v := by
     obtain ⟨b', v', hb', hrd⟩ := EnvRead.iff_bindings.mp hr
@@ -247,7 +249,8 @@ theorem Env.SimKitB.swapPlace {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
     (hA : ∀ p, p ∈ (Env.consAnon v Ω₁).anchors ↔ p ∈ (Env.consAnon u Ω).anchors) :
     Env.SimKitB D Δ Γ (Env.consAnon v Ω₁) := by
   set Ω' := Env.consAnon v Ω₁
-  have hK : Env.hctx Γ Ω' = Env.hctx Γ (Env.consAnon u Ω) := Env.hctx_congr hH hA
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ (Env.consAnon u Ω) :=
+    Env.hctx_congr hH hA (by cases hw; subst_vars; rfl)
   obtain ⟨x, root, hbr, hvr⟩ := hvis
   have hrr : Read root π.projs v := by
     obtain ⟨b', v', hb', hrd⟩ := EnvRead.iff_bindings.mp hr

@@ -96,7 +96,9 @@ theorem Env.hctx_subst_of_extend {σ : Lifetime → Lifetime} {Γ : LftCtx} {Ω 
     [LftSubstCompat σ Γ]
     (hH : ∃ hc : LftSubstCompat σ (Γ.extend Ω.hidden []),
       @BC.LftCtx.substLifetimesTight σ (Γ.extend Ω.hidden []) hc =
-        (BC.LftCtx.substLifetimesTight σ Γ).extend (Ω.substLifetimes σ).hidden []) :
+        (BC.LftCtx.substLifetimesTight σ Γ).extend (Ω.substLifetimes σ).hidden [])
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      σ c.longer ∉ (Ω.substLifetimes σ).hidden) :
     ∃ hc : LftSubstCompat σ (Env.hctx Γ Ω),
       BC.Ctx.Le (@BC.LftCtx.substLifetimesTight σ (Env.hctx Γ Ω) hc)
         (Env.hctx (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ)) ∧
@@ -105,7 +107,7 @@ theorem Env.hctx_subst_of_extend {σ : Lifetime → Lifetime} {Γ : LftCtx} {Ω 
       (@BC.LftCtx.substLifetimesTight σ (Env.hctx Γ Ω) hc).live =
         (Env.hctx (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ)).live := by
   obtain ⟨hc, -⟩ := hH
-  exact Env.hctxSubst_of_compat hc
+  exact Env.hctxSubst_of_compat hc hnh
 
 /-- More frozen lifetimes in the context give more frozen lifetimes in `Env.hctx`
     (twin: `Env.hctx_frozen` with `Env.reach_mono`). -/
@@ -281,23 +283,24 @@ theorem Env.hctx_consAnonList_of_hidden_nil {Γ : LftCtx} {Ω : Env} :
     one not hidden, `Γ^Ω` orders as `Γ` does — an anchor constraint ends at a hidden lifetime, from
     which only hidden lifetimes are reached (`Env.hctx_lftLe_reflect`). -/
 theorem BC.LftLe.hctx_reflect {Γ : LftCtx} {Ω : Env} {a : Lifetime} {b : Option Lifetime}
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (h : BC.LftLe (Env.hctx Γ Ω) (some a) b)
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
+    (h : BC.LftLe (Env.hctx Γ Ω) (some a) b)
     (ha : a ∈ Γ.live) (hb : ∀ y, b = some y → y ∉ Ω.hidden) : BC.LftLe Γ (some a) b :=
-  (Env.hctx_lftLe_reflect hX h a rfl ha).resolve_left fun ⟨y, hy, hym⟩ => hb y hy hym
+  (Env.hctx_lftLe_reflect hX hup h a rfl ha).resolve_left fun ⟨y, hy, hym⟩ => hb y hy hym
 
 
-/-- A lifetime not live in `Γ` and in no anchor pair of `Ω` is unconstrained in `Γ^Ω`: the
-    constraints of `Γ` relate live lifetimes, those of `hctxAnchors` are anchor pairs. -/
+/-- A lifetime not live in `Γ`, in no anchor pair of `Ω`, and in no upward hidden constraint of
+    `Ω` is unconstrained in `Γ^Ω`. -/
 theorem Env.hctx_unconstrained_of_anchorFree {Γ : LftCtx} {Ω : Env} {g : Lifetime}
-    (hg : g ∉ Γ.live) (hfree : ∀ p ∈ Ω.anchors, p.1 ≠ g ∧ p.2 ≠ g) :
+    (hg : g ∉ Γ.live) (hfree : ∀ p ∈ Ω.anchors, p.1 ≠ g ∧ p.2 ≠ g)
+    (hupfree : ∀ c ∈ Ω.upConstraints, c.shorter ≠ g ∧ c.longer ≠ g) :
     (Env.hctx Γ Ω).Unconstrained g := by
   classical
   intro c hc
-  rcases Finset.mem_union.mp hc with hc | hc
+  rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨hcu, -⟩
   · exact ⟨fun h => hg (h ▸ (Γ.liveValid c hc).1), fun h => hg (h ▸ (Γ.liveValid c hc).2)⟩
-  · obtain ⟨hc, -⟩ := Finset.mem_filter.mp hc
-    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
-    exact hfree p (List.mem_filter.mp hp).1
+  · exact hfree (c.shorter, c.longer) ha
+  · exact hupfree c hcu
 
 
 
@@ -326,20 +329,24 @@ theorem BC.LftLe.eq_or_dead_of_le_noIn {Γ : BC.LftCtx} {γ : Lifetime}
     ends at a hidden lifetime (`Env.mem_hidden_of_mem_anchors`), so none ends at a visible `γ`. -/
 theorem Env.hctx_lftLe_into_visible_unconstrained {Γ : BC.LftCtx} {Ω : Env} {γ : Lifetime}
     (hγ : γ ∉ Ω.hidden) (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ≠ γ)
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ≠ γ)
     {a : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a (some γ)) :
     a = some γ ∨ BC.LftDead (Env.hctx Γ Ω) a :=
   BC.LftLe.eq_or_dead_of_le_noIn (fun c hc' hne => by
-    rcases Env.mem_hctx_constraints.mp hc' with h | ⟨hp, -⟩
+    rcases Env.mem_hctx_constraints.mp hc' with h | ⟨hp, -⟩ | ⟨hcu, -⟩
     · exact hc c h hne
-    · exact fun he => hγ (he ▸ Env.mem_hidden_of_mem_anchors hp)) h rfl
+    · exact fun he => hγ (he ▸ Env.mem_hidden_of_mem_anchors hp)
+    · exact hup c hcu) h rfl
 
 
 /-- BC subtyping survives new hidden lifetimes `X` that the types avoid, when the anchor pairs
-    only grow, in `Γ^Ω` (`Subtype.keep`): the constraints only grow and the new live lifetimes are
-    in `X`. -/
+    and upward hidden constraints only grow, in `Γ^Ω` (`Subtype.keep`): the constraints only grow
+    and the new live lifetimes are in `X`. -/
 theorem BC.Subtype.hctx_of_hidden_add {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {X : List Lifetime} {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
     (hh : ∀ x, x ∈ Ω'.hidden ↔ x ∈ Ω.hidden ∨ x ∈ X) (ha : ∀ p ∈ Ω.anchors, p ∈ Ω'.anchors)
+    (hu : Ω.upConstraints ⊆ Ω'.upConstraints)
+    (hup_nh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ X)
     (h₀ : ∀ x ∈ X, x ∉ τ₀.lifetimes) (h₁ : ∀ x ∈ X, x ∉ τ₁.lifetimes)
     (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
     (h : BorrowCheck.BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ τ₀ τ₁) :
@@ -347,9 +354,15 @@ theorem BC.Subtype.hctx_of_hidden_add {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   BorrowCheck.BC.Subtype.keep (F := (Env.hctx Γ Ω).live ∪ (τ₀.lifetimes ∪ τ₁.lifetimes)) hD
     Finset.subset_union_left
     (fun c hc => by
-      rcases Env.mem_hctx_constraints.mp hc with h | ⟨hp, hs⟩
+      rcases Env.mem_hctx_constraints.mp hc with h | ⟨hp, hs⟩ | ⟨hcu, hsh, hll, hnh⟩
       · exact Env.mem_hctx_constraints.mpr (.inl h)
-      · exact Env.mem_hctx_constraints.mpr (.inr ⟨ha _ hp, hs.imp_right fun h => (hh _).mpr (.inl h)⟩))
+      · exact Env.mem_hctx_constraints.mpr
+          (.inr (.inl ⟨ha _ hp, hs.imp_right fun h => (hh _).mpr (.inl h)⟩))
+      · refine Env.mem_hctx_constraints.mpr (.inr (.inr ⟨hu hcu, (hh _).mpr (.inl hsh), hll, ?_⟩))
+        intro hmem
+        rcases (hh _).mp hmem with hmem | hmem
+        · exact hnh hmem
+        · exact hup_nh c hcu hll hmem)
     (fun x hx hn hl => by
       rcases (BC.LftCtx.extend_nil_live Γ Ω'.hidden x).1 ((Env.hctx_live_iff Γ Ω' x).1 hl) with
         h | h

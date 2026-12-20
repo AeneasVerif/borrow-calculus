@@ -337,7 +337,7 @@ theorem Env.promiseSelect_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   obtain ⟨i, x, root, S, ℓ, α₀, α, τ_p_0, τ_p, w, X, a, hb, hrS, hi, -, hexp, hlX, ha, hnp⟩ :=
     Env.exists_unrealizedPair_m79C hn
   obtain ⟨-, hsp, harl, -, -, -, -, u, hun, hdrop⟩ :=
-    Env.promiseUnrealized_m79C hs.1.toWellFormed hs.2.1 hb hrS hexp hlX ha hnp
+    Env.promiseUnrealized_m79C hs.1.toWellFormed hs.2.1 hs.2.2.2.2.2.2.2 hb hrS hexp hlX ha hnp
   obtain ⟨F, Rrest, π, Γw, hroot, hst⟩ := Env.descSeedC_m89A hs hb hi hsp hdrop
   subst hroot
   have hmem : (BC.Binder.named F.x, F.root) ∈ Ω.bindings := List.mem_of_getElem? F.hget

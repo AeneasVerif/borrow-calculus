@@ -168,19 +168,15 @@ def Env.OuterProtKillForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : 
     α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p
 
-/-- **P2-K-H** (round m287A; design `reports/bc3-wI-m281.md` cp. 2, attacked and adopted in
-    `reports/bc3-wC-m283.md`): F-OUT2's gate (`Env.OuterProtKillForms`: outside the current frame,
-    not visible, off the folds hiding the chain, `α₀` hidden, protected, neither frozen nor
-    frozen-reached) at a HIDDEN view `a ≠ α₀`, concluded at the VIEW. Outer-only on purpose (the
-    current-frame version is FALSE after a realization pass, crate MP of `reports/bc3-wD-m108.md`).
-    It is strictly stronger than F-OUT2 at its subjects (`reports/bc3-wC-m283.md` fact 5); a P2-K-H
-    subject's view lies in `α₀`'s chain and is neither frozen nor frozen-reached (fact 7). -/
+/-- **P2-K-H** (round m287A; updated for `up_wf`, `doc/Proofs/llbca.typ` § Self-referential values):
+    outside the current frame, not visible, at a HIDDEN protected view `a ≠ α₀` that is not
+    frozen-reached (`a ∉ frz(Γ, Ω)`), concluded at the VIEW (without requiring `α₀ ∈ hidden` or
+    `¬ InsideFoldedHidingChain`). -/
 def Env.OuterProtKillFormsH_m281I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-    ¬ Ω.InsideFoldedHidingChain π_b α₀ → Ω.OutsideCurFrame π_b → ¬ Ω.VisiblePath π_b →
-    α₀ ∈ Ω.hidden.toFinset → α₀ ∈ Env.prot Γ Ω → α₀ ∉ Γ.frozen ∪ Env.frz Γ Ω →
-    a ∈ Ω.hidden.toFinset → a ≠ α₀ →
+    Ω.OutsideCurFrame π_b → ¬ Ω.VisiblePath π_b →
+    a ∈ Ω.hidden.toFinset → a ∈ Env.prot Γ Ω → a ∉ Env.frz Γ Ω → a ≠ α₀ →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
 
 /-- `dead_forms_outer` implies `outer_prot_forms`, its restriction. -/

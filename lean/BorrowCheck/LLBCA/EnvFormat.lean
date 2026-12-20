@@ -410,7 +410,7 @@ private def testEnv : Env := ⟨[
       (Value.mutLoan true l1 β β (.lit (.int .u32)) [])),
   .frame,
   .binding .anon (Value.bot none (.lit .bool))
-]⟩
+], ∅⟩
 
 /--
 info:   x ↦ Literal none (false, 0u32)

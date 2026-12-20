@@ -44,7 +44,9 @@ theorem store_held_result
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
-    (hwr : BC.Env.Write Ω.toBC π_dest τ Ω_r') :
+    (hwr : BC.Env.Write Ω.toBC π_dest τ Ω_r')
+    (hup_v : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) →
+      β ∉ v.toBC.lifetimes) :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
       Place Γ Ω p .mut old π ∧
       Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v] Ω)) ∅ false old ∧
@@ -243,7 +245,48 @@ theorem store_held_result
                         (Env.visiblePath_of_mutable hfind hmut hup
                           (BC.PathElems.bot_not_mem_toLLBCA Pi))
                         (Env.lt_curFrame_length_of_findVarPos hfind) hinv.hiddenPinned
-                        hinv.fks2)⟩
+                        hinv.fks2),
+                  by
+                    have hup₀ := hinv.upWf
+                    have hU : (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)).upConstraints =
+                        (Env.consAnonList [v] Ω).upConstraints := by simp
+                    have hA : ∀ p, p ∈ ((Ω.update i_l new).pushAnon old).anchors ↔
+                        p ∈ (Env.consAnon v Ω).anchors := fun p => by
+                      have h := Env.folds_swap_perm hlook hread.toRead hwrite_new
+                      simp only [Env.anchors, Env.folds_consAnon]
+                      exact (h.flatMap_right _).mem_iff
+                    refine ⟨fun c hc => ?_, fun c hc β hle x_b u hm => ?_, fun β hβ c hc hr' => ?_⟩
+                    · have hc₀ : c ∈ (Env.consAnonList [v] Ω).upConstraints := hU ▸ hc
+                      exact ⟨List.mem_toFinset.mpr ((hhidSwap c.shorter).mpr
+                          (List.mem_toFinset.mp (hup₀.1 c hc₀).1)), (hup₀.1 c hc₀).2⟩
+                    · have hc₀ : c ∈ (Env.consAnonList [v] Ω).upConstraints := hU ▸ hc
+                      have hcΩ : c ∈ Ω.upConstraints := by
+                        simpa only [Env.upConstraints_consAnonList] using hc₀
+                      simp only [Env.consAnonList_nil, Env.bindings_pushAnon, List.mem_cons,
+                        Prod.mk.injEq, reduceCtorEq, false_and, false_or] at hm
+                      obtain ⟨b₀, hget₀⟩ : ∃ b₀, Ω.bindings[i_l]? = some (b₀, root) := by
+                        obtain ⟨⟨b₀, w₀⟩, hg, he⟩ := Option.map_eq_some_iff.mp hlook
+                        simp only at he
+                        subst he
+                        exact ⟨b₀, hg⟩
+                      rw [Env.bindings_update Ω i_l new hget₀] at hm
+                      rcases List.mem_or_eq_of_mem_set hm with hm₀ | heq
+                      · exact hup₀.2.1 c hc₀ β hle x_b u (by
+                          simp only [Env.consAnonList, Env.bindings_consAnon]
+                          exact List.mem_cons_of_mem _ hm₀)
+                      · injection heq with hb₀ hu
+                        subst hb₀
+                        subst hu
+                        intro hβ
+                        have hsub_l := Write.toBC_lifetimes_subset hwrite_new hβ
+                        rcases Finset.mem_union.mp hsub_l with h1 | h2
+                        · exact hup₀.2.1 c hc₀ β hle x_b root (by
+                            simp only [Env.consAnonList, Env.bindings_consAnon]
+                            exact List.mem_cons_of_mem _ (List.mem_of_getElem? hget₀)) h1
+                        · exact hup_v c hcΩ β hle h2
+                    · have hc₀ : c ∈ (Env.consAnonList [v] Ω).upConstraints := hU ▸ hc
+                      exact hup₀.2.2 β hβ c hc₀
+                        (Env.reach_mono_of_anchors subset_rfl (fun p hp => (hA p).mp hp) hr')⟩
               /- The kit of the target (no bridge): `dead_forms` is state-local; the subjects of
                  `dead_forms_outer` and `pinned_dead_forms` are those of the source, through the
                  swap (`Env.e2Corr_writeHead_cE2`). -/
@@ -260,7 +303,7 @@ theorem store_held_result
                 simp only [Env.anchors, Env.folds_consAnon]
                 exact (h.flatMap_right _).mem_iff
               have hcorr := Env.e2Corr_writeHead_cE2 (E := Env.consAnon v Ω) (o := 1)
-                (fun j => by simp) (by simp [Env.consAnon]) hbr
+                (fun j => by simp) (by simp [Env.consAnon]; rfl) hbr
                 (Env.lt_curFrame_length_of_findVarPos hfind) hwrite_new hvr
                 (fun α₀ => Env.chain_congr_perm hhidSwap hAswap α₀)
                 ⟨i_l + 1, _, rootr, BC.PathElems.toLLBCA Pi, by simpa using hbr, hread.toRead, hvr⟩
@@ -288,7 +331,7 @@ theorem store_held_result
               /- F‴ₕ (round m208A): the swap (`Env.fksCorr_writeHead_m208A`). -/
               have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ
                   (Env.consAnonList [] ((Ω.update i_l new).pushAnon old)) :=
-                hinv.fksViewHidUnprot.of_corr_m208A hinv.hiddenPinned hhidSwap hAswap
+                hinv.fksViewHidUnprot.of_corr_m208A hinv.hiddenPinned hinv.hiddenWf hhidSwap hAswap
                   (Env.fksCorr_writeHead_m208A (E := Env.consAnon v Ω) (o := 1)
                     (fun j => by simp) hbr hwrite_new hvr
                     (fun α₀ => Env.chain_congr_perm hhidSwap hAswap α₀)
@@ -335,6 +378,11 @@ theorem store_held_result
                       · exact h' ▸ hroot.write (hE.value (p := (.anon, v)) (by
                           rw [Env.bindings_consAnon]
                           exact List.mem_cons_self ..)) hwrite_new)
+                  (hpin2V := by
+                    simpa only [Env.consAnonList_nil, Env.pushAnon, Env.consAnon] using
+                      (show Env.CurHiddenPinned2V Γ (Env.consAnon v Ω) from
+                        hinv.curHiddenPinned2V).assign hinv.heldHiddenPinned2V hlook
+                        hread.toRead hwrite_new)
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
                 Env.visiblePath_of_mutable hfind hmut hup (BC.PathElems.bot_not_mem_toLLBCA Pi),
                 hi, ?_, hout, hv⟩

@@ -158,13 +158,14 @@ theorem Env.HiddenWf.bot_mem_of_anchored_m279I {Γ : BC.LftCtx} {Ω : Env}
     (`Env.SimInvariant.killStep_forgetContext_m93B`, restated on its primitive hypotheses, its
     two residues excluded): a mutable borrow of a binding whose path crosses a forgettable
     blocker, with a hidden initial lifetime, has its kill-step at its view in `Γ^Ω`. -/
-theorem Env.killStep_forgetBlocked_m279I {Γ : BC.LftCtx} {Ω : Env}
+theorem Env.killStep_forgetBlocked_view_m279I {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
     (hpmb : Env.PmbAnchorsHidden Γ Ω) {pos : Nat} {b : Binder} {v : Value}
     (hget : Ω.bindings[pos]? = some (b, v)) {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hh : α₀ ∈ Ω.hidden)
+    (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hh : α₀ ∈ Ω.hidden ∨ ∃ a, α = some a ∧ a ∈ Ω.hidden)
     (hblk : v.ForgetBlockedAlong P) :
     HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w τ_p := by
   have hD : D.WellFormed := hwf.declsWf
@@ -177,7 +178,6 @@ theorem Env.killStep_forgetBlocked_m279I {Γ : BC.LftCtx} {Ω : Env}
       (List.mem_flatMap.mpr ⟨(b, v), hmem, hη⟩))
   have hcv : v.AnchorsContained (Env.hctx Γ Ω) := hac b v hmem
   have hacl : v.AnchorClosed (Env.hctx Γ Ω) := Env.anchorClosed_of_mem (Γ := Γ) hmem
-  -- the residues of the descent are excluded
   have hres : ¬ Value.ForgetResidueAt_m93B (Env.hctx Γ Ω) v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
     rintro ⟨Q, e, R, y, d, -, hy, hyd, hdR, hvar | hpin⟩
     · obtain ⟨name, rfl⟩ := hvar
@@ -185,8 +185,9 @@ theorem Env.killStep_forgetBlocked_m279I {Γ : BC.LftCtx} {Ω : Env}
         have hvd : Read v Q (.var name d) := hy
         exact hvf (b, v) hmem hvd
       have hMf := Value.Frozen.read hfr hdR
-      have hα₀f : α₀ ∈ Γ.frozen := hMf.1
-      exact hhw.not_live α₀ hh (Γ.frozenLive hα₀f)
+      rcases hh with hh | ⟨a, rfl, ha⟩
+      · exact hhw.not_live α₀ hh (Γ.frozenLive hMf.1)
+      · exact hhw.not_live a ha (Γ.frozenLive hMf.2.1)
     · have hpv : Value.PmbAnchorsHidden (Env.hctx Γ Ω) v :=
         Env.pmbAnchorsHidden_iff.mp hpmb b v hmem
       have hval : v.AllValidLifetimes (Env.hctx Γ Ω) :=
@@ -222,6 +223,17 @@ theorem Env.killStep_forgetBlocked_m279I {Γ : BC.LftCtx} {Ω : Env}
   · obtain ⟨-, -, -, -, hfc, -⟩ := hwfu
     exact hforget hQc ⟨_, _, hfc⟩ hcR hP
 
+theorem Env.killStep_forgetBlocked_m279I {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hpmb : Env.PmbAnchorsHidden Γ Ω) {pos : Nat} {b : Binder} {v : Value}
+    (hget : Ω.bindings[pos]? = some (b, v)) {P : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hh : α₀ ∈ Ω.hidden)
+    (hblk : v.ForgetBlockedAlong P) :
+    HasType D Δ ((Env.hctx Γ Ω).killOpt α) ∅ w τ_p :=
+  Env.killStep_forgetBlocked_view_m279I hwf hhw hac hvf hpmb hget hr (.inl hh) hblk
+
 /-! ### 5. The open entry -/
 
 /-- **At the reveal, the chain fold of an outer member is anchored**: its hidden lifetime lies
@@ -255,10 +267,49 @@ theorem unfoldReveal_anchored_m279I {Γ : BC.LftCtx} {Ω : Env}
   have haH : a ∈ Ω.hidden := by
     rw [Env.hidden_eq_folds]
     exact List.mem_flatMap.mpr ⟨(γs, none), hfU, haγ⟩
-  -- `a` is on `α₀`'s chain
+  -- `a` is on `α₀`'s chain (for `ζ = some z`, done; for `ζ = none`, `α₀` is hidden and unprotected)
+  cases ζ with
+  | some z => exact ⟨z, rfl⟩
+  | none =>
+  have hα₀H : α₀ ∈ Ω.hidden := by
+    rcases hmem with h | ⟨η, _, hc⟩
+    · rw [Env.hidden_eq_folds]
+      exact List.mem_flatMap.mpr ⟨(ηs, none), hfF, h⟩
+    · cases Env.mem_chain.mp hc with
+      | single hst => exact Env.mem_hidden_of_mem_anchors hst.1
+      | tail _ hst => exact Env.mem_hidden_of_mem_anchors hst.1
+  have hnoAnc : ∀ y ∈ ηs, ∀ u, (u, y) ∉ Ω.anchors := by
+    intro y hy u hu
+    obtain ⟨ηs', hf', hy'⟩ := Env.mem_anchors.mp hu
+    have he := Env.fold_unique hnd hf' hfF hy' hy
+    simp at he
+  have hunp : α₀ ∉ Env.prot Γ Ω := by
+    intro hpr
+    obtain ⟨β, hβ, htr⟩ := Env.mem_reach.mp hpr
+    obtain ⟨x, hxη, hx⟩ : ∃ x ∈ ηs, Relation.ReflTransGen (Env.ChainStep Ω) x α₀ := by
+      rcases hmem with h | ⟨η, hη, hc⟩
+      · exact ⟨α₀, h, .refl⟩
+      · exact ⟨η, hη, (Env.mem_chain.mp hc).to_reflTransGen⟩
+    have hconv : ∀ y, Relation.ReflTransGen (Env.ChainStep Ω) x y →
+        Relation.ReflTransGen Ω.AnchorStep x y := fun y h => by
+      induction h with
+      | refl => exact .refl
+      | tail _ hs ih => exact ih.tail ⟨hs.1, Env.mem_hidden_of_mem_anchors hs.1⟩
+    have hxA : Relation.ReflTransGen Ω.AnchorStep x α₀ := hconv α₀ hx
+    have hdetA : ∀ u u' v, Ω.AnchorStep u v → Ω.AnchorStep u' v → u = u' :=
+      fun _ _ _ h h' => Env.anchor_unique hnd h.1 h'.1
+    rcases transGen_det_m279I hdetA hxA htr with hβx | hxβ
+    · rcases Relation.reflTransGen_iff_eq_or_transGen.mp hβx with rfl | hβx
+      · exact hhw.not_live _ (by
+          rw [Env.hidden_eq_folds]
+          exact List.mem_flatMap.mpr ⟨(ηs, none), hfF, hxη⟩) hβ
+      · obtain ⟨u, -, hu⟩ := Relation.TransGen.tail'_iff.mp hβx
+        exact hnoAnc x hxη u hu.1
+    · obtain ⟨u, -, hu⟩ := Relation.TransGen.tail'_iff.mp hxβ
+      exact hhw.not_live β hu.2 hβ
   have hle := hwf.toWellFormed.viewLe_m107B hr
   have hachain : Relation.TransGen (Env.ChainStep Ω) a α₀ := by
-    rcases Env.hctx_lftLe_hidden_chain hhw.2.1 hle haH with rfl | hab
+    rcases Env.hctx_lftLe_hidden_chain hhw.2.1 hle haH hα₀H hunp with rfl | hab
     · exact absurd haγ hα₀γ
     · exact Env.mem_chain.mp hab
   -- the hidden lifetime `x` of the chain fold

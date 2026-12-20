@@ -246,53 +246,23 @@ theorem walkTo_dead_m67D {D : BC.DeclCtx} {Γ Γe : BC.LftCtx} {τ τe : BC.Ty}
 
 /-! ## Constraints of a hidden lifetime in `Γ^Ω` -/
 
-/-- **Above a hidden lifetime in `Γ^Ω`**: a lifetime above a hidden `a` is hidden, and it is `a`
-    or the target of an anchor pair. -/
+/-- **Above a hidden lifetime in `Γ^Ω`**: a lifetime above a hidden `a` is either hidden (and `a`
+    or the target of an anchor pair) or above an upward hidden constraint target in `Γ`. -/
 theorem hctx_le_hidden_m67D {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     {α β : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) α β) :
     ∀ a, α = some a → a ∈ Ω.hidden →
-      ∃ b, β = some b ∧ b ∈ Ω.hidden ∧ (b = a ∨ ∃ ζ, (ζ, b) ∈ Ω.anchors) := by
-  induction h with
-  | refl heq =>
-      intro a he ha
-      subst heq
-      exact ⟨a, he, ha, .inl rfl⟩
-  | @assum x y hc =>
-      intro a he ha
-      cases he
-      simp only [Env.hctx, Finset.mem_union] at hc
-      rcases hc with hc | hc
-      · exfalso
-        have hl : x ∈ Γ.lifetimes := by
-          simp only [BC.LftCtx.lifetimes, Finset.mem_union]
-          exact .inl (Γ.liveValid _ hc).1
-        have hi : x ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha, hl⟩
-        rw [hhw.2.1] at hi
-        simp at hi
-      · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map,
-          List.mem_filter] at hc
-        obtain ⟨⟨p, ⟨hp, -⟩, hpe⟩, -⟩ := hc
-        simp only [BC.LftConstraint.mk.injEq] at hpe
-        obtain ⟨rfl, rfl⟩ := hpe
-        exact ⟨p.2, rfl, Env.mem_hidden_of_mem_anchors hp, .inr ⟨p.1, hp⟩⟩
-  | trans _ _ ih₁ ih₂ =>
-      intro a he ha
-      obtain ⟨b, hb, hbh, hba⟩ := ih₁ a he ha
-      obtain ⟨c, hc, hch, hcb⟩ := ih₂ b hb hbh
-      refine ⟨c, hc, hch, ?_⟩
-      rcases hcb with rfl | hζ
-      · exact hba
-      · exact .inr hζ
-  | deadLe hd =>
-      intro a he ha
-      exfalso
-      cases hd with
-      | dead he' hn =>
-          rw [he] at he'
-          cases he'
-          exact hn (by simp only [Env.hctx, Finset.mem_union]; exact .inr (List.mem_toFinset.mpr ha))
-      | emptyDead he' => rw [he] at he'; cases he'
+      (∃ b, β = some b ∧ b ∈ Ω.hidden ∧ (b = a ∨ ∃ ζ, (ζ, b) ∈ Ω.anchors)) ∨
+      (∃ c ∈ Ω.upConstraints, ∃ b, β = some b ∧ BC.LftLe Γ (some c.longer) (some b)) := by
+  intro a he ha
+  rcases Env.hctx_lftLe_hidden hhw.not_live hup h a he ha with ⟨b, hb, hbh⟩ | ⟨c, hcu, b, hb, hcb⟩
+  · refine .inl ⟨b, hb, hbh, ?_⟩
+    by_cases hba : b = a
+    · exact .inl hba
+    · subst he hb
+      obtain ⟨ζ, hζ⟩ := Env.hctx_lftLe_hidden_anchored hhw.not_live hup ha h hbh hba
+      exact .inr ⟨ζ, hζ.1⟩
+  · exact .inr ⟨c, hcu, b, hb, hcb⟩
 
 /-! ## Folds on a spine path -/
 
@@ -402,7 +372,7 @@ theorem folds_disjoint_m67D {L : List (List Lifetime × Option Lifetime)}
     m65 lemmas, verdict TRUE-argued). Only `Env.HiddenWf` is used: the duplicate-free hidden
     list, hidden lifetimes outside `Γ`, and named views without hidden lifetimes. -/
 theorem Env.seesHiddenLanded_m67D {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) : Env.SeesHiddenLanded_m62D D Γ Ω := by
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) : Env.SeesHiddenLanded_m62D D Γ Ω := by
   intro i x root u P π a hb hsp _ ha hs
   obtain ⟨Γe, τe, hwk, hd⟩ := hs
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
@@ -413,29 +383,39 @@ theorem Env.seesHiddenLanded_m67D {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env}
         cases he
         exact hn (by simp only [Env.hctx, Finset.mem_union]; exact .inr (List.mem_toFinset.mpr ha))
     | emptyDead he => cases he
-  · obtain ⟨b, hbe, hbh, hba⟩ := hctx_le_hidden_m67D hhw hle a rfl ha
-    cases hbe
-    rcases hm with hm | hm
-    · exfalso
-      have hi : ℓ ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh, hm⟩
-      rw [hhw.2.2.1 x root hmem] at hi
-      simp at hi
-    · obtain ⟨Q, e, S, T, n, hdr, τs, vs, ηs, φ, hR, hr, hℓ, hf⟩ := hsp.exFold_m67D hm
-      rcases hba with rfl | ⟨ζ, hζ⟩
-      · exact ⟨Q, e, S, T, n, hdr, τs, vs, ηs, none, φ, hR, hr, .inl hℓ⟩
+  · rcases hctx_le_hidden_m67D hhw hup hle a rfl ha with ⟨b, hbe, hbh, hba⟩ | ⟨c, hcu, b, hbe, hcb⟩
+    · cases hbe
+      rcases hm with hm | hm
       · exfalso
-        obtain ⟨ηs', hG, hℓ'⟩ := Env.mem_anchors.mp hζ
-        have hF : (ηs, (none : Option Lifetime)) ∈ Ω.folds :=
-          List.mem_flatMap.mpr ⟨_, hmem, hf⟩
-        have hnd : (Ω.folds.flatMap (·.1)).Nodup := Env.hidden_eq_folds Ω ▸ hhw.1
-        exact folds_disjoint_m67D hnd hF hG (by simp) hℓ hℓ'
+        have hi : ℓ ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+          Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hbh, hm⟩
+        rw [hhw.2.2.1 x root hmem] at hi
+        simp at hi
+      · obtain ⟨Q, e, S, T, n, hdr, τs, vs, ηs, φ, hR, hr, hℓ, hf⟩ := hsp.exFold_m67D hm
+        rcases hba with rfl | ⟨ζ, hζ⟩
+        · exact ⟨Q, e, S, T, n, hdr, τs, vs, ηs, none, φ, hR, hr, .inl hℓ⟩
+        · exfalso
+          obtain ⟨ηs', hG, hℓ'⟩ := Env.mem_anchors.mp hζ
+          have hF : (ηs, (none : Option Lifetime)) ∈ Ω.folds :=
+            List.mem_flatMap.mpr ⟨_, hmem, hf⟩
+          have hnd : (Ω.folds.flatMap (·.1)).Nodup := Env.hidden_eq_folds Ω ▸ hhw.1
+          exact folds_disjoint_m67D hnd hF hG (by simp) hℓ hℓ'
+    · cases hbe
+      exfalso
+      rcases hm with hm | hm
+      · exact hup.2.1 c hcu ℓ hcb x root hmem hm
+      · obtain ⟨Q, e, S, T, n, hdr, τs, vs, ηs, φ, hR, hr, hℓ, hf⟩ := hsp.exFold_m67D hm
+        have hℓ_hid : ℓ ∈ Ω.hidden := by
+          rw [Env.hidden_eq_folds]
+          exact List.mem_flatMap.mpr ⟨(ηs, none), List.mem_flatMap.mpr ⟨_, hmem, hf⟩, hℓ⟩
+        exact hhw.not_live ℓ hℓ_hid (hcb.live (hup.1 c hcu).2)
 
 /-- **The hidden clause of `loans_landed`, with the hiding-shape disjunct, follows from
     well-formedness** (round m62D; since round m67D without hypothesis: `AdtFieldsMono_m61D` is
     discharged and `Env.SeesHiddenLanded_m62D` is `Env.seesHiddenLanded_m67D`). -/
 theorem Env.loansLandedHidden_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+    {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {P : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
     (ha : a ∈ Ω.hidden) :
@@ -444,7 +424,7 @@ theorem Env.loansLandedHidden_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   · exact .inl hl
   · obtain ⟨π, u, hπ, hn, hs | hh⟩ := Env.landSubject_seesOrHid_m62D hwf hhw hb hsub hl
     · exact .inl (.inr (.inr (.inr
-        (Env.seesHiddenLanded_m67D (D := D) hhw i x root u P π a hb hπ hn ha hs))))
+        (Env.seesHiddenLanded_m67D (D := D) hhw hup i x root u P π a hb hπ hn ha hs))))
     · exact .inr ⟨π, u, hπ, hh⟩
 
 end BorrowCheck.LLBCA

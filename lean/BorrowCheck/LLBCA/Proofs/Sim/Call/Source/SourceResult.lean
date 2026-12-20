@@ -1,7 +1,6 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceTransport
-public import BorrowCheck.LLBCA.Proofs.Sim.Loop
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HiddenGrowth
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3Exposed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableXCore
@@ -124,22 +123,182 @@ def OutcomeFrame (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Finset Lifetime) (Γ₀ :
       (∀ b ∈ Ω'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       OutcomeCarry D Δ L Γ₀ Φ Ξ Ω Ξ' Ω'
 
+/-- Combined decoupled outcome simulation and namespace agreement (same `Γ'_bc` and `σ'`),
+    parameterized by the extra frozen lifetimes `F_extra` (at top-level `∅`, inside a callee
+    body `Γ_l.live`). Tracks `ConservativeExt`, `FrozenElimPreserved`,
+    `Γ'_rt.frozen = F_extra ∪ Γ'_bc.frozen`, `Γ_bc.frozen ⊆ Γ'_bc.frozen`, `UpIsolated`,
+    and `ValidLifetimes`. -/
+def Outcome.SimFromNs (D : BC.DeclCtx) (Δ : TyVarCtx) (F_extra : Finset Lifetime)
+    (Γ_bc Γ_rt : BC.LftCtx) (ν₀ : SymbolicId → SymbolicId) (support : Finset SymbolicId)
+    (Out : Set BC.Outcome) : Outcome → Prop
+  | .outOfFuel => True
+  | .abort => True
+  | .state r Γ'_rt Ω' =>
+      Env.SimInvariant D Δ Γ'_rt [] Ω' ∧
+      ∃ (Γ'_bc : BC.LftCtx) (σ' : SymbolicId → SymbolicId),
+        BC.LftCtx.ConservativeExt Γ'_bc Γ'_rt ∧
+        BC.LftCtx.FrozenElimPreserved Γ_bc Γ_rt Γ'_bc Γ'_rt ∧
+        Γ'_rt.frozen = F_extra ∪ Γ'_bc.frozen ∧
+        Γ_bc.frozen ⊆ Γ'_bc.frozen ∧
+        Env.UpIsolated Γ'_bc Γ'_rt Ω' ∧
+        BC.Env.ValidLifetimes Γ'_bc (Ω'.toBCWithSymbolicIds σ') ∧
+        Function.Injective σ' ∧
+        NamespaceAgrees support ν₀ σ' ∧
+        BC.Outcome.state r Γ'_bc (Ω'.toBCWithSymbolicIds σ') ∈ Out
+
+/-- Combined decoupled call/callPtr simulation result: the callee returns at the caller's
+    own BC context `Γ_bc` and frozen set `Γ_rt.frozen`, preserving `ConservativeExt`,
+    `FrozenElimPreserved` (at the frozen caller contexts, so all caller-eliminated live lifetimes
+    remain bounded), `UpIsolated`, `ValidLifetimes`, and `NamespaceAgrees`. -/
+def Outcome.CallSimResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_bc Γ_rt : BC.LftCtx)
+    (ν₀ : SymbolicId → SymbolicId) (support : Finset SymbolicId)
+    (Out : Set BC.Outcome) : Outcome → Prop
+  | .outOfFuel => True
+  | .abort => True
+  | .state r Γ'_rt Ω' =>
+      Env.SimInvariant D Δ Γ'_rt [] Ω' ∧
+      BC.LftCtx.ConservativeExt Γ_bc Γ'_rt ∧
+      Γ'_rt.frozen = Γ_rt.frozen ∧
+      BC.LftCtx.FrozenElimPreserved Γ_bc.freeze Γ_rt.freeze Γ_bc Γ'_rt ∧
+      Env.UpIsolated Γ_bc Γ'_rt Ω' ∧
+      ∃ σ' : SymbolicId → SymbolicId,
+        BC.Env.ValidLifetimes Γ_bc (Ω'.toBCWithSymbolicIds σ') ∧
+        Function.Injective σ' ∧
+        NamespaceAgrees support ν₀ σ' ∧
+        BC.Outcome.state r Γ_bc (Ω'.toBCWithSymbolicIds σ') ∈ Out
+
+theorem Outcome.CallSimResult.toSim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_bc Γ_rt : BC.LftCtx}
+    {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId} {Out : Set BC.Outcome}
+    {out : Outcome} (hfrz : Γ_rt.frozen = Γ_bc.frozen)
+    (h : Outcome.CallSimResult D Δ Γ_bc Γ_rt ν₀ support Out out) :
+    Outcome.Sim D Δ Out out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Γ'_rt Ω' =>
+      obtain ⟨hinv, hcons, hfrz', -, hiso, σ', hval, hinj, -, hmem⟩ := h
+      exact ⟨hinv, Γ_bc, σ', hcons, hfrz'.trans hfrz, hiso, hval, hinj, hmem⟩
+
+theorem lftLe_freeze_iff {Γ : BC.LftCtx} {a b : Option Lifetime} :
+    BC.LftLe Γ.freeze a b ↔ BC.LftLe Γ a b := by
+  have go : ∀ {Γ₁ Γ₂ : BC.LftCtx}, Γ₁.live = Γ₂.live → Γ₁.constraints = Γ₂.constraints →
+      ∀ {x y}, BC.LftLe Γ₁ x y → BC.LftLe Γ₂ x y := by
+    intro Γ₁ Γ₂ hl hc x y h
+    induction h with
+    | refl he => exact .reflOld he
+    | assum hm => exact .assum (hc ▸ hm)
+    | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
+    | deadLe hd =>
+        cases hd with
+        | emptyDead he => exact .deadLe (.emptyDead he)
+        | dead he hn => exact .deadLe (.dead he (hl ▸ hn))
+  exact ⟨go (Γ₁ := Γ.freeze) (Γ₂ := Γ) rfl rfl, go (Γ₁ := Γ) (Γ₂ := Γ.freeze) rfl rfl⟩
+
+theorem Outcome.CallSimResult.toSimFromNs {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {F_extra : Finset Lifetime} {Γ_bc Γ_rt : BC.LftCtx}
+    {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId} {Out : Set BC.Outcome}
+    {out : Outcome} (hfrz : Γ_rt.frozen = F_extra ∪ Γ_bc.frozen)
+    (h : Outcome.CallSimResult D Δ Γ_bc Γ_rt ν₀ support Out out) :
+    Outcome.SimFromNs D Δ F_extra Γ_bc Γ_rt ν₀ support Out out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Γ'_rt Ω' =>
+      obtain ⟨hinv, hcons, hfrz', hfep, hiso, σ', hval, hinj, hagree, hmem⟩ := h
+      have hfep' : BC.LftCtx.FrozenElimPreserved Γ_bc Γ_rt Γ_bc Γ'_rt := by
+        intro F G hF hG h0 α hα β hβ hle
+        exact hfep F G
+          (fun x hx => Finset.mem_sdiff.mpr
+            ⟨Finset.mem_union_right _ (Finset.mem_sdiff.mp (hF hx)).1,
+             (Finset.mem_sdiff.mp (hF hx)).2⟩)
+          (fun x hx => Finset.mem_union_right _ (hG hx))
+          (fun a ha b hb hlab => by
+            obtain ⟨δ, hδ, hδb⟩ := h0 a ha b hb (lftLe_freeze_iff.mp hlab)
+            exact ⟨δ, hδ, lftLe_freeze_iff.mpr hδb⟩)
+          α hα β hβ hle
+      exact ⟨hinv, Γ_bc, σ', hcons, hfep', hfrz'.trans hfrz, subset_rfl, hiso, hval, hinj,
+        hagree, hmem⟩
+
+theorem Outcome.SimFromNs.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {F_extra : Finset Lifetime}
+    {Γ_bc Γ_rt : BC.LftCtx} {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId}
+    {Out Out' : Set BC.Outcome} {out : Outcome}
+    (h : Outcome.SimFromNs D Δ F_extra Γ_bc Γ_rt ν₀ support Out out) (hs : Out ⊆ Out') :
+    Outcome.SimFromNs D Δ F_extra Γ_bc Γ_rt ν₀ support Out' out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Γ'_rt Ω' =>
+      obtain ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree, hmem⟩ := h
+      exact ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree, hs hmem⟩
+
+theorem Outcome.SimFromNs.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {F_extra : Finset Lifetime}
+    {Γ_bc Γ_rt Γ₁_bc Γ₁_rt : BC.LftCtx} {ν₀ : SymbolicId → SymbolicId}
+    {support : Finset SymbolicId} {Out : Set BC.Outcome} {out : Outcome}
+    (hfep : BC.LftCtx.FrozenElimPreserved Γ_bc Γ_rt Γ₁_bc Γ₁_rt)
+    (hfrz_bc : Γ_bc.frozen ⊆ Γ₁_bc.frozen)
+    (hdiff : Γ_rt.frozen \ Γ_bc.live ⊆ Γ₁_rt.frozen \ Γ₁_bc.live)
+    (h : Outcome.SimFromNs D Δ F_extra Γ₁_bc Γ₁_rt ν₀ support Out out) :
+    Outcome.SimFromNs D Δ F_extra Γ_bc Γ_rt ν₀ support Out out := by
+  cases out with
+  | outOfFuel => trivial
+  | abort => trivial
+  | state r Γ'_rt Ω' =>
+      obtain ⟨hinv, Γ'_bc, σ', hcons, hfep', hfrz, hfrz_sub, hiso, hval, hinj, hagree, hmem⟩ := h
+      exact ⟨hinv, Γ'_bc, σ', hcons,
+        BC.LftCtx.ConservativeExt.frozenElimPreserved_trans hfep hfep' hfrz_bc hdiff,
+        hfrz, hfrz_bc.trans hfrz_sub, hiso, hval, hinj, hagree, hmem⟩
+
+theorem Outcome.SimFromNs.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {F_extra : Finset Lifetime}
+    {Γ_bc Γ_rt : BC.LftCtx} {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId}
+    {Out : Set BC.Outcome} {out out' : Outcome}
+    (h : Outcome.SimFromNs D Δ F_extra Γ_bc Γ_rt ν₀ support Out out)
+    (hl : out.lift = some out') :
+    Outcome.SimFromNs D Δ F_extra Γ_bc Γ_rt ν₀ support
+      {q | ∃ p ∈ Out, p.lift = some q} out' := by
+  cases out with
+  | outOfFuel => cases hl; trivial
+  | abort => cases hl; trivial
+  | state r Γ'_rt Ω' =>
+      obtain ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree, hmem⟩ := h
+      cases r with
+      | unit => cases hl
+      | «return» =>
+          cases hl
+          exact ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree,
+            _, hmem, rfl⟩
+      | «break» n =>
+          cases n with
+          | zero =>
+              cases hl
+              exact ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree,
+                _, hmem, rfl⟩
+          | succ n =>
+              cases hl
+              exact ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree,
+                _, hmem, rfl⟩
+      | «continue» n =>
+          cases n with
+          | zero => cases hl
+          | succ n =>
+              cases hl
+              exact ⟨hinv, Γ'_bc, σ', hcons, hfep, hfrz, hfrz_sub, hiso, hval, hinj, hagree,
+                _, hmem, rfl⟩
+
 /-- One checking map interprets the source outcome family before instantiation;
-    `Outcome.Sim` separately supplies the physical result-state map. -/
+    `Outcome.SimFromNs` supplies the decoupled runtime/BC outcome relation and
+    physical result-state map. -/
 def SourceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Φ : Nat → Finset Lifetime)
-    (Γ : BC.LftCtx)
+    (Γ_bc Γ_l : BC.LftCtx)
     (f_d : BC.FunDecl) (σ : BC.RenSubst) (ν₀ : SymbolicId → SymbolicId)
-    (imported protectedSymbols sourceSymbols : Finset SymbolicId) (Ξs : BC.LftCtx) (Ω : Env)
+    (imported protectedSymbols sourceSymbols : Finset SymbolicId)
+    (Ξ_bc Γ_rt : BC.LftCtx) (Ω : Env)
     (Out : Set BC.Outcome) (out : Outcome) : Prop :=
   ∃ ρ : SymbolicId → SymbolicId,
     PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ ∧
-    Outcome.Sim D Δ
-      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
+    Outcome.SimFromNs D Δ Γ_l.live Ξ_bc Γ_rt ν₀ (imported ∪ protectedSymbols)
+      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ ρ
         (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
-    Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols)
-      {o | SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
-        (imported.image ν₀) (protectedSymbols.image ν₀) Out o} out ∧
-    OutcomeFrame D Δ Γ.live Γ₀ Φ Ξs Ω out
+    OutcomeFrame D Δ Γ_l.live Γ₀ Φ Γ_rt Ω out
 
 theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Out Out' : Set BC.Outcome} {out : Outcome}
@@ -149,20 +308,8 @@ theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
   | outOfFuel => trivial
   | abort => trivial
   | state r Ξ Ω =>
-      obtain ⟨hi, ν, hν, hm⟩ := h
-      exact ⟨hi, ν, hν, hs hm⟩
-
-private theorem namespace_result_mono
-    {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId}
-    {Out Out' : Set BC.Outcome} {out : Outcome}
-    (h : Outcome.NamespaceResult ν₀ support Out out) (hs : Out ⊆ Out') :
-    Outcome.NamespaceResult ν₀ support Out' out := by
-  cases out with
-  | outOfFuel => trivial
-  | abort => trivial
-  | state r Ξ Ω =>
-      obtain ⟨ν, hν, ha, hm⟩ := h
-      exact ⟨ν, hν, ha, hs hm⟩
+      obtain ⟨hi, Γ'_bc, ν, hcons, hfrz, hiso, hval, hν, hm⟩ := h
+      exact ⟨hi, Γ'_bc, ν, hcons, hfrz, hiso, hval, hν, hs hm⟩
 
 private theorem source_outcome_mono {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
     {Γ : BC.LftCtx} {σ : BC.RenSubst} {ν ρ : SymbolicId → SymbolicId}
@@ -172,29 +319,30 @@ private theorem source_outcome_mono {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : B
   obtain ⟨p, hp, he, hw⟩ := h
   exact ⟨p, hs hp, he, hw⟩
 
-theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
+theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l Ξ_bc Γ_rt : BC.LftCtx}
     {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
     {ν₀ ρ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     (hρ : PreparedCheckingMap (imported.image ν₀) (sourceSymbols ∪ protectedSymbols.image ν₀) ρ)
-    (h : Outcome.Sim D Δ Out' out)
-    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
+    (h : Outcome.SimFromNs D Δ Γ_l.live Ξ_bc Γ_rt ν₀ (imported ∪ protectedSymbols) Out' out)
+    (hs : ∀ o ∈ Out', SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out o)
-    (hn : Outcome.NamespaceResult ν₀ (imported ∪ protectedSymbols) Out' out)
-    (hf : OutcomeFrame D Δ Γ.live Γ₀ Φ Ξs Ω out) :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
-  exact ⟨ρ, hρ, outcome_sim_mono h hs, namespace_result_mono hn hs, hf⟩
+    (hf : OutcomeFrame D Δ Γ_l.live Γ₀ Φ Γ_rt Ω out) :
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out out :=
+  ⟨ρ, hρ, h.mono hs, hf⟩
 
-theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
+theorem SourceResult.mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l Ξ_bc Γ_rt : BC.LftCtx}
     {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out)
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out out)
     (hs : Out ⊆ Out') :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out' out := by
-  obtain ⟨ρ, hρ, ho, hn, hf⟩ := h
-  exact ⟨ρ, hρ, outcome_sim_mono ho (fun _ hm => source_outcome_mono hm hs),
-    namespace_result_mono hn (fun _ hm => source_outcome_mono hm hs), hf⟩
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out' out := by
+  obtain ⟨ρ, hρ, ho, hf⟩ := h
+  exact ⟨ρ, hρ, ho.mono (fun _ hm => source_outcome_mono hm hs), hf⟩
 
 theorem OutcomeFrame.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs Ξ₁ : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {out : Outcome}
@@ -324,29 +472,37 @@ theorem FrameTransportOn.of_lift {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lifetime
     (h : FrameTransportOn (liftContext Γ Ξ σ).frozen A B) : FrameTransportOn Γ.live A B :=
   h.mono fun _ hx => liftContext_caller_frozen _ _ _ hx
 
-theorem SourceResult.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime}
+theorem SourceResult.prependOn {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_bc Γ_l Ξ_bc Ξ₁_bc Γ_rt Γ₁_rt : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
-    {Ξ₁ : BC.LftCtx}
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
-    (hf : FrameTransportOn Γ.live Ω.outFrames Ω'.outFrames)
-    (hk : OutcomeCarry D Δ Γ.live Γ₀ Φ Ξs Ω Ξ₁ Ω') :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
-  obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
-  exact ⟨ρ, hρ, ho, hn, hframe.prependOn hf hk⟩
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ₁_bc Γ₁_rt Ω' Out out)
+    (hfep : BC.LftCtx.FrozenElimPreserved Ξ_bc Γ_rt Ξ₁_bc Γ₁_rt)
+    (hfrz_bc : Ξ_bc.frozen ⊆ Ξ₁_bc.frozen)
+    (hdiff : Γ_rt.frozen \ Ξ_bc.live ⊆ Γ₁_rt.frozen \ Ξ₁_bc.live)
+    (hf : FrameTransportOn Γ_l.live Ω.outFrames Ω'.outFrames)
+    (hk : OutcomeCarry D Δ Γ_l.live Γ₀ Φ Γ_rt Ω Γ₁_rt Ω') :
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out out := by
+  obtain ⟨ρ, hρ, ho, hframe⟩ := h
+  exact ⟨ρ, hρ, ho.prepend hfep hfrz_bc hdiff, hframe.prependOn hf hk⟩
 
-theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime}
+theorem SourceResult.prepend {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_bc Γ_l Ξ_bc Ξ₁_bc Γ_rt Γ₁_rt : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
-    {Ξ₁ : BC.LftCtx}
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ₁_bc Γ₁_rt Ω' Out out)
+    (hfep : BC.LftCtx.FrozenElimPreserved Ξ_bc Γ_rt Ξ₁_bc Γ₁_rt)
+    (hfrz_bc : Ξ_bc.frozen ⊆ Ξ₁_bc.frozen)
+    (hdiff : Γ_rt.frozen \ Ξ_bc.live ⊆ Γ₁_rt.frozen \ Ξ₁_bc.live)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : OutcomeCarry D Δ Γ.live Γ₀ Φ Ξs Ω Ξ₁ Ω') :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
-  obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
-  exact ⟨ρ, hρ, ho, hn, hframe.prepend hf hk⟩
+    (hk : OutcomeCarry D Δ Γ_l.live Γ₀ Φ Γ_rt Ω Γ₁_rt Ω') :
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out out := by
+  obtain ⟨ρ, hρ, ho, hframe⟩ := h
+  exact ⟨ρ, hρ, ho.prepend hfep hfrz_bc hdiff, hframe.prepend hf hk⟩
 
 /-- Replace the carry of a prefixed outcome by one for the whole step. -/
 theorem OutcomeFrame.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
@@ -359,16 +515,21 @@ theorem OutcomeFrame.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifet
   | abort => trivial
   | state r Ξ E => exact ⟨(hf.toOn L).trans h.1, h.2.1, hk r Ξ E rfl⟩
 
-theorem SourceResult.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs Ξ₁ : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime}
+theorem SourceResult.prepend' {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_bc Γ_l Ξ_bc Ξ₁_bc Γ_rt Γ₁_rt : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω Ω' : Env} {Out : Set BC.Outcome} {out : Outcome}
     {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξ₁ Ω' Out out)
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ₁_bc Γ₁_rt Ω' Out out)
+    (hfep : BC.LftCtx.FrozenElimPreserved Ξ_bc Γ_rt Ξ₁_bc Γ₁_rt)
+    (hfrz_bc : Ξ_bc.frozen ⊆ Ξ₁_bc.frozen)
+    (hdiff : Γ_rt.frozen \ Ξ_bc.live ⊆ Γ₁_rt.frozen \ Ξ₁_bc.live)
     (hf : FrameTransport Ω.outFrames Ω'.outFrames)
-    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → OutcomeCarry D Δ Γ.live Γ₀ Φ Ξs Ω Ξ Ω'') :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out := by
-  obtain ⟨ρ, hρ, ho, hn, hframe⟩ := h
-  exact ⟨ρ, hρ, ho, hn, hframe.prepend' hf hk⟩
+    (hk : ∀ r Ξ Ω'', out = .state r Ξ Ω'' → OutcomeCarry D Δ Γ_l.live Γ₀ Φ Γ_rt Ω Ξ Ω'') :
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out out := by
+  obtain ⟨ρ, hρ, ho, hframe⟩ := h
+  exact ⟨ρ, hρ, ho.prepend hfep hfrz_bc hdiff, hframe.prepend' hf hk⟩
 
 theorem OutcomeFrame.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Finset Lifetime}
     {Γ₀ Ξs : BC.LftCtx} {Φ : Nat → Finset Lifetime} {Ω : Env} {out out' : Outcome}
@@ -436,56 +597,23 @@ private theorem source_outcome_lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : B
                 cases hl
                 exact hstate (.continue n) rfl (hE.resolve_right fun h => nomatch h.1)
 
-private theorem namespace_result_lift
-    {ν₀ : SymbolicId → SymbolicId} {support : Finset SymbolicId}
-    {Out : Set BC.Outcome} {out out' : Outcome}
-    (h : Outcome.NamespaceResult ν₀ support Out out) (hl : out.lift = some out') :
-    Outcome.NamespaceResult ν₀ support {q | ∃ p ∈ Out, p.lift = some q} out' := by
-  cases out with
-  | outOfFuel => cases hl; trivial
-  | abort => cases hl; trivial
-  | state r Ξ Ω =>
-      obtain ⟨ν, hν, ha, hm⟩ := h
-      cases r with
-      | unit => cases hl
-      | «return» =>
-          cases hl
-          exact ⟨ν, hν, ha, _, hm, rfl⟩
-      | «break» n =>
-          cases n with
-          | zero =>
-              cases hl
-              exact ⟨ν, hν, ha, _, hm, rfl⟩
-          | succ n =>
-              cases hl
-              exact ⟨ν, hν, ha, _, hm, rfl⟩
-      | «continue» n =>
-          cases n with
-          | zero => cases hl
-          | succ n =>
-              cases hl
-              exact ⟨ν, hν, ha, _, hm, rfl⟩
-
-theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξs : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime}
+theorem SourceResult.lift {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_bc Γ_l Ξ_bc Γ_rt : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Out : Set BC.Outcome} {out out' : Outcome}
     {ν₀ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
-    (h : SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω Out out)
+    (h : SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω Out out)
     (hl : out.lift = some out') :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols Ξs Ω
-      {q | ∃ p ∈ Out, p.lift = some q} out' := by
-  obtain ⟨ρ, hρ, ho, hn, hf⟩ := h
-  refine ⟨ρ, hρ, outcome_sim_mono (ho.lift hl) ?_,
-    namespace_result_mono (namespace_result_lift hn hl) ?_, hf.lift hl⟩
-  · intro o ho
-    obtain ⟨p, hp, hlift⟩ := ho
-    exact source_outcome_lift hp hlift
-  · intro o ho
-    obtain ⟨p, hp, hlift⟩ := ho
-    exact source_outcome_lift hp hlift
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      Ξ_bc Γ_rt Ω {q | ∃ p ∈ Out, p.lift = some q} out' := by
+  obtain ⟨ρ, hρ, ho, hf⟩ := h
+  refine ⟨ρ, hρ, (ho.lift hl).mono ?_, hf.lift hl⟩
+  intro o ho'
+  obtain ⟨p, hp, hlift⟩ := ho'
+  exact source_outcome_lift hp hlift
 
-theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
-    {Φ : Nat → Finset Lifetime}
+theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ_bc Γ_l Γ_rt Ξ : BC.LftCtx} {Φ : Nat → Finset Lifetime}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {Ω : Env} {Ω_s : BC.Env}
     {ν₀ ν ρ : SymbolicId → SymbolicId} {imported protectedSymbols sourceSymbols : Finset SymbolicId}
     {r : BC.Result} {Out : Set BC.Outcome}
@@ -494,25 +622,31 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     (ha : NamespaceAgrees (imported ∪ protectedSymbols) ν₀ ν)
     (hp : PreparedSourceNamespace (imported.image ν₀) (protectedSymbols.image ν₀)
       (Ω_s.substSymbolicIds ρ))
-    (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
+    (hcons : BC.LftCtx.ConservativeExt (liftContext Γ_bc Ξ σ.applyLft) Γ_rt)
+    (hfrz : Γ_rt.frozen = Γ_l.live ∪ (liftContext Γ_bc Ξ σ.applyLft).frozen)
+    (hiso : Env.UpIsolated (liftContext Γ_bc Ξ σ.applyLft) Γ_rt Ω)
+    (hval : BC.Env.ValidLifetimes (liftContext Γ_bc Ξ σ.applyLft) (Ω.toBCWithSymbolicIds ν))
+    (hi : Env.SimInvariant D Δ Γ_rt [] Ω)
     (hb : BC.Env.LayoutEquivalent D (Ω.toBCWithSymbolicIds ν)
       (instantiateEnvWithSymbolicIds ν₀ σ (Ω_s.substSymbolicIds ρ)))
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormedV D f_d.tyVarCtx) :
-    SourceResult D Δ Γ₀ Φ Γ f_d σ ν₀ imported protectedSymbols sourceSymbols
-      (liftContext Γ Ξ σ.applyLft) Ω Out (.state r (liftContext Γ Ξ σ.applyLft) Ω) := by
-  have ho : SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ σ ν₀ ρ
+    SourceResult D Δ Γ₀ Φ Γ_bc Γ_l f_d σ ν₀ imported protectedSymbols sourceSymbols
+      (liftContext Γ_bc Ξ σ.applyLft) Γ_rt Ω Out (.state r Γ_rt Ω) := by
+  have ho : SourceOutcomeWithSymbolicIds D Δ.toBC f_d Γ_bc σ ν₀ ρ
       (imported.image ν₀) (protectedSymbols.image ν₀) Out
-      (.state r (liftContext Γ Ξ σ.applyLft) (Ω.toBCWithSymbolicIds ν)) := by
+      (.state r (liftContext Γ_bc Ξ σ.applyLft) (Ω.toBCWithSymbolicIds ν)) := by
     refine ⟨.state r Ξ Ω_s, hm, ?_, ?_⟩
     · exact ⟨rfl, rfl, .inl hb⟩
     · intro r' Ξ' Ω' hstate
       cases hstate
       exact ⟨hs, hw, hp⟩
-  exact ⟨ρ, hρ, ⟨hi, ν, hν, ho⟩, ⟨ν, hν, ha, ho⟩, (FrameTransport.refl _).toOn _, hv,
-    OutcomeCarry.refl _ Ω⟩
+  exact ⟨ρ, hρ, ⟨hi, liftContext Γ_bc Ξ σ.applyLft, ν, hcons,
+    BC.LftCtx.ConservativeExt.frozenElimPreserved_refl _ _, hfrz, subset_rfl, hiso, hval,
+    hν, ha, ho⟩,
+    (FrameTransport.refl _).toOn _, hv, OutcomeCarry.refl _ Ω⟩
 
 theorem prepareCheckingMap_prepared {F K : Finset SymbolicId} (h : Disjoint K F) :
     PreparedCheckingMap F K (prepareCheckingMap F K) := by

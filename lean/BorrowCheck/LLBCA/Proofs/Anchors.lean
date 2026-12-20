@@ -151,11 +151,19 @@ theorem Env.mem_hctxAnchors {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint} :
     refine ⟨⟨(c.shorter, c.longer), List.mem_filter.mpr ⟨hp, ?_⟩, rfl⟩, hs⟩
     exact decide_eq_true (Env.mem_hidden_of_mem_anchors hp)
 
+open Classical in
+theorem Env.mem_hctxUp {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint} :
+    c ∈ Env.hctxUp Γ Ω ↔
+      c ∈ Ω.upConstraints ∧ c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧ c.longer ∉ Ω.hidden := by
+  unfold Env.hctxUp
+  rw [Finset.mem_filter]
+
 theorem Env.mem_hctx_constraints {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint} :
     c ∈ (Env.hctx Γ Ω).constraints ↔ c ∈ Γ.constraints ∨
-      ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) := by
-  change c ∈ Γ.constraints ∪ Env.hctxAnchors Γ Ω ↔ _
-  rw [Finset.mem_union, Env.mem_hctxAnchors]
+      ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) ∨
+      (c ∈ Ω.upConstraints ∧ c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧ c.longer ∉ Ω.hidden) := by
+  change c ∈ (Γ.constraints ∪ Env.hctxAnchors Γ Ω) ∪ Env.hctxUp Γ Ω ↔ _
+  rw [Finset.mem_union, Finset.mem_union, Env.mem_hctxAnchors, Env.mem_hctxUp, or_assoc]
 
 /-- `Γ^Ω` has the live lifetimes of `Γ ∪ {hidden(Ω), ∅}`. -/
 theorem Env.hctx_live_iff (Γ : BC.LftCtx) (Ω : Env) (x : Lifetime) :
@@ -168,15 +176,42 @@ theorem Env.extend_le_hctx (Γ : BC.LftCtx) (Ω : Env) :
   refine ⟨fun c hc => .assum ?_, fun x hx => .dead rfl fun hl => hx ((Env.hctx_live_iff Γ Ω x).mp hl)⟩
   exact Env.mem_hctx_constraints.mpr (.inl (BC.LftCtx.mem_extend_nil_constraints'.mp hc))
 
-/-- The frozen lifetimes of `Γ^Ω` are closed upwards along its constraints when `Γ`'s are and no
-    hidden lifetime is live in `Γ` (no frozen anchor below a non-frozen hidden lifetime, §3.2). -/
+/-- A derivation in `Γ` starting from a frozen lifetime stays frozen when `Γ.frozen` is
+    upward-closed along `Γ.constraints`. -/
+private theorem lftLe_frozen_up {Γ : BC.LftCtx}
+    (hΓ : ∀ c ∈ Γ.constraints, c.shorter ∈ Γ.frozen → c.longer ∈ Γ.frozen)
+    {a b : Option Lifetime} (h : BC.LftLe Γ a b) :
+    ∀ x y, a = some x → b = some y → x ∈ Γ.frozen → y ∈ Γ.frozen := by
+  induction h with
+  | refl he =>
+      intro x y hx hy hxf
+      rw [hx, hy] at he
+      cases he
+      exact hxf
+  | assum hc =>
+      intro x y hx hy hxf
+      cases hx
+      cases hy
+      exact hΓ _ hc hxf
+  | trans h₁ _ ih₁ ih₂ =>
+      intro x y hx hy hxf
+      obtain ⟨z, hz, _⟩ := h₁.live_right x hx (Γ.frozenLive hxf)
+      exact ih₂ z y hz hy (ih₁ x z hx hz hxf)
+  | deadLe hd =>
+      intro x _ hx _ hxf
+      subst hx
+      exact absurd (Γ.frozenLive hxf) (BC.LftDead.not_live hd)
+
+/-- The frozen lifetimes of `Γ^Ω` are closed upwards along its constraints when `Γ`'s are, no
+    hidden lifetime is live in `Γ`, and `up_wf(Γ, Ω)` holds (§3.2). -/
 theorem Env.hctx_frozen_up {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    (hΓ : ∀ c ∈ Γ.constraints, c.shorter ∈ Γ.frozen → c.longer ∈ Γ.frozen) :
+    (hΓ : ∀ c ∈ Γ.constraints, c.shorter ∈ Γ.frozen → c.longer ∈ Γ.frozen)
+    (hup : Env.UpWf Γ Ω) :
     ∀ c ∈ (Env.hctx Γ Ω).constraints, c.shorter ∈ (Env.hctx Γ Ω).frozen →
       c.longer ∈ (Env.hctx Γ Ω).frozen := by
   intro c hc hs
   rw [Env.hctx_frozen] at hs ⊢
-  rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩
+  rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨hcu, hsh, _⟩
   · rcases Finset.mem_union.mp hs with hs | hs
     · exact Finset.mem_union_left _ (hΓ c hc hs)
     · exact absurd (Γ.liveValid c hc).1
@@ -186,11 +221,20 @@ theorem Env.hctx_frozen_up {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden
     · exact ⟨c.shorter, hs, .single (Env.anchorStep_iff.mpr ha)⟩
     · obtain ⟨ζ, hζ, hr⟩ := Env.mem_reach.mp hs
       exact ⟨ζ, hζ, .tail hr (Env.anchorStep_iff.mpr ha)⟩
+  · rcases Finset.mem_union.mp hs with hs | hs
+    · exact absurd (Γ.frozenLive hs) (hX _ hsh)
+    · obtain ⟨β, hβ, hr⟩ := Env.mem_reach.mp hs
+      have hreach : c.shorter ∈ Ω.reach {β} :=
+        Env.mem_reach.mpr ⟨β, Finset.mem_singleton_self β, hr⟩
+      have hle : BC.LftLe Γ (some β) (some c.longer) :=
+        hup.2.2 β (Γ.frozenLive hβ) c hcu hreach
+      exact Finset.mem_union_left _ (lftLe_frozen_up hΓ hle β c.longer rfl rfl hβ)
 
-/-- `Γ^Ω` depends only on the sets of hidden lifetimes and anchors of `Ω`. -/
+/-- `Γ^Ω` depends only on the hidden lifetimes, anchors and upward hidden constraints of `Ω`. -/
 theorem Env.hctx_congr {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env}
     (hh : ∀ x, x ∈ Ω₁.hidden ↔ x ∈ Ω₂.hidden)
-    (ha : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω₂.anchors) : Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ := by
+    (ha : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω₂.anchors)
+    (hu : Ω₁.upConstraints = Ω₂.upConstraints := by rfl) : Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ := by
   have hstep : Env.AnchorStep Ω₁ = Env.AnchorStep Ω₂ := by
     funext ζ η
     simp only [Env.AnchorStep, ha, hh]
@@ -200,6 +244,9 @@ theorem Env.hctx_congr {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env}
   have hanch : Env.hctxAnchors Γ Ω₁ = Env.hctxAnchors Γ Ω₂ := by
     ext c
     simp only [Env.mem_hctxAnchors, ha, hh]
+  have hup : Env.hctxUp Γ Ω₁ = Env.hctxUp Γ Ω₂ := by
+    ext c
+    simp only [Env.mem_hctxUp, hu, hh]
   apply BC.LftCtx.ext
   · change Γ.live ∪ Ω₁.hidden.toFinset = Γ.live ∪ Ω₂.hidden.toFinset
     congr 1
@@ -207,15 +254,16 @@ theorem Env.hctx_congr {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env}
     simp only [List.mem_toFinset, hh]
   · change Γ.frozen ∪ Ω₁.reach Γ.frozen = Γ.frozen ∪ Ω₂.reach Γ.frozen
     rw [hreach]
-  · change Γ.constraints ∪ Env.hctxAnchors Γ Ω₁ = Γ.constraints ∪ Env.hctxAnchors Γ Ω₂
-    rw [hanch]
+  · change (Γ.constraints ∪ Env.hctxAnchors Γ Ω₁) ∪ Env.hctxUp Γ Ω₁ =
+      (Γ.constraints ∪ Env.hctxAnchors Γ Ω₂) ∪ Env.hctxUp Γ Ω₂
+    rw [hanch, hup]
 
-
-/-- `Γ^Ω` depends only on the folds of `Ω`. -/
-theorem Env.hctx_eq_of_folds {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env} (h : Ω₁.folds = Ω₂.folds) :
+/-- `Γ^Ω` depends only on the folds and upward hidden constraints of `Ω`. -/
+theorem Env.hctx_eq_of_folds {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env} (h : Ω₁.folds = Ω₂.folds)
+    (hu : Ω₁.upConstraints = Ω₂.upConstraints := by rfl) :
     Env.hctx Γ Ω₁ = Env.hctx Γ Ω₂ :=
   Env.hctx_congr (fun x => by rw [Env.hidden_eq_folds, Env.hidden_eq_folds, h])
-    (fun p => by simp only [Env.anchors, h])
+    (fun p => by simp only [Env.anchors, h]) hu
 
 theorem BC.LftLive.hctx_iff {Γ : BC.LftCtx} {Ω : Env} {x : Lifetime} :
     BC.LftLive (Env.hctx Γ Ω) x ↔ BC.LftLive (Γ.extend Ω.hidden []) x :=
@@ -503,12 +551,13 @@ theorem Value.EndLifetimes.congr_live {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
 theorem Env.EndLifetimes.iff_extend {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} :
     Env.EndLifetimes D Γ Ω Ω' ↔ Ω.frames = Ω'.frames ∧
       List.Forall₂ (fun p p' => p.1 = p'.1 ∧
-        Value.EndLifetimes D (Γ.extend Ω.hidden []) p.2 p'.2) Ω.bindings Ω'.bindings := by
+        Value.EndLifetimes D (Γ.extend Ω.hidden []) p.2 p'.2) Ω.bindings Ω'.bindings ∧
+      Ω'.upConstraints = Ω.upConstraints := by
   constructor
-  · rintro ⟨hf, h⟩
-    exact ⟨hf, h.imp fun {_ _} hp => ⟨hp.1, hp.2.congr_live (Env.hctx_live_eq Γ Ω)⟩⟩
-  · rintro ⟨hf, h⟩
-    exact ⟨hf, h.imp fun {_ _} hp => ⟨hp.1, hp.2.congr_live (Env.hctx_live_eq Γ Ω).symm⟩⟩
+  · rintro ⟨hf, h, hu⟩
+    exact ⟨hf, h.imp fun {_ _} hp => ⟨hp.1, hp.2.congr_live (Env.hctx_live_eq Γ Ω)⟩, hu⟩
+  · rintro ⟨hf, h, hu⟩
+    exact ⟨hf, h.imp fun {_ _} hp => ⟨hp.1, hp.2.congr_live (Env.hctx_live_eq Γ Ω).symm⟩, hu⟩
 
 /-! ### Weakenings and kills of `Γ^Ω` -/
 
@@ -517,20 +566,30 @@ theorem Env.EndLifetimes.iff_extend {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : 
 theorem Env.lftLe_hctx_of_mem_anchors {Γ : BC.LftCtx} {Ω : Env} {ζ η : Lifetime}
     (h : (ζ, η) ∈ Ω.anchors) : BC.LftLe (Env.hctx Γ Ω) (some ζ) (some η) := by
   by_cases hl : ζ ∈ (Env.hctx Γ Ω).live
-  · refine .assum (Env.mem_hctx_constraints.mpr (.inr ⟨h, ?_⟩))
+  · refine .assum (Env.mem_hctx_constraints.mpr (.inr (.inl ⟨h, ?_⟩)))
     rw [Env.hctx_live, Finset.mem_union, List.mem_toFinset] at hl
     exact hl
   · exact .deadLe (.dead rfl hl)
 
-/-- `Γ^Ω` follows a weakening of `Γ ∪ {hidden(Ω), ∅}` that keeps every anchor pair with a live
-    anchor, or kills its anchor. -/
+/-- An upward hidden constraint of `Ω` is derivable in `Γ^Ω` when its source is hidden and its
+    target is live in `Γ` and not hidden. -/
+theorem Env.lftLe_hctx_of_mem_up {Γ : BC.LftCtx} {Ω : Env} {c : BC.LftConstraint}
+    (hc : c ∈ Ω.upConstraints) (hsh : c.shorter ∈ Ω.hidden) (hl : c.longer ∈ Γ.live)
+    (hnh : c.longer ∉ Ω.hidden) :
+    BC.LftLe (Env.hctx Γ Ω) (some c.shorter) (some c.longer) :=
+  .assum (Env.mem_hctx_constraints.mpr (.inr (.inr ⟨hc, hsh, hl, hnh⟩)))
+
+/-- `Γ^Ω` follows a weakening of `Γ ∪ {hidden(Ω), ∅}` that keeps every anchor pair and upward
+    hidden constraint whose source stays live. -/
 theorem Env.hctx_le {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (hle : BC.Ctx.Le (Γ.extend Ω.hidden []) (Γ'.extend Ω'.hidden []))
     (ha : ∀ ζ η, (ζ, η) ∈ Ω.anchors → ζ ∈ (Env.hctx Γ Ω).live →
-      (ζ, η) ∈ Ω'.anchors ∨ ζ ∉ (Env.hctx Γ' Ω').live) :
+      (ζ, η) ∈ Ω'.anchors ∨ ζ ∉ (Env.hctx Γ' Ω').live)
+    (hu : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      BC.LftLe (Env.hctx Γ' Ω') (some c.shorter) (some c.longer)) :
     BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' Ω') := by
   refine ⟨fun c hc => ?_, fun x hx => ?_⟩
-  · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hc, hs⟩
+  · rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hc, hs⟩ | ⟨hcu, hsh, hl, hnh⟩
     · exact (Env.extend_le_hctx Γ' Ω').lftLe
         (hle.1 c (BC.LftCtx.mem_extend_nil_constraints'.mpr hc))
     · have hsl : c.shorter ∈ (Env.hctx Γ Ω).live := by
@@ -539,19 +598,38 @@ theorem Env.hctx_le {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
       rcases ha _ _ hc hsl with h | h
       · exact Env.lftLe_hctx_of_mem_anchors h
       · exact .deadLe (.dead rfl h)
+    · exact hu c hcu hsh hl hnh
   · have hx' : ¬ BC.LftLive (Γ.extend Ω.hidden []) x :=
       fun h => hx ((Env.hctx_live_iff Γ Ω x).mpr h)
     exact BC.LftDead.hctx_iff.mpr (hle.2 x hx')
 
-/-- `Γ^Ω` weakens to `Γ^Ω'` when `Ω'` has no more hidden lifetimes and at least the anchor pairs
-    of `Ω`. -/
+/-- Upward hidden constraint preservation for `Env.hctx_le` when `Ω.upConstraints ⊆ Ω'.upConstraints`,
+    every hidden lifetime of `Ω` stays hidden or becomes dead in `Γ'^Ω'`, and every upward target
+    stays live in `Γ'` and not hidden in `Ω'`. -/
+theorem Env.hctx_up_of_sub {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
+    (hsub : Ω.upConstraints ⊆ Ω'.upConstraints)
+    (hsh : ∀ x ∈ Ω.hidden, x ∈ Ω'.hidden ∨ x ∉ (Env.hctx Γ' Ω').live)
+    (hl : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      c.longer ∈ Γ'.live ∧ c.longer ∉ Ω'.hidden) :
+    ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      BC.LftLe (Env.hctx Γ' Ω') (some c.shorter) (some c.longer) := by
+  intro c hc hcs hcl hcnh
+  rcases hsh c.shorter hcs with hcs' | hdead
+  · obtain ⟨hl', hnh'⟩ := hl c hc hcl hcnh
+    exact Env.lftLe_hctx_of_mem_up (hsub hc) hcs' hl' hnh'
+  · exact .deadLe (.dead rfl hdead)
+
+/-- `Γ^Ω` weakens to `Γ^Ω'` when `Ω'` has no more hidden lifetimes, at least the anchor pairs
+    of `Ω`, and preserves every upward hidden constraint whose source stays live. -/
 theorem Env.hctx_le_of_anchors {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hh : ∀ x, x ∈ Ω'.hidden → x ∈ Ω.hidden)
-    (ha : ∀ p, p ∈ Ω.anchors → p ∈ Ω'.anchors) :
+    (ha : ∀ p, p ∈ Ω.anchors → p ∈ Ω'.anchors)
+    (hu : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      BC.LftLe (Env.hctx Γ Ω') (some c.shorter) (some c.longer)) :
     BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ Ω') := by
   refine Env.hctx_le ⟨fun c hc => .assum (BC.LftCtx.mem_extend_nil_constraints'.mpr
     (BC.LftCtx.mem_extend_nil_constraints'.mp hc)), fun x hx => .dead rfl fun hl => hx ?_⟩
-    fun _ _ h _ => .inl (ha _ h)
+    (fun _ _ h _ => .inl (ha _ h)) hu
   exact (BC.LftCtx.extend_nil_live _ _ x).mpr (((BC.LftCtx.extend_nil_live _ _ x).mp hl).imp id
     (hh x))
 
@@ -587,59 +665,161 @@ theorem Env.lftLe_hctx_of_live {Γ : BC.LftCtx} {Ω : Env} {a b : Option Lifetim
       subst hx
       exact absurd hl (BC.LftDead.not_live hd)
 
-/-- From a hidden lifetime, `Γ^Ω` only orders hidden lifetimes. -/
-theorem Env.hctx_lftLe_hidden {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+theorem Env.reach_singleton_trans {Ω : Env} {x y z : Lifetime}
+    (h₁ : y ∈ Ω.reach {x}) (h₂ : z ∈ Ω.reach {y}) : z ∈ Ω.reach {x} := by
+  obtain ⟨x', hx', hr₁⟩ := Env.mem_reach.mp h₁
+  obtain ⟨y', hy', hr₂⟩ := Env.mem_reach.mp h₂
+  rw [Finset.mem_singleton.mp hx'] at hr₁
+  rw [Finset.mem_singleton.mp hy'] at hr₂
+  exact Env.mem_reach.mpr ⟨x, Finset.mem_singleton_self x, hr₁.trans hr₂⟩
+
+theorem Env.reach_singleton_of_eq_or {Ω : Env} {x y z : Lifetime}
+    (h₁ : y ∈ Ω.reach {x}) (h₂ : z = y ∨ z ∈ Ω.reach {y}) : z ∈ Ω.reach {x} :=
+  h₂.elim (fun he => he ▸ h₁) (Env.reach_singleton_trans h₁)
+
+theorem Env.eq_or_reach_trans {Ω : Env} {x y z : Lifetime}
+    (h₁ : y = x ∨ y ∈ Ω.reach {x}) (h₂ : z = y ∨ z ∈ Ω.reach {y}) :
+    z = x ∨ z ∈ Ω.reach {x} := by
+  rcases h₁ with rfl | h₁
+  · exact h₂
+  · exact .inr (Env.reach_singleton_of_eq_or h₁ h₂)
+
+private theorem Env.hctx_lftLe_aux {Γ : BC.LftCtx} {Ω : Env}
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
     {a b : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a b) :
-    ∀ x, a = some x → x ∈ Ω.hidden → ∃ y, b = some y ∧ y ∈ Ω.hidden := by
+    (∀ x, a = some x → x ∈ Γ.live →
+      (∃ x' ∈ Γ.live, BC.LftLe Γ (some x) (some x') ∧
+        ∃ y, b = some y ∧ y ∈ Ω.reach {x'}) ∨
+      BC.LftLe Γ a b) ∧
+    (∀ x, a = some x → x ∈ Ω.hidden →
+      (∃ y, b = some y ∧ y ∈ Ω.hidden ∧ (y = x ∨ y ∈ Ω.reach {x})) ∨
+      (∃ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧
+        (c.shorter = x ∨ c.shorter ∈ Ω.reach {x}) ∧
+        ((∃ w ∈ Γ.live, BC.LftLe Γ (some c.longer) (some w) ∧
+            ∃ y, b = some y ∧ y ∈ Ω.reach {w}) ∨
+          BC.LftLe Γ (some c.longer) b))) := by
   induction h with
   | refl heq =>
-      intro x hx hm
+      refine ⟨fun _ _ _ => .inr (.reflOld heq), fun x hx hm => ?_⟩
       subst heq
-      exact ⟨x, hx, hm⟩
-  | assum hc =>
-      intro x hx hm
-      cases hx
-      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hc, -⟩
-      · exact absurd (Γ.liveValid _ hc).1 (hX _ hm)
-      · exact ⟨_, rfl, Env.mem_hidden_of_mem_anchors hc⟩
+      exact .inl ⟨x, hx, hm, .inl rfl⟩
+  | @assum a₁ b₁ hc =>
+      refine ⟨fun x hx hl => ?_, fun x hx hm => ?_⟩
+      · cases hx
+        rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨-, hsh, -⟩
+        · exact .inr (.assum hc)
+        · exact .inl ⟨a₁, hl, .reflOld rfl, b₁, rfl,
+            Env.mem_reach.mpr ⟨a₁, Finset.mem_singleton_self a₁, .single (Env.anchorStep_iff.mpr ha)⟩⟩
+        · exact absurd hl (hX _ hsh)
+      · cases hx
+        rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, -⟩ | ⟨hcu, hsh, hll, -⟩
+        · exact absurd (Γ.liveValid _ hc).1 (hX _ hm)
+        · exact .inl ⟨b₁, rfl, Env.mem_hidden_of_mem_anchors ha,
+            .inr (Env.mem_reach.mpr ⟨a₁, Finset.mem_singleton_self a₁,
+              .single (Env.anchorStep_iff.mpr ha)⟩)⟩
+        · exact .inr ⟨⟨a₁, b₁⟩, hcu, hsh, hll, .inl rfl, .inr (.reflOld rfl)⟩
   | trans _ _ ih₁ ih₂ =>
-      intro x hx hm
-      obtain ⟨y, hy, hym⟩ := ih₁ x hx hm
-      exact ih₂ y hy hym
+      refine ⟨fun x hx hl => ?_, fun x hx hm => ?_⟩
+      · rcases ih₁.1 x hx hl with ⟨x', hx', hxx', z, hm, hzx'⟩ | h₁Γ
+        · have hzh : z ∈ Ω.hidden := List.mem_toFinset.mp (Env.reach_subset_hidden Ω {x'} hzx')
+          rcases ih₂.2 z hm hzh with ⟨y, hb, _, hyz⟩ | ⟨c, hcu, _, _, hcz, htail⟩
+          · exact .inl ⟨x', hx', hxx', y, hb, Env.reach_singleton_of_eq_or hzx' hyz⟩
+          · have hcx' : c.shorter ∈ Ω.reach {x'} := Env.reach_singleton_of_eq_or hzx' hcz
+            have hxc : BC.LftLe Γ (some x) (some c.longer) :=
+              .trans hxx' (hup.2.2 x' hx' c hcu hcx')
+            rcases htail with ⟨w, hw, hcw, y, hb, hyw⟩ | hcb
+            · exact .inl ⟨w, hw, .trans hxc hcw, y, hb, hyw⟩
+            · rw [hx]
+              exact .inr (.trans hxc hcb)
+        · obtain ⟨z, hm, hzl⟩ := h₁Γ.live_right x hx hl
+          rcases ih₂.1 z hm hzl with ⟨x', hx', hzx', y, hb, hyx'⟩ | h₂Γ
+          · rw [hx, hm] at h₁Γ
+            exact .inl ⟨x', hx', .trans h₁Γ hzx', y, hb, hyx'⟩
+          · exact .inr (.trans h₁Γ h₂Γ)
+      · rcases ih₁.2 x hx hm with ⟨z, hm, hzh, hzx⟩ | ⟨c, hcu, hsh, hll, hcx, hmid⟩
+        · rcases ih₂.2 z hm hzh with ⟨y, hb, hyh, hyz⟩ | ⟨c, hcu, hsh, hll, hcz, htail⟩
+          · exact .inl ⟨y, hb, hyh, Env.eq_or_reach_trans hzx hyz⟩
+          · exact .inr ⟨c, hcu, hsh, hll, Env.eq_or_reach_trans hzx hcz, htail⟩
+        · rcases hmid with ⟨w, hw, hcw, z, hm, hzw⟩ | hcm
+          · have hzh : z ∈ Ω.hidden := List.mem_toFinset.mp (Env.reach_subset_hidden Ω {w} hzw)
+            rcases ih₂.2 z hm hzh with ⟨y, hb, _, hyz⟩ | ⟨c', hc'u, _, _, hc'z, htail⟩
+            · exact .inr ⟨c, hcu, hsh, hll, hcx,
+                .inl ⟨w, hw, hcw, y, hb, Env.reach_singleton_of_eq_or hzw hyz⟩⟩
+            · have hc'w : c'.shorter ∈ Ω.reach {w} := Env.reach_singleton_of_eq_or hzw hc'z
+              have hcc' : BC.LftLe Γ (some c.longer) (some c'.longer) :=
+                .trans hcw (hup.2.2 w hw c' hc'u hc'w)
+              rcases htail with ⟨w', hw', hc'w', y, hb, hyw'⟩ | hc'b
+              · exact .inr ⟨c, hcu, hsh, hll, hcx, .inl ⟨w', hw', .trans hcc' hc'w', y, hb, hyw'⟩⟩
+              · exact .inr ⟨c, hcu, hsh, hll, hcx, .inr (.trans hcc' hc'b)⟩
+          · obtain ⟨z, hm, hzl⟩ := hcm.live_right c.longer rfl hll
+            rcases ih₂.1 z hm hzl with ⟨w, hw, hzw, y, hb, hyw⟩ | h₂Γ
+            · rw [hm] at hcm
+              exact .inr ⟨c, hcu, hsh, hll, hcx, .inl ⟨w, hw, .trans hcm hzw, y, hb, hyw⟩⟩
+            · exact .inr ⟨c, hcu, hsh, hll, hcx, .inr (.trans hcm h₂Γ)⟩
   | deadLe hd =>
-      intro x hx hm
-      subst hx
-      exact absurd (Finset.mem_union_right _ (List.mem_toFinset.mpr hm)) (BC.LftDead.not_live hd)
+      refine ⟨fun x hx hl => ?_, fun x hx hm => ?_⟩
+      · subst hx
+        exact absurd (Finset.mem_union_left _ hl) (BC.LftDead.not_live hd)
+      · subst hx
+        exact absurd (Finset.mem_union_right _ (List.mem_toFinset.mpr hm)) (BC.LftDead.not_live hd)
 
-/-- From a lifetime of `Γ`, `Γ^Ω` orders it below a hidden lifetime or as `Γ` does. -/
-theorem Env.hctx_lftLe_reflect {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+/-- From a hidden lifetime, `Γ^Ω` reaches either a hidden lifetime or a lifetime above some
+    upward hidden constraint target in `Γ`. -/
+theorem Env.hctx_lftLe_hidden {Γ : BC.LftCtx} {Ω : Env}
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
+    {a b : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a b) :
+    ∀ x, a = some x → x ∈ Ω.hidden →
+    (∃ y, b = some y ∧ y ∈ Ω.hidden) ∨
+    (∃ c ∈ Ω.upConstraints, ∃ y, b = some y ∧ BC.LftLe Γ (some c.longer) (some y)) := by
+  intro x hx hm
+  rcases (Env.hctx_lftLe_aux hX hup h).2 x hx hm with ⟨y, hb, hyh, -⟩ | ⟨c, hcu, -, hll, -, htail⟩
+  · exact .inl ⟨y, hb, hyh⟩
+  · rcases htail with ⟨w, -, -, y, hb, hyw⟩ | hcb
+    · exact .inl ⟨y, hb, List.mem_toFinset.mp (Env.reach_subset_hidden Ω {w} hyw)⟩
+    · obtain ⟨y, hb, -⟩ := hcb.live_right c.longer rfl hll
+      rw [hb] at hcb
+      exact .inr ⟨c, hcu, y, hb, hcb⟩
+
+/-- In `Γ^Ω`, any hidden lifetime strictly above a hidden lifetime `a` is anchored. -/
+theorem Env.hctx_lftLe_hidden_anchored {Γ : BC.LftCtx} {Ω : Env}
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
+    {a u : Lifetime} (ha : a ∈ Ω.hidden) (hle : BC.LftLe (Env.hctx Γ Ω) (some a) (some u))
+    (hu : u ∈ Ω.hidden) (hne : u ≠ a) : ∃ ζ, Env.AnchorStep Ω ζ u := by
+  rcases (Env.hctx_lftLe_aux hX hup hle).2 a rfl ha with
+    ⟨y, hy, _, hy'⟩ | ⟨c, -, -, hll, -, htail⟩
+  · cases hy
+    rcases hy' with rfl | hr
+    · exact absurd rfl hne
+    · obtain ⟨_, -, hr⟩ := Env.mem_reach.mp hr
+      cases hr with
+      | single hs => exact ⟨_, hs⟩
+      | tail _ hs => exact ⟨_, hs⟩
+  · rcases htail with ⟨w, -, -, y, hy, hr⟩ | hcb
+    · cases hy
+      obtain ⟨_, -, hr⟩ := Env.mem_reach.mp hr
+      cases hr with
+      | single hs => exact ⟨_, hs⟩
+      | tail _ hs => exact ⟨_, hs⟩
+    · exact absurd (hcb.live hll) (hX u hu)
+
+/-- From a lifetime of `Γ`, `Γ^Ω` orders it below a hidden lifetime or as `Γ` does (by
+    anchor-shortcut closure in `up_wf(Γ, Ω)`). -/
+theorem Env.hctx_lftLe_reflect {Γ : BC.LftCtx} {Ω : Env}
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
     {a b : Option Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) a b) :
     ∀ x, a = some x → x ∈ Γ.live → (∃ y, b = some y ∧ y ∈ Ω.hidden) ∨ BC.LftLe Γ a b := by
-  induction h with
-  | refl heq => exact fun _ _ _ => .inr (.reflOld heq)
-  | assum hc =>
-      intro x hx hl
-      rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hc, -⟩
-      · exact .inr (.assum hc)
-      · exact .inl ⟨_, rfl, Env.mem_hidden_of_mem_anchors hc⟩
-  | trans _ h₂ ih₁ ih₂ =>
-      intro x hx hl
-      rcases ih₁ x hx hl with ⟨y, hy, hym⟩ | h
-      · exact .inl (Env.hctx_lftLe_hidden hX h₂ y hy hym)
-      · obtain ⟨y, hy, hyl⟩ := h.live_right x hx hl
-        rcases ih₂ y hy hyl with h' | h'
-        · exact .inl h'
-        · exact .inr (.trans h h')
-  | deadLe hd =>
-      intro x hx hl
-      subst hx
-      exact absurd (Finset.mem_union_left _ hl) (BC.LftDead.not_live hd)
+  intro x hx hl
+  rcases (Env.hctx_lftLe_aux hX hup h).1 x hx hl with ⟨x', -, -, y, hb, hyx'⟩ | hΓ
+  · exact .inl ⟨y, hb, List.mem_toFinset.mp (Env.reach_subset_hidden Ω {x'} hyx')⟩
+  · exact .inr hΓ
 
 open Classical in
 /-- **Kill commutation (P15).** Killing the visible members of `Α` in `Γ^Ω` weakens to
-    `kill(Γ, Α)^Ω`. -/
-theorem Env.hctx_killSet_le {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    (Alpha : Finset Lifetime) :
+    `kill(Γ, Α)^Ω` whenever `up_wf(Γ, Ω)` holds and no upward target is killed by `Α`. -/
+theorem Env.hctx_killSet_le {Γ : BC.LftCtx} {Ω : Env}
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω)
+    (Alpha : Finset Lifetime)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     BC.Ctx.Le ((Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)))
       (Env.hctx (Γ.kill Alpha) Ω) := by
   have hkill : ∀ x, x ∈ Γ.live → (∃ γ ∈ Alpha, BC.LftLe Γ (some x) (some γ)) →
@@ -649,19 +829,20 @@ theorem Env.hctx_killSet_le {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidde
       Env.lftLe_hctx_of_live hle x rfl hx⟩
   refine ⟨fun c hc => ?_, fun x hx => .dead rfl fun hxl => hx ?_⟩
   · obtain ⟨hc, hn⟩ := Finset.mem_filter.mp hc
-    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hc, hs⟩
+    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hc, hs⟩ | ⟨hcu, hsh, -, hnh⟩
     · refine .assum (Env.mem_hctx_constraints.mpr (.inl (Finset.mem_filter.mpr ⟨hc, ?_⟩)))
       rintro ⟨γ, hγ, h | h⟩
       · obtain ⟨γ', hγ', h'⟩ := hkill _ (Γ.liveValid c hc).1 ⟨γ, hγ, h⟩
         exact hn ⟨γ', hγ', .inl h'⟩
       · obtain ⟨γ', hγ', h'⟩ := hkill _ (Γ.liveValid c hc).2 ⟨γ, hγ, h⟩
         exact hn ⟨γ', hγ', .inr h'⟩
-    · refine .assum (Env.mem_hctx_constraints.mpr (.inr ⟨hc, ?_⟩))
+    · refine .assum (Env.mem_hctx_constraints.mpr (.inr (.inl ⟨hc, ?_⟩)))
       rcases hs with hs | hs
       · refine .inl (Finset.mem_filter.mpr ⟨hs, fun hk => ?_⟩)
         obtain ⟨γ', hγ', h'⟩ := hkill _ hs hk
         exact hn ⟨γ', hγ', .inl h'⟩
       · exact .inr hs
+    · exact .assum (Env.mem_hctx_constraints.mpr (.inr (.inr ⟨hcu, hsh, hup_live c hcu, hnh⟩)))
   · change x ∈ (Env.hctx Γ Ω).live.filter _
     rw [Env.hctx_live, Finset.mem_union, List.mem_toFinset] at hxl
     refine Finset.mem_filter.mpr ⟨?_, ?_⟩
@@ -672,13 +853,15 @@ theorem Env.hctx_killSet_le {Γ : BC.LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidde
       obtain ⟨hγA, hγh⟩ := Finset.mem_filter.mp hγ
       rcases hxl with hxl | hxl
       · obtain ⟨hxΓ, hxn⟩ := Finset.mem_filter.mp hxl
-        rcases Env.hctx_lftLe_reflect hX hle x rfl hxΓ with ⟨y, hy, hym⟩ | h
+        rcases Env.hctx_lftLe_reflect hX hup hle x rfl hxΓ with ⟨y, hy, hym⟩ | h
         · cases hy
           exact hγh hym
         · exact hxn ⟨γ, hγA, h⟩
-      · obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden hX hle x rfl hxl
-        cases hy
-        exact hγh hym
+      · rcases Env.hctx_lftLe_hidden hX hup hle x rfl hxl with ⟨y, hy, hym⟩ | ⟨c, hcu, y, hy, hcy⟩
+        · cases hy
+          exact hγh hym
+        · cases hy
+          exact (Finset.mem_filter.mp (hup_live c hcu)).2 ⟨γ, hγA, hcy⟩
 
 mutual
 /-- Fold anchors dead in `Γ` are dead in every context killing more lifetimes. -/
@@ -724,6 +907,49 @@ theorem Value.AnchorsDead.hctx_iff {Γ : BC.LftCtx} {Ω : Env} {v : Value} :
     v.AnchorsDead (Env.hctx Γ Ω) ↔ v.AnchorsDead (Γ.extend Ω.hidden []) :=
   ⟨Value.AnchorsDead.mono fun _ h => BC.LftDead.hctx_iff.mp h,
     Value.AnchorsDead.mono fun _ h => BC.LftDead.hctx_iff.mpr h⟩
+
+/-! ### Basic preservation lemmas for `Env.UpWf` -/
+
+theorem Env.UpWf.empty {Γ : BC.LftCtx} {Ω : Env} (h : Ω.upConstraints = ∅) : Env.UpWf Γ Ω := by
+  refine ⟨fun c hc => ?_, fun c hc => ?_, fun _ _ c hc => ?_⟩
+  · simp [h] at hc
+  · simp [h] at hc
+  · simp [h] at hc
+
+open Classical in
+theorem Env.UpWf.killSet {Γ : BC.LftCtx} {Ω : Env} (h : Env.UpWf Γ Ω)
+    (Alpha : Finset Lifetime)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
+    Env.UpWf (Γ.kill Alpha) Ω := by
+  refine ⟨fun c hc => ⟨(h.1 c hc).1, hup_live c hc⟩, fun c hc β hle x v hb => ?_,
+    fun β hβ c hc hr => ?_⟩
+  · exact h.2.1 c hc β (BC.LftLe.killSet_live_inv hle (hup_live c hc)) x v hb
+  · exact (h.2.2 β (Finset.mem_filter.mp hβ).1 c hc hr).killSet_mono Alpha
+
+theorem Env.UpWf.congr {Γ : BC.LftCtx} {Ω₁ Ω₂ : Env} (h : Env.UpWf Γ Ω₁)
+    (hu : Ω₂.upConstraints ⊆ Ω₁.upConstraints)
+    (hh : ∀ x, x ∈ Ω₁.hidden → x ∈ Ω₂.hidden)
+    (ha : ∀ p, p ∈ Ω₂.anchors → p ∈ Ω₁.anchors)
+    (hnamed : ∀ x v₂, (BC.Binder.named x, v₂) ∈ Ω₂.bindings →
+      ∀ β ∈ v₂.toBC.lifetimes, ∃ x' v₁, (BC.Binder.named x', v₁) ∈ Ω₁.bindings ∧
+        β ∈ v₁.toBC.lifetimes) :
+    Env.UpWf Γ Ω₂ := by
+  refine ⟨fun c hc => ⟨List.mem_toFinset.mpr (hh _ (List.mem_toFinset.mp (h.1 c (hu hc)).1)),
+      (h.1 c (hu hc)).2⟩,
+    fun c hc β hle x v₂ hb hβ => ?_,
+    fun β hβ c hc hr => ?_⟩
+  · obtain ⟨x', v₁, hb₁, hβ₁⟩ := hnamed x v₂ hb β hβ
+    exact h.2.1 c (hu hc) β hle x' v₁ hb₁ hβ₁
+  · obtain ⟨β', hβ', htrans⟩ := Env.mem_reach.mp hr
+    have htrans₁ : ∀ {a b}, Relation.TransGen (Env.AnchorStep Ω₂) a b →
+        Relation.TransGen (Env.AnchorStep Ω₁) a b := by
+      intro a b ht
+      induction ht with
+      | single hs =>
+          exact .single (Env.anchorStep_iff.mpr (ha _ hs.1))
+      | tail _ hs ih =>
+          exact .tail ih (Env.anchorStep_iff.mpr (ha _ hs.1))
+    exact h.2.2 β hβ c (hu hc) (Env.mem_reach.mpr ⟨β', hβ', htrans₁ htrans⟩)
 
 end BorrowCheck.LLBCA
 

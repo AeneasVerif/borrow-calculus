@@ -432,9 +432,9 @@ theorem Env.ActWrapStep.killForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
         n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → HasType D Δ ((Env.hctx Γ Ω').killOpt α) ∅ w τ_p := by
   obtain ⟨-, -, -, -, -, hb, -, -⟩ := h.reorg hwf hhw hacyc hcc
-  have hΓ := hb.hctx_eq
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
     hwP, -, hforg, -, -, -, rfl⟩ := h
+  have hΓ := hb.hctx_eq
   obtain ⟨-, hwAll, -, -, -⟩ := Env.ActWrapStep.readWrite hrK hwK hs hc hrc hwP
   have hget' : (Ω.update i out).bindings[i]? = some (.named x, out) := by
     rw [Env.bindings_update Ω i out hget]

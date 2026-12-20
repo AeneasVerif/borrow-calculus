@@ -90,7 +90,7 @@ theorem Write.var_payload_property {v w new : Value} {Q : PathElems}
     (hnew : ∀ payload ∈ Call.varPayloads new, P payload) :
     ∀ payload ∈ Call.varPayloads w, P payload := by
   have henv : ∀ {ρ name payload},
-      EnvRead (Env.consAnon v ⟨[]⟩) ρ (.var name payload) → P payload := by
+      EnvRead (Env.consAnon v ⟨[], ∅⟩) ρ (.var name payload) → P payload := by
     intro ρ name payload hv
     cases hv with
     | base hl hi =>
@@ -101,7 +101,7 @@ theorem Write.var_payload_property {v w new : Value} {Q : PathElems}
             cases hl
             exact hprop _ (Call.read_var_mem_payloads hi)
         | succ i => simp [Env.lookup, he, Env.consAnon, Env.bindings] at hl
-  have hwenv : EnvWrite (Env.consAnon v ⟨[]⟩) ⟨0, Q⟩ new (Env.consAnon w ⟨[]⟩) :=
+  have hwenv : EnvWrite (Env.consAnon v ⟨[], ∅⟩) ⟨0, Q⟩ new (Env.consAnon w ⟨[], ∅⟩) :=
     .base rfl hw rfl
   intro payload hp
   obtain ⟨name, R, hi⟩ := Call.mem_payloads_read w hp

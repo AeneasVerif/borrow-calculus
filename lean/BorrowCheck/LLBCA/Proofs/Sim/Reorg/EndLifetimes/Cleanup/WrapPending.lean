@@ -104,6 +104,7 @@ structure Env.SimInvariantPreWrap (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   anchorsContained : Env.AnchorsContained Γ Ω
   varFrozen : Env.VarPayloadsFrozen Γ Ω
   anchorsAcyclic : Env.AnchorsAcyclicW Ω
+  upWf : Env.UpWf Γ Ω
 
 /-- **The FKS v2 deltas** over FKS v1 (`Env.FrozenKillStepsV2.of_v1`): (R) the live form of a
     live hidden-class borrow at a revealable path, and (O) the outer-view conjunct. -/
@@ -115,7 +116,8 @@ def Env.FksV2Deltas (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     Ω.RevealablePath π_b → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
   (∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+    Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset ∧
+    (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p)
 
 /-- FKS v2 with no held value (`Env.FrozenKillStepsHeld2` at `0`) from FKS v1 and the v2
@@ -135,7 +137,7 @@ theorem Env.SimInvariantPreWrap.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     Env.SimInvariantPending D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinnedPending, h.pinnedLinks,
     h.frozenKillStepsPre.toV1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen,
-    h.anchorsAcyclic, Env.FrozenKillSteps2W.ofReal (h2.held2 h.frozenKillStepsPre.toV1)⟩
+    h.anchorsAcyclic, Env.FrozenKillSteps2W.ofReal (h2.held2 h.frozenKillStepsPre.toV1), h.upWf⟩
 
 /-- `sim_inv` with pins pending is `sim_inv⁻` over any pending set. -/
 theorem Env.SimInvariantPending.preWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -145,7 +147,7 @@ theorem Env.SimInvariantPending.preWrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (show Env.FrozenKillStepsPreWrapAt D Δ Γ ∅ Ω from fun π_b ℓ α₀ α τ_p_0 τ_p w hp =>
       (h.frozenKillSteps π_b ℓ α₀ α τ_p_0 τ_p w hp).imp
         (fun h₁ hc => h₁ (hc.imp id fun hc' => hc'.1)) id).mono (Set.empty_subset S),
-    h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic⟩
+    h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic, h.upWf⟩
 
 /-- `RetargetedBindings.simInvariantPending_of_permissiveV` before the wrap: a retargeting from a
     permissive source re-establishes `sim_inv⁻` over `S` from the pre-wrap form of
@@ -168,16 +170,17 @@ theorem RetargetedBindings.simInvariantPreWrap_of_permissive {D : BC.DeclCtx} (h
     (hac : Env.AnchorsContained Γ Ω)
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings)
     (hval : Env.AllValidLifetimes Γ Ω')
-    (hvf : Env.VarPayloadsFrozen Γ Ω) (haa : Env.AnchorsAcyclic Ω) :
+    (hvf : Env.VarPayloadsFrozen Γ Ω) (haa : Env.AnchorsAcyclic Ω)
+    (hup' : Env.UpWf Γ Ω') (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.SimInvariantPreWrap D Δ Γ S Ω' := by
   obtain ⟨hcore, hclosed', hacyc', hhidden''⟩ :=
-    hbindings.coreFacts_of_shrink hD hwf hdrop hclosed hacyc hval hhidden' hfrozen hanch
+    hbindings.coreFacts_of_shrink hD hwf hdrop hclosed hacyc hval hhidden' hfrozen hanch hu
   exact ⟨hcore, hclosed', hacyc', hhidden'',
-    Env.HiddenPinnedPending.of_wf hcore.wellFormedAndLive hhidden'' hpinned,
-    hbindings.pinnedLinks hD hwf hpl, hfks, horc,
-    hbindings.anchorsContained (fun a ha => (hhid a).mp ha) hah hac,
+    Env.HiddenPinnedPending.of_wf hcore.wellFormedAndLive hhidden'' hup' hpinned,
+    hbindings.pinnedLinks hD hwf hpl hu, hfks, horc,
+    hbindings.anchorsContained (fun a ha => (hhid a).mp ha) hah hac (by rw [hu]),
     by simpa [Env.consAnonList] using hbindings.varFrozen hvf,
-    Env.AnchorsAcyclicW.ofReal (haa.of_anchors_eq hbindings.anchors_eq)⟩
+    Env.AnchorsAcyclicW.ofReal (haa.of_anchors_eq hbindings.anchors_eq), hup'⟩
 
 /-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
     local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
@@ -240,7 +243,7 @@ theorem Env.dropDeadHidden_simPreWrap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ :
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω.dropDeadHidden)
     (horc : Env.OuterRevealedCovered D Δ Γ Ω.dropDeadHidden)
     (hac : Env.AnchorsContained Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
-    (haa : Env.AnchorsAcyclic Ω) :
+    (haa : Env.AnchorsAcyclic Ω) (hup : Env.UpWf Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω.dropDeadHidden ∧
       Env.SimInvariantPreWrap D Δ Γ (Env.wrapPending D Δ Γ Ω.dropDeadHidden) Ω.dropDeadHidden ∧
       Ω.dropDeadHidden.toBC = Ω.toBC := by
@@ -255,7 +258,7 @@ theorem Env.dropDeadHidden_simPreWrap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ :
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
       hanch.dropDeadHidden_m151D
       hpinned.dropDeadHidden hpl hfks.pendingAt horc hhidden.2.2.2 hac hbindings
-      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive) hvf haa,
+      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive) hvf haa hup.dropDeadHidden,
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

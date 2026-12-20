@@ -26,8 +26,10 @@ theorem Env.hctx_of_hidden_nil {Γ : LftCtx} {Ω : Env} (h : Ω.hidden = []) : E
   · simp [Env.hctx_frozen, hfrz]
   · ext c
     rw [Env.mem_hctx_constraints]
-    refine ⟨fun hc => hc.resolve_right fun ⟨ha, _⟩ => ?_, .inl⟩
-    simpa [h] using Env.mem_hidden_of_mem_anchors ha
+    refine ⟨fun hc => hc.resolve_right fun h' => ?_, .inl⟩
+    rcases h' with ⟨ha, _⟩ | ⟨-, hsh, -⟩
+    · simpa [h] using Env.mem_hidden_of_mem_anchors ha
+    · simp [h] at hsh
 
 open Classical in
 /-- A substitution compatible with `Γ ∪ {hidden(Ω), ∅}` maps `Γ^Ω` into `σ(Γ)^σ(Ω)`: compatibly,
@@ -36,7 +38,9 @@ open Classical in
     `LftSubstCompat.hctx` and `Env.hctx_tight_{le,frozen,live}`, which sit above
     `Sim/Reorg/Substitution.lean`). -/
 theorem Env.hctxSubst_of_compat {σ : Lifetime → Lifetime} {Γ : LftCtx} {Ω : Env}
-    [hcΓ : LftSubstCompat σ Γ] (hcX : LftSubstCompat σ (Γ.extend Ω.hidden [])) :
+    [hcΓ : LftSubstCompat σ Γ] (hcX : LftSubstCompat σ (Γ.extend Ω.hidden []))
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      σ c.longer ∉ (Ω.substLifetimes σ).hidden) :
     ∃ hc : LftSubstCompat σ (Env.hctx Γ Ω),
       BC.Ctx.Le (@BC.LftCtx.substLifetimesTight σ (Env.hctx Γ Ω) hc)
         (Env.hctx (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ)) ∧
@@ -51,7 +55,7 @@ theorem Env.hctxSubst_of_compat {σ : Lifetime → Lifetime} {Γ : LftCtx} {Ω :
   obtain ⟨-, ha⟩ := Env.hidden_anchors_substLifetimes σ Ω
   refine ⟨hc, ?_, ?_, ?_⟩
   · rw [hc.tight_eq, hcΓ.tight_eq]
-    exact Env.hctx_substLifetimes_le σ Γ Ω
+    exact Env.hctx_substLifetimes_le σ Γ Ω hnh
   · rw [hc.tight_eq, hcΓ.tight_eq]
     intro x hx
     change x ∈ (Γ.frozen ∪ Env.frz Γ Ω).image σ at hx

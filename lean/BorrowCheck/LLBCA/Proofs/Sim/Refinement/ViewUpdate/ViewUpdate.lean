@@ -1746,7 +1746,7 @@ def PhysicalViewUpdatePlaceAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     w.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
     EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c ∧
     v.FoldsKept D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) w ∧ v.ResKept w ∧
-    v.ACKept w ∧ PathElem.bot ∉ π_w.projs
+    v.ACKept w ∧ PathElem.bot ∉ π_w.projs ∧ v.ViewKept (Env.hctx Γ Ω) w
 
 /-- A completed physical construction, retaining the local retargeting
     properties and the precise write that installs that same witness.
@@ -1849,12 +1849,12 @@ theorem updateViewPlace_constructionF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
           | none => rfl
           | some β => exact absurd rfl ((hlenη rfl).2.2 (by simp))
         subst hζ
-        obtain ⟨w', ⟨hsub, hto, hal', hwf', hml, hmb, hsb⟩, hfk, hrk, hak, hff, -⟩ :=
+        obtain ⟨w', ⟨hsub, hto, hal', hwf', hml, hmb, hsb⟩, hfk, hrk, hak, hff, -, hvk⟩ :=
           Value.retargetFoldedAdt hD hΩ (BC.Ctx.Le.refl _) hT hr hwf hal (hr.hiddenLive_hctx _)
             (hr.anchorsDead_of_hiddenWf hhw hbot)
         obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto
         exact Or.inl ⟨π_w, w', Ω_l, ⟨hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.map_some, Option.getD_some],
-          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvisR,
+          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot, hvk⟩, hff, hvisR,
           Env.PhiFoldExists.headersOk_noHidden hinv.phiFoldExists hr⟩
     case mutLoanHidden =>
         intros
@@ -2153,7 +2153,9 @@ theorem updateViewPlace_construction_variantsK {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_l, hbc, hwrite⟩ := hcont _ hto'
     exact Or.inl ⟨π_w, _, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, hto', hal', hwf', hml,
       hmb, hsb, hwrite, hbc, Value.FoldsKept.variants_cons, Value.ResKept.variants_cons,
-      Value.ACKept.variants_cons, hbot⟩, Value.FoldFieldsKept.variants_cons, hvisR,
+      Value.ACKept.variants_cons, hbot,
+      Value.ViewKept.of_variants_to_adtTrue rfl (fun _ _ _ => Value.ViewKept.refl _ _)⟩,
+      Value.FoldFieldsKept.variants_cons, hvisR,
       Value.ForgetKept.variants_cons hwf⟩
   · exact Or.inr hshared
 
@@ -2215,7 +2217,7 @@ theorem PhysicalViewUpdatePlaceResultF.refines
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis, hhdr⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot, hvk⟩, hff, hvis, hhdr⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Ty.WellFormedL.cons_iff.mp hwfBC).2.1
@@ -2242,10 +2244,10 @@ theorem PhysicalViewUpdatePlaceResultF.refines
     (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
   have hinv' :=
     hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
-      hbot hak hff hvis
+      hbot hak hff hvk hvis
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
-    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hlft hvk hvis
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
 /-- The data of the kept physical branch of `Eval-Match-Variants` that the invariant
@@ -2306,15 +2308,15 @@ theorem PhysicalViewUpdatePlaceResultK.refines_variants
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
   obtain ⟨π_w, w, Ω_l, ⟨-, hfind, hphysical, -, -, hsub, -, halw, hwfw, -, hmb, hsb, hwrite,
-    hbc, -, hrk, hak, hbot⟩, hff, hvis, hkept, hback, hlft⟩ := h.variants_back hlk
+    hbc, -, hrk, hak, hbot, hvk⟩, hff, hvis, hkept, hback, hlft⟩ := h.variants_back hlk
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hinv' :=
     hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
-      hbot hak hff hvis
+      hbot hak hff hvk hvis
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
-    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hlft hvk hvis
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
 end BorrowCheck.LLBCA

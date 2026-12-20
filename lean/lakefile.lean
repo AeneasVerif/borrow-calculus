@@ -61,3 +61,4 @@ loads the small proof modules containing canonical presentation theorems. -/
 @[default_target]
 lean_exe «bcdoc» where
   root := `BorrowCheck.DocGen.Main
+  supportInterpreter := true

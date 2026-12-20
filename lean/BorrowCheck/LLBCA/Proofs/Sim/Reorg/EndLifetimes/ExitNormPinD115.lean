@@ -85,7 +85,7 @@ theorem Env.NormCrossHAt_m105A.of_notFull_m115I {Γ : BC.LftCtx} {Ω : Env}
     Env.NormCrossHAt_m105A D Δ Ω c P nv (Env.hctx Γ.thaw Ω) := by
   intro P₁ P₂ ℓ α₀ τ_p_0 τ_p w w' hP hr _ _ ht
   have hthaw : BC.Ctx.Le Γ.thaw Γ := ⟨fun _ hc => .assum hc, fun _ hx => .dead rfl hx⟩
-  exact absurd (HasType.mono (Env.hctx_le_mono hthaw hhw.not_live hhw.not_live) ht)
+  exact absurd (HasType.mono (Env.hctx_le_mono hthaw hhw.not_live hhw.not_live (fun _ _ h => h)) ht)
     (hnf P₁ P₂ ℓ α₀ τ_p_0 τ_p w hP hr)
 
 end BorrowCheck.LLBCA

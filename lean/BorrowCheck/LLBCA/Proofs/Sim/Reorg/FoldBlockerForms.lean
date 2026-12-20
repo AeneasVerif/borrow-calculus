@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ForgetReach
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKitAPS
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.LiveMirror
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PinnedFormSteps
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.Ncd
 
 /-!
 # Kill-steps below a forgettability blocker (FoldHide #8, position (B))
@@ -610,7 +611,7 @@ theorem form_live_fromVisible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
       (fun e' he' => hnv e' (by rw [hπ]; exact List.mem_append_right _ he'))
       (fun P₁ e₁ P₂ y d hP hy => hnfs (Q ++ P₁) e₁ P₂ y d (by rw [hπ, hP]; simp)
         (Read.append hx hy)) hrx with hk | hreg | hfe
-  · exact .inl (HasType.kill_le hk hle)
+  · exact .inl (hk.mono (BC.Ctx.Le.kill_le hle))
   · exact .inr (.inl hreg)
   · rw [hπ]
     exact .inr (.inr hfe)

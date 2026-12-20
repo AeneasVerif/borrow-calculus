@@ -368,7 +368,7 @@ private theorem Env.EndLifetimes.read
             Option.map_eq_some_iff.mp hlook
           subst hroot
           obtain ⟨p', hp', hrel⟩ :=
-            List.Forall₂.exists_of_getElem?_left (Env.EndLifetimes.iff_hctx.mp hend).2 hp
+            List.Forall₂.exists_of_getElem?_left (Env.EndLifetimes.iff_hctx.mp hend).2.1 hp
           obtain ⟨root', hread', hv⟩ :=
             hrel.2.read hvalue
           refine ⟨root', .base ?_ hread', hv⟩
@@ -694,7 +694,7 @@ theorem Env.EndLifetimes.read_right
             Option.map_eq_some_iff.mp hlook
           subst hroot
           obtain ⟨p, hp, hrel⟩ :=
-            List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2 hp'
+            List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2.1 hp'
           obtain ⟨root, hread, hv⟩ :=
             hrel.2.read_right hvalue
           refine ⟨root, .base ?_ hread, hv⟩
@@ -1732,7 +1732,7 @@ private theorem Env.AllValidLifetimes.endLifetimes
   simp only [Value.noLifetimeFor.hctx_iff] at hnone
   replace hend := Env.EndLifetimes.iff_extend.mp hend
   rw [hh]
-  obtain ⟨-, hend⟩ := hend
+  obtain ⟨-, hend, -⟩ := hend
   generalize Ω.bindings = bindings at hall hnone hend
   generalize Ω'.bindings = bindings' at hend ⊢
   intro p' hp'
@@ -4794,37 +4794,37 @@ private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
     (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω allowDead)
     (hnone : Ω.noLifetimeFor (Γ.kill Alpha))
     (hvalid : Env.AllValidLifetimes Γ₀ Ω)
-    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω Ω')
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hfro : BC.NoOutliveFrozen Γ Alpha) :
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω Ω') :
     ∀ p ∈ Ω'.bindings,
       p.2.WellFormed D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω') ∅ allowDead := by
-  /- The environment is ended in `Env.hctx (kill(Γ, Α)) Ω`, which is `kill(Env.hctx Γ Ω, Α')`
-     for the lifetimes `Α'` of `Α` that are not hidden; the value-level transport runs there. -/
-  have hkill : (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) =
-      Env.hctx (Γ.kill Alpha) Ω := Env.hctx_killSet_filter hX hfro
+  have hkill : (Env.hctx (Γ.kill Alpha) Ω).kill ∅ = Env.hctx (Γ.kill Alpha) Ω := by
+    apply BC.LftCtx.ext
+    · simp [BC.LftCtx.kill]
+    · simp [BC.LftCtx.kill]
+    · simp [BC.LftCtx.kill]
   rw [show Env.hctx (Γ.endLifetimes Alpha) Ω' = Env.hctx (Γ.kill Alpha) Ω from
       id hend.hctx_eq,
     show Env.hctx (Γ.kill Alpha) Ω =
-      (Env.hctx Γ Ω).endLifetimes (Alpha.filter (· ∉ Ω.hidden)) from hkill.symm]
+      (Env.hctx (Γ.kill Alpha) Ω).endLifetimes ∅ from hkill.symm]
   have hDwf := hwf.declsWf
   have hwfb := hwf.bindingsWf
   have htyFrozen : ∀ {name : String} {τ : BC.Ty},
       Δ.types name = some τ →
-      τ.AllFrozen ((Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden))) := by
+      τ.AllFrozen ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) := by
     intro name τ hτ
     rw [hkill]
     exact BC.Ty.AllFrozen.mono (Env.frozen_subset_hctx _ _) (hwf.tyVarsWf.frozen hτ)
-  simp only [← hkill] at hwfb
+  rw [← hkill] at hwfb
   clear hwf
   unfold Env.noLifetimeFor at hnone
-  simp only [← hkill] at hnone
+  rw [← hkill] at hnone
   unfold Env.AllValidLifetimes at hvalid
   simp only [Value.AllValidLifetimes.hctx_iff] at hvalid
   replace hend := Env.EndLifetimes.iff_hctx.mp hend
-  obtain ⟨-, hend⟩ := hend
-  simp only [← hkill] at hend
+  obtain ⟨-, hend, -⟩ := hend
+  rw [← hkill] at hend
   have hhidB : ∀ p ∈ Ω.bindings, ∀ η ∈ p.2.hidden,
-      η ∈ ((Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden))).live := by
+      η ∈ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅).live := by
     intro p hp η hη
     rw [hkill]
     exact (Env.hctx_live_mem_iff _ Ω η).mpr
@@ -4899,8 +4899,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω allowDead)
     (hnone : Ω.noLifetimeFor (Γ.kill Alpha))
     (hvalid : Env.AllValidLifetimes Γ₀ Ω)
-    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω Ω')
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hfro : BC.NoOutliveFrozen Γ Alpha) :
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω Ω') :
     Env.WellFormed D Δ (Γ.endLifetimes Alpha) Ω' allowDead := by
   have hD : D.WellFormed := hwf.declsWf
   have hctxEq : Env.hctx (Γ.endLifetimes Alpha) Ω' = Env.hctx (Γ.kill Alpha) Ω :=
@@ -4912,7 +4911,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
-    bindingsWf := hend.bindingsWf hwf hnone hvalid hX hfro
+    bindingsWf := hend.bindingsWf hwf hnone hvalid
     symbolicAgreement := fun hr hr' => by
       obtain ⟨v₀, hs, hv⟩ := hend.read_right hr
       obtain ⟨v₁, hs', hv'⟩ := hend.read_right hr'
@@ -5231,7 +5230,7 @@ private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
   replace hend := Env.EndLifetimes.iff_hctx.mp hend
   unfold Env.AllValidLifetimes at hvalid
   simp only [Value.AllValidLifetimes.hctx_iff] at hvalid
-  obtain ⟨-, hend⟩ := hend
+  obtain ⟨-, hend, -⟩ := hend
   intro b' v' hmem hb'
   have hhidB : ∀ p ∈ Ω.bindings, ∀ η ∈ p.2.hidden,
       η ∈ (Env.hctx (Γ.kill Alpha) Ω).live := fun p hp η hη =>
@@ -5620,7 +5619,7 @@ private theorem Env.HiddenWfEnd.endLifetimes {Γ : BC.LftCtx} {Alpha : Finset Li
     intro b' v' hm
     obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
     obtain ⟨⟨b, v⟩, hx, hrel⟩ :=
-      List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2
+      List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hend).2.1
         (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
     obtain ⟨hb, hv⟩ := hrel
     simp only at hb
@@ -5724,7 +5723,7 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
       (fun _ _ hlive => hlive) hnone hend
   have hwf' :=
     hinv.wellFormed.endLifetimes
-      hnone hinv.allValid hend hinv.hiddenWf.not_live hinv.group
+      hnone hinv.allValid hend
   have hdrop' :
       Env.AnonDroppable D Δ
         (Env.hctx (Γ.endLifetimes Alpha) Ω') Ω' :=
@@ -5753,7 +5752,7 @@ theorem Env.ReorgInvariant.anchorsContained_finish {Δ : TyVarCtx}
     Env.AnchorsContained (Γ.endLifetimes Alpha) Ω' := by
   intro b' v' hm
   obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hm
-  obtain ⟨⟨b, v⟩, hx, hrel⟩ := List.Forall₂.exists_of_getElem?_right hend.2
+  obtain ⟨⟨b, v⟩, hx, hrel⟩ := List.Forall₂.exists_of_getElem?_right hend.2.1
     (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
   obtain ⟨-, hv⟩ := hrel
   change v'.AnchorsContained (Env.hctx (Γ.kill Alpha) Ω')
@@ -5775,7 +5774,7 @@ theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
   have hvalid' :=
     hinv.allValid.endLifetimes (Γ' := Γ.endLifetimes Alpha)
       (fun _ _ hlive => hlive) hnone hend
-  have hwf' := hinv.wellFormed.endLifetimes hnone hinv.allValid hend hinv.hiddenWf.not_live hinv.group
+  have hwf' := hinv.wellFormed.endLifetimes hnone hinv.allValid hend
   have hdrop' : Env.AnonDroppable D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω') Ω' :=
     Env.AnonDroppable.endLifetimes hinv.anonDroppable hnone hend hinv.wellFormed hwf'
       hinv.allValid
@@ -5848,7 +5847,7 @@ theorem Env.OuterFramesFrozen.endLifetimes_mono {Γf Γf' K : BC.LftCtx} {Ω Ω'
     (hfrozen : Env.OuterFramesFrozen Γf Ω) (hsub : Γf.frozen ⊆ Γf'.frozen)
     (hnone : Ω.noLifetimeFor K) (hend : Env.EndLifetimes D K Ω Ω') :
     Env.OuterFramesFrozen Γf' Ω' := by
-  obtain ⟨hframes, hpointwise⟩ := Env.EndLifetimes.iff_hctx.mp hend
+  obtain ⟨hframes, hpointwise, -⟩ := Env.EndLifetimes.iff_hctx.mp hend
   have houter :
       List.Forall₂
         (fun p p' => p.1 = p'.1 ∧ Value.EndLifetimes D (Env.hctx K Ω) p.2 p'.2)

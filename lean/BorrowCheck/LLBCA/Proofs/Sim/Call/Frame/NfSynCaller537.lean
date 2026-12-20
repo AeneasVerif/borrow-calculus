@@ -42,7 +42,8 @@ namespace BorrowCheck.LLBCA.Call
     off the folded spines (`ReorgEnd.PinIfHard_m447A`'s NF conjunct). -/
 def CallerNfSyn_m537 (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
   ∀ G : Finset Lifetime, G ⊆ Γ.live → (∀ a ∈ Γ.live \ G, Ω.AvoidsLandB_m537 a) →
-    Value.SynV_m537 Value.SubjA_m402A (· ∉ G) Ω' u
+    (∀ p ∈ Ω.anchors, p.1 ∉ Γ.live \ G) →
+    Value.SynV_m537 Value.SubjA_m402A (fun a => a ∉ G ∧ a ∉ Ω'.reach G) Ω' u
 
 end BorrowCheck.LLBCA.Call
 

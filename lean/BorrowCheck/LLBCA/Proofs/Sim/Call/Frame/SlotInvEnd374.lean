@@ -800,7 +800,7 @@ theorem Env.SlotInv_m374A.endLifetimes_m374A {G : BC.LftCtx} {Ω₀ Ω Ω' : Env
     Env.SlotInv_m374A (Value.SlotInvG_m374A Value.OldId_m374A) Ω₀ Ω' := by
   refine ⟨(Env.curFrame_bindings_length_of_frames hE.1).symm.trans h.1,
     fun i x r₀ r hi hb₀ hb => ?_⟩
-  obtain ⟨⟨b₀, v⟩, hsrc, hbb, hRv⟩ := List.Forall₂.exists_of_getElem?_right hE.2 hb
+  obtain ⟨⟨b₀, v⟩, hsrc, hbb, hRv⟩ := List.Forall₂.exists_of_getElem?_right hE.2.1 hb
   simp only at hbb
   subst hbb
   exact (h.2 i x r₀ v hi hb₀ hsrc).endLifetimes_m374A hRv

@@ -46,7 +46,7 @@ theorem Env.RFormsX_m297A.of_empty_m395A {H : Finset Lifetime} {Θ : BC.LftCtx} 
   cases x with
   | none =>
       intro _ _ _ _ _ _ _ _ _ _ hP
-      exact absurd hP.1 (Finset.notMem_empty _)
+      exact absurd hP (Finset.notMem_empty _)
   | some y =>
       intro _ _ _ _ _ _ _ _ _ _ hP
       exact absurd hP.2 (Finset.notMem_empty _)

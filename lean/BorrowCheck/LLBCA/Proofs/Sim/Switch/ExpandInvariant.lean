@@ -3113,7 +3113,7 @@ theorem Env.FrozenKillStepsHeld2.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     exact HasType.expandFn hD s c (hwb.2.2.2.1.weak hD) hgv ht
   · obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
     obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
-    rw [hH] at hh
+    rw [hH] at hh hfr
     have ht := H.outer π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ ⟨hry,
       fun hv => hnv (Env.VisiblePath.expandFn hry hv), Env.outsideCurFrame_expandFn.mp ho,
       hh, hfr⟩
@@ -3382,6 +3382,21 @@ theorem Env.HiddenPinned2.expandFn {Γ : BC.LftCtx} {Ω : Env} (s : SymbolicId) 
       cases o with | none | some => simp [Value.expandFn] at hx
   | _ => simp [Value.expandFn] at hx
 
+theorem Env.CurHiddenPinned2V.expandFn {Γ : BC.LftCtx} {Ω : Env} (s : SymbolicId) (c : Bool)
+    (h : Env.CurHiddenPinned2V Γ Ω) : Env.CurHiddenPinned2V Γ (Ω.expandFn s c) := by
+  intro π ℓ α₀ a τ_p_0 τ_p w hr hnotcur hpin ha
+  obtain ⟨π', y, hr', hx, hng, rfl⟩ := EnvRead.of_expand hr
+  have hP : Env.prot Γ Ω = Env.prot Γ (Ω.expandFn s c) :=
+    Env.prot_congr rfl (Env.hidden_expandFn s c Ω).symm
+      (by simp [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map,
+        Value.folds_expandFn])
+  rw [← hP]
+  rw [Env.hidden_expandFn] at ha
+  obtain ⟨τ₀', τ', w', rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hng
+  exact h π' ℓ α₀ a τ₀' τ' w' hr'
+    (fun ho => hnotcur (Env.outsideCurFrame_expandFn.mpr ho))
+    hpin.of_expandFn ha
+
 /-- A position inside a folded value hiding `α₀` or its chain stays so after simplification (at its
     translated path). -/
 
@@ -3503,15 +3518,15 @@ theorem Env.OuterProtKillFormsH_m281I.expandFn_m18 {D : BC.DeclCtx} {Δ : TyVarC
     (hg : Ω.GuardsAgree s c) (h : Env.OuterProtKillFormsH_m281I D Δ Γ Ω) :
     Env.OuterProtKillFormsH_m281I D Δ Γ (Ω.expandFn s c) := by
   have hD := hwal.declsWf
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hfold ho hnv hh hp hnf ha hne
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr ho hnv ha hp hnf hne
   obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
   obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
   rw [Env.outsideCurFrame_expandFn] at ho
-  rw [Env.hidden_expandFn] at hh ha
+  rw [Env.hidden_expandFn] at ha
   rw [Env.prot_expandFn_m18] at hp
   rw [Env.frz_expandFn_m18] at hnf
-  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hi => hfold hi.expandFn) ho
-    (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) hh hp hnf ha hne
+  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry ho
+    (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) ha hp hnf hne
   obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
   obtain ⟨p', P'⟩ := π'
   have hgv : v₀.GuardsAgree s c :=
@@ -3568,13 +3583,18 @@ theorem Env.FksViewHidUnprot_m112D.expandFn_m114D {D : BC.DeclCtx} {Δ : TyVarCt
     (hg : Ω.GuardsAgree s c) (h : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     Env.FksViewHidUnprot_m112D D Δ Γ (Ω.expandFn s c) := by
   have hD := hwal.declsWf
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hh hnp ha hnifhc
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hne hnp
   obtain ⟨π', y, hry, hx, hy, rfl⟩ := EnvRead.of_expand hr
   obtain ⟨τ_p₀_0, τ_p₀, v₀, rfl, rfl, rfl, rfl⟩ := Value.expand_eq_mutBorrow hx.symm hy
-  rw [Env.hidden_expandFn] at hh
-  rw [Env.prot_expandFn_m18] at hnp
-  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hv => hnv (Env.VisiblePath.expandFn hry hv)) hh
-    hnp ha (fun hi => hnifhc hi.expandFn)
+  have hnp' : (α₀ ∈ Ω.hidden.toFinset ∧ α₀ ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain π' α₀) ∨
+      (a ∈ Ω.hidden.toFinset ∧ a ∉ Env.prot Γ Ω ∧ ¬ Ω.InsideFoldedHidingChain π' a) :=
+    hnp.imp
+      (fun ⟨hh, hp, hifh⟩ => ⟨by rwa [Env.hidden_expandFn] at hh,
+        by rwa [Env.prot_expandFn_m18] at hp, fun hi => hifh hi.expandFn⟩)
+      (fun ⟨hh, hp, hifh⟩ => ⟨by rwa [Env.hidden_expandFn] at hh,
+        by rwa [Env.prot_expandFn_m18] at hp, fun hi => hifh hi.expandFn⟩)
+  have hf := h π' ℓ α₀ a τ_p₀_0 τ_p₀ v₀ hry (fun hv => hnv (Env.VisiblePath.expandFn hry hv))
+    hne hnp'
   obtain ⟨_, hwb⟩ := hwal.toWellFormed.wellFormed_read_hctx hry
   obtain ⟨p', P'⟩ := π'
   have hgv : v₀.GuardsAgree s c :=
@@ -3799,17 +3819,27 @@ theorem Value.SubjA_m402A.of_expand_m402A {s : SymbolicId} {c : Bool} {root : Va
 theorem Env.OuterNFSyn_m349I.expandFn_m354A {Γ : LftCtx} {Ω : Env}
     {s : SymbolicId} {c : Bool} (h : Env.OuterNFSyn_m349I Γ Ω) :
     Env.OuterNFSyn_m349I Γ (Ω.expandFn s c) := by
-  intro i x r P a hle hb hsub hf
+  intro i x r P a hle hb hsub
   rw [Env.expand_bindings, List.getElem?_map] at hb
   obtain ⟨⟨b₀, root⟩, hget, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl⟩ := he
-  obtain ⟨P₀, y, hry, rfl, hsub₀⟩ := Value.SubjA_m402A.of_expand_m402A hsub
   rw [Env.curFrame_length_expandFn_m19] at hle
-  rcases h i x root P₀ a hle hget hsub₀ hf with hns | hfc
-  · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
-  · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
-      (Env.chain_expandFn_m19 s c Ω a))
+  rcases hsub with ⟨hl, hf⟩ | ⟨hrb, hf, hfrz⟩
+  · obtain ⟨P₀, y, hry, rfl, hl₀⟩ := Value.LandSubjectAt.of_expand_m19 hl
+    rcases h i x root P₀ a hle hget (.inl ⟨hl₀, hf⟩) with hns | hfc
+    · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
+    · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
+        (Env.chain_expandFn_m19 s c Ω a))
+  · obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hr, hne⟩ := hrb
+    obtain ⟨P₀, y, hry, hx, hy, rfl⟩ := Read.of_expand_tr hr
+    obtain ⟨τ_p₀, τs₀, τ_f_00, τ_f₀, rfl, -, -, -, -⟩ := Value.expand_eq_resBorrow hx.symm hy
+    rw [Env.frz_expandFn_m18] at hfrz
+    rcases h i x root P₀ a hle hget
+        (.inr ⟨⟨res, ℓ, α, τ_p₀, τs₀, β₀, β, τ_f_00, τ_f₀, hry, hne⟩, hf, hfrz⟩) with hns | hfc
+    · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
+    · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
+        (Env.chain_expandFn_m19 s c Ω a))
 
 /-- **`outer_mb_syn` across a simplification** (round m367B; the borrow twin of
     `Env.OuterNFSyn_m349I.expandFn_m354A`): a subject of the simplified value is the
@@ -3818,7 +3848,7 @@ theorem Env.OuterNFSyn_m349I.expandFn_m354A {Γ : LftCtx} {Ω : Env}
 theorem Env.OuterMbSyn_m353I.expandFn_m367B {Γ : LftCtx} {Ω : Env}
     {s : SymbolicId} {c : Bool} (h : Env.OuterMbSyn_m353I Γ Ω) :
     Env.OuterMbSyn_m353I Γ (Ω.expandFn s c) := by
-  intro i x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf hfrz
+  intro i x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr
   rw [Env.expand_bindings, List.getElem?_map] at hb
   obtain ⟨⟨b₀, root⟩, hget, he⟩ := Option.map_eq_some_iff.mp hb
   simp only [Prod.mk.injEq] at he
@@ -3826,11 +3856,18 @@ theorem Env.OuterMbSyn_m353I.expandFn_m367B {Γ : LftCtx} {Ω : Env}
   obtain ⟨P₀, y, hry, hx, hy, rfl⟩ := Read.of_expand_tr hr
   obtain ⟨p0, p, w₀, rfl, -, -, -⟩ := Value.expand_eq_mutBorrow hx.symm hy
   rw [Env.curFrame_length_expandFn_m19] at hle
-  rw [Env.frz_expandFn_m18] at hfrz
-  rcases h i x root P₀ ℓ α₀ α p0 p w₀ hle hget hry hf hfrz with hns | hfc
-  · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
-  · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
-      (Env.chain_expandFn_m19 s c Ω α₀))
+  have h' := h i x root P₀ ℓ α₀ α p0 p w₀ hle hget hry
+  refine ⟨fun hf hfrz => ?_, fun a ha hf hfrz => ?_⟩
+  · rw [Env.frz_expandFn_m18] at hfrz
+    rcases h'.1 hf hfrz with hns | hfc
+    · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
+    · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
+        (Env.chain_expandFn_m19 s c Ω α₀))
+  · rw [Env.frz_expandFn_m18] at hfrz
+    rcases h'.2 a ha hf hfrz with hns | hfc
+    · exact .inl fun hs => hns ((Value.foldedSpineAlong_expandFn_m19 hry).mp hs)
+    · exact .inr ((Value.InsideFoldedHidingChainAlong.expandFn_m19 hfc).mono_m19
+        (Env.chain_expandFn_m19 s c Ω a))
 
 /-- Round m418B: **`rb_hidden_eq` across a simplification** (`Value.expandFn` keeps every
     reserved borrow's initial lifetimes and the hidden lifetimes). -/
@@ -3940,11 +3977,29 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   /- round m367B: `outer_mb_syn` across the simplification -/
   have hmbE : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] (Ω.expandFn s c)) := by
     simpa only [Env.consAnonList_nil] using hinv.outerMbSyn_nil_m367B.expandFn_m367B
+  have hupE : Env.UpWf Γ (Env.consAnonList [] (Ω.expandFn s c)) := by
+    rw [Env.consAnonList_nil]
+    refine (by simpa only [Env.consAnonList_nil] using hinv.upWf : Env.UpWf Γ Ω).congr
+      (by simp [Env.expandFn])
+      (fun a ha => by rwa [Env.hidden_expandFn])
+      (fun p hp => by
+        simpa only [Env.anchors, Env.folds, Env.expand_bindings, List.flatMap_map,
+          Value.folds_expandFn] using hp)
+      (fun x v₂ hv₂ β hβ => ?_)
+    rw [Env.expand_bindings] at hv₂
+    obtain ⟨q, hq, he⟩ := List.mem_map.mp hv₂
+    obtain ⟨hb, rfl⟩ := Prod.mk.inj he
+    rw [Value.toBC_expand s c q.2 (hg.mem hq)] at hβ
+    exact ⟨x, q.2, hb ▸ hq, BC.Ty.mem_lifetimes_expandFn s c _ hβ⟩
   refine Env.SimInvariant.PreFlip.toSimOO_m98I (hfva := hfvaE) (hou := hou) (hnf := hnfE)
     /- round m418B: `rb_hidden_eq` across the simplification -/
     (hrb := by
       rw [Env.consAnonList_nil]
       exact hinv.rbNil_m418B.expandFn_m418B)
+    (hpin2V := by
+      simpa only [Env.consAnonList_nil] using
+        (show Env.CurHiddenPinned2V Γ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).expandFn s c)
     (hmb := hmbE) (hvf := by
       simpa [Env.consAnonList] using
         (show Env.VarPayloadsFrozen Γ Ω by simpa [Env.consAnonList] using hinv.varFrozen).expandFn s c)
@@ -3958,7 +4013,8 @@ theorem Env.SimInvariant.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     hinv.anchorsAcyclic.of_folds_subset fun f hf => by
       simpa [Env.consAnonList_nil, Env.folds, Env.expand_bindings, List.flatMap_map,
         Value.folds_expandFn] using hf,
-    Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.expandFn hwal hg hfks hinv.fks2)⟩
+    Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.expandFn hwal hg hfks hinv.fks2),
+    hupE⟩
   · rw [Env.consAnonList_nil]
     refine ⟨hwal.toWellFormed.expandFn hwal.allLive hg, ?_⟩
     intro p hp

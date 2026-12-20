@@ -67,7 +67,7 @@ theorem Env.PmbAnchorsHidden.endLifetimes {Γ : BC.LftCtx} {Ω Ω' : Env}
   have hl : (Env.hctx Γ Ω').live ⊆ (Env.hctx Γ Ω).live := by
     rw [Env.hctx_live, Env.hctx_live, hend.hidden_eq]
   refine Env.pmbAnchorsHidden_iff.mpr fun b v' hm => ?_
-  obtain ⟨⟨b₀, v⟩, hm₀, -, hv⟩ := forall₂_exists_left_of_mem hend.2 hm
+  obtain ⟨⟨b₀, v⟩, hm₀, -, hv⟩ := forall₂_exists_left_of_mem hend.2.1 hm
   exact (Env.pmbAnchorsHidden_iff.mp h b₀ v hm₀).endLifetimes hv hl
 
 /-- **A `ReorgEnd` trace keeps `Env.PmbAnchorsHidden`** in the killed context, given

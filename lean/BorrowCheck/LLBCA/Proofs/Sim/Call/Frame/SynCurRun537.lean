@@ -1051,6 +1051,92 @@ theorem ReorgEnd.pinStartEC_m537 {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     Env.PinInvEC_m537 R (Env.ECDrop_m451A Ω' EC) g H Ω'.dropDeadHidden :=
   (hJ.endLifetimes_m537 hend).dropDeadHidden_m537
 
+/-- **The view-pinnable EC-only pinning invariant from the view-borrow clause at the positions `R`**. -/
+theorem Env.SynPlainR_m537.pinInvECV_m625A {R : Nat → Prop} {EC : Path → Prop}
+    {g : Lifetime → Prop} {H : Lifetime → Lifetime → Prop} {E s : Env}
+    (h : Env.SynPlainR_m537 R EC Value.MbViewAt_m625A g E s)
+    (hH : ∀ a η, (η = a ∨ η ∈ E.chain a) → H a η) :
+    Env.PinInvECV_m625A R EC g H s := by
+  rintro π hR ⟨ℓ, α₀, a, τ_p_0, τ_p, w, hr, hg, hvar, hpin⟩
+  obtain ⟨b, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+  have hl : s.lookup π.pos = some root := by simp [Env.lookup, hb]
+  rcases h π.pos b root π.projs a hR hb ⟨ℓ, α₀, τ_p_0, τ_p, w, hrd⟩ hg with hns | hch | hec
+  · exfalso
+    obtain ⟨P₁, e, P₂, y, hX, hry, hblk⟩ := Value.offSpine_blocked_m537 hrd hvar hns
+    exact hpin P₁ e P₂ y hX (.base hl hry) (hblk _)
+  · exfalso
+    obtain ⟨Q, e, S', T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩ := hch
+    refine hpin Q e S' _ hP (.base hl hrQ) ?_
+    simp only [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+    rcases hη with hη | ⟨η, hη, hc⟩
+    · exact ⟨a, hη, hH a a (.inl rfl)⟩
+    · exact ⟨η, hη, hH a η (.inr hc)⟩
+  · exact hec
+
+/-- **The view-pinnable EC-only pinning invariant across the metadata End**. -/
+theorem Env.PinInvECV_m625A.endLifetimes_m625A {R : Nat → Prop} {EC : Path → Prop}
+    {g : Lifetime → Prop} {H : Lifetime → Lifetime → Prop} {Γk : BC.LftCtx} {Ω Ω' : Env}
+    (hJ : Env.PinInvECV_m625A R EC g H Ω) (hend : Env.EndLifetimes D Γk Ω Ω') :
+    Env.PinInvECV_m625A R EC g H Ω' := by
+  rintro π hR ⟨ℓ, α₀, a, τ_p_0, τ_p, w, hr, hg, hvar, hpin⟩
+  obtain ⟨v, hv, hve⟩ := hend.read_right hr
+  obtain ⟨τ_p_0', τ_p', w₀, rfl⟩ := Value.EndLifetimes.inv_mb_m149A hve
+  refine hJ π hR ⟨ℓ, α₀, a, τ_p_0', τ_p', w₀, hv, hg, hvar, fun P₁ e P₂ y hP hy hb => ?_⟩
+  obtain ⟨y', hy', hye⟩ := hend.read_left hy
+  exact hpin P₁ e P₂ y' hP hy' (hye.pinBlocks_m149A _ hb)
+
+/-- **The view-pinnable EC-only pinning invariant across the closing drop**. -/
+theorem Env.PinInvECV_m625A.dropDeadHidden_m625A {R : Nat → Prop} {EC : Path → Prop}
+    {g : Lifetime → Prop} {H : Lifetime → Lifetime → Prop} {Ω : Env}
+    (hJ : Env.PinInvECV_m625A R EC g H Ω) :
+    Env.PinInvECV_m625A R (Env.ECDrop_m451A Ω EC) g H Ω.dropDeadHidden := by
+  rintro ⟨p, Q⟩ hR ⟨ℓ, α₀, a, τ_p_0, τ_p, w, hr, hg, hvar, hpin⟩
+  obtain ⟨root', hl, hrd⟩ : ∃ r, Ω.dropDeadHidden.lookup p = some r ∧
+      Read r Q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) := by
+    cases hr with
+    | base hl hrd => exact ⟨_, hl, hrd⟩
+  have hget : ∃ b r, Ω.bindings[p]? = some (b, r) ∧ root' = r.dropDeadHidden := by
+    simp only [Env.lookup, Env.bindings_dropDeadHidden, List.getElem?_map] at hl
+    obtain ⟨⟨b, r⟩, hbr, hroot⟩ := Option.map_eq_some_iff.mp
+      (Option.map_map _ _ _ ▸ hl)
+    exact ⟨b, r, hbr, by simpa using hroot.symm⟩
+  obtain ⟨b, r, hbr, rfl⟩ := hget
+  have hlr : Ω.lookup p = some r := by simp [Env.lookup, hbr]
+  obtain ⟨Q', u', hr', hcorr, hu⟩ := Read.dropDeadHidden_corr Q hrd
+  obtain ⟨c', rfl⟩ : ∃ c', u' = .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p c' := by
+    rcases hu with hu | ⟨hu, hx⟩
+    · exact ⟨w, hu.symm⟩
+    · cases u' with
+      | mutBorrow =>
+          simp only [Value.dropDeadHidden, Value.mutBorrow.injEq] at hu
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hu
+          exact ⟨_, rfl⟩
+      | shrLoan vis ℓ' a' w' =>
+          cases vis with
+          | false =>
+            cases a' with
+            | none => exact absurd rfl (hx ℓ' w')
+            | some => simp [Value.dropDeadHidden] at hu
+          | true => cases a' with | none | some => simp [Value.dropDeadHidden] at hu
+      | bot v =>
+          cases v with | none | some => simp [Value.dropDeadHidden] at hu
+      | _ => simp [Value.dropDeadHidden] at hu
+  refine ⟨b, r, Q', hbr, hcorr, hJ ⟨p, Q'⟩ hR ⟨ℓ, α₀, a, τ_p_0, τ_p, c', .base hlr hr', hg,
+    hcorr.var_m451A hvar, fun P₁ e P₂ y hP hy hb => ?_⟩⟩
+  have hy' : Read r P₁ y := (EnvRead.root_iff_m380A hlr).mp hy
+  rcases hcorr.prefix_back_m451A hP hy' with ⟨ℓ', w', rfl⟩ | ⟨A, e', B, y', hQ, hA, hiff⟩
+  · exact Value.shrLoanNone_not_pinBlocks_m451A hb
+  · exact hpin A e' B y' hQ ((EnvRead.root_iff_m380A hl).mpr hA) ((hiff _).mpr hb)
+
+/-- **The view-pinnable EC-only pinning invariant at the walk's start**, from the End run's exit. -/
+theorem ReorgEnd.pinStartECV_m625A {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω_f Ω' : Env} {R : Nat → Prop} {EC : Path → Prop}
+    {g : Lifetime → Prop} {H : Lifetime → Lifetime → Prop}
+    (hend : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
+    (hJ : Env.PinInvECV_m625A R EC g H Ω_f) :
+    Env.PinInvECV_m625A R (Env.ECDrop_m451A Ω' EC) g H Ω'.dropDeadHidden :=
+  (hJ.endLifetimes_m625A hend).dropDeadHidden_m625A
+
 end BorrowCheck.LLBCA
 
 end

@@ -28,10 +28,10 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
-/-- Proof-only (round m559B): **an existential lifetime that is neither dead nor an unshielded hidden lifetime**
+/-- Proof-only (round m559B): **an existential lifetime that is not dead and is good for `α₀`**
     (the side condition of the transparent paths below). -/
 def BC.OkS_m559B (G : BC.LftCtx) (Ω : Env) (α₀ : Lifetime) (g : Option Lifetime) : Prop :=
-  ¬ BC.LftDead G g ∧ ∀ x, g = some x → x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x
+  ¬ BC.LftDead G g ∧ ∀ x, g = some x → Env.LftGood_m536C G Ω α₀ x
 
 /-- Proof-only (round m559B): **low-good** — every transparent node `&β mut (p | c)` of `F` with `β ≤ α₀` has its
     content below its promise at `∅`. -/
@@ -41,12 +41,12 @@ def BC.Ty.LowGood_m559B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (G : BC.LftCtx)
     BC.Ty.GPath_m256A D ok F P (.mutBorrow (BC.LftVar.ofOpt β) p c) →
     BC.LftLe G β (some α₀) → BC.Subtype D Δ G ∅ c p
 
-/-- Proof-only (round m559B): **the regions of the transparent shared-loan layers of `F` are shielded for `α₀`**. -/
-def BC.Ty.SLHUC_m559B (D : BC.DeclCtx) (ok : Option Lifetime → Prop) (Ω : Env) (α₀ : Lifetime)
-    (F : BC.Ty) : Prop :=
+/-- Proof-only (round m559B): **the regions of the transparent shared-loan layers of `F` are good for `α₀`**. -/
+def BC.Ty.SLHUC_m559B (D : BC.DeclCtx) (ok : Option Lifetime → Prop) (G : BC.LftCtx) (Ω : Env)
+    (α₀ : Lifetime) (F : BC.Ty) : Prop :=
   ∀ (P : BC.PathElems) (β : Option Lifetime) (τ : BC.Ty),
     BC.Ty.GPath_m256A D ok F P (.shrLoan (BC.LftVar.ofOpt β) τ) →
-    ∀ x, β = some x → x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x
+    ∀ x, β = some x → Env.LftGood_m536C G Ω α₀ x
 
 /-- LowGood is inherited along a transparent path. -/
 theorem BC.Ty.LowGood_m559B.along {Δ : BC.TyVarCtx} {G : BC.LftCtx} {ok : Option Lifetime → Prop}
@@ -55,22 +55,22 @@ theorem BC.Ty.LowGood_m559B.along {Δ : BC.TyVarCtx} {G : BC.LftCtx} {ok : Optio
   fun P β p c hP hle => h (Q ++ P) β p c (hq.append hP) hle
 
 /-- SLHUC is inherited along a transparent path. -/
-theorem BC.Ty.SLHUC_m559B.along {ok : Option Lifetime → Prop} {Ω : Env} {α₀ : Lifetime}
-    {F m : BC.Ty} {Q : BC.PathElems} (h : BC.Ty.SLHUC_m559B D ok Ω α₀ F)
-    (hq : BC.Ty.GPath_m256A D ok F Q m) : BC.Ty.SLHUC_m559B D ok Ω α₀ m :=
+theorem BC.Ty.SLHUC_m559B.along {ok : Option Lifetime → Prop} {G : BC.LftCtx} {Ω : Env}
+    {α₀ : Lifetime} {F m : BC.Ty} {Q : BC.PathElems} (h : BC.Ty.SLHUC_m559B D ok G Ω α₀ F)
+    (hq : BC.Ty.GPath_m256A D ok F Q m) : BC.Ty.SLHUC_m559B D ok G Ω α₀ m :=
   fun P β τ hP => h (Q ++ P) β τ (hq.append hP)
 
 /-- SLHUC at a head shared loan (the elaborated coercion of the certificates). -/
-theorem BC.Ty.SLHUC_m559B.head_m559B {ok : Option Lifetime → Prop} {Ω : Env} {α₀ : Lifetime}
-    {β : Option Lifetime} {τ : BC.Ty}
-    (h : BC.Ty.SLHUC_m559B D ok Ω α₀ (.shrLoan (β >>= fun a => pure (BC.LftVar.free a)) τ)) :
-    ∀ x, β = some x → x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x :=
-  fun x hx hh => h [] β τ (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact .nil) x hx hh
+theorem BC.Ty.SLHUC_m559B.head_m559B {ok : Option Lifetime → Prop} {G : BC.LftCtx} {Ω : Env}
+    {α₀ : Lifetime} {β : Option Lifetime} {τ : BC.Ty}
+    (h : BC.Ty.SLHUC_m559B D ok G Ω α₀ (.shrLoan (β >>= fun a => pure (BC.LftVar.free a)) τ)) :
+    ∀ x, β = some x → Env.LftGood_m536C G Ω α₀ x :=
+  fun x hx => h [] β τ (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact .nil) x hx
 
-/-- **`HUC` propagates along the transparent paths with shielded existentials.** -/
+/-- **`HUC` propagates along the transparent paths with good existentials.** -/
 theorem BC.Ty.HUC_m544.gpath_m559B {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime} {τ u : BC.Ty}
     {P : BC.PathElems} (h : BC.Ty.GPath_m256A D (BC.OkS_m559B G Ω α₀) τ P u) :
-    BC.Ty.HUC_m544 Ω α₀ τ → BC.Ty.HUC_m544 Ω α₀ u := by
+    BC.Ty.HUC_m544 G Ω α₀ τ → BC.Ty.HUC_m544 G Ω α₀ u := by
   induction h with
   | nil => exact id
   | box _ ih =>
@@ -128,31 +128,31 @@ theorem BC.Ty.HUC_m544.gpath_m559B {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime}
       exact .inr hx
   | adt _ _ hok hF _ ih =>
       intro hu
-      refine ih fun x hx hh => ?_
+      refine ih fun x hx => ?_
       rcases ABS.mem_fieldTypes_lifetimes hF hx with h | h
-      · exact hu x h hh
-      · exact (hok _ h).2 x rfl hh
+      · exact hu x h
+      · exact (hok _ h).2 x rfl
 
 /-- **`HUC` + DEAD-GOOD give LowGood** (round m559B): a live node `β ≤ α₀` is hidden and unshielded
     (`BC.LftLe.live_unshielded_m544`), against `HUC`; a dead one has its dead clause. -/
 theorem BC.Ty.lowGood_of_huc_m559B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hap : α₀ ∉ Env.prot Γ Ω) {F : BC.Ty}
-    (hu : BC.Ty.HUC_m544 Ω α₀ F) (hg : BC.Ty.DeadGood_m256A D Δ (Env.hctx Γ Ω) F) :
+    (hu : BC.Ty.HUC_m544 (Env.hctx Γ Ω) Ω α₀ F) (hg : BC.Ty.DeadGood_m256A D Δ (Env.hctx Γ Ω) F) :
     BC.Ty.LowGood_m559B D Δ (Env.hctx Γ Ω) (BC.OkS_m559B (Env.hctx Γ Ω) Ω α₀) α₀ F := by
   intro P β p c hP hle
   have hun := hu.gpath_m559B hP
   by_cases hd : BC.LftDead (Env.hctx Γ Ω) β
   · exact hg.apply (BC.Ty.GPath_m256A.mono (fun _ hg' => hg'.1) hP) hd
-  · exact (BC.LftLe.live_unshielded_m544 hnl hhw hα₀ hap hle hd fun y hy hh => hun y (by
+  · exact (BC.LftLe.live_unshielded_m544 hnl hhw hα₀ hap hle hd fun y hy hh => (hun y (by
       simp only [BC.Ty.lifetimes]
-      exact Finset.mem_union_left _ (Finset.mem_union_left _ (by subst hy; simp))) hh).elim
+      exact Finset.mem_union_left _ (Finset.mem_union_left _ (by subst hy; simp)))).1 hh).elim
 
 /-- **`HUC` gives SLHUC.** -/
 theorem BC.Ty.slhuc_of_huc_m559B {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime} {F : BC.Ty}
-    (hu : BC.Ty.HUC_m544 Ω α₀ F) : BC.Ty.SLHUC_m559B D (BC.OkS_m559B G Ω α₀) Ω α₀ F := by
-  intro P β τ hP x hx hh
-  refine hu.gpath_m559B hP x ?_ hh
+    (hu : BC.Ty.HUC_m544 G Ω α₀ F) : BC.Ty.SLHUC_m559B D (BC.OkS_m559B G Ω α₀) G Ω α₀ F := by
+  intro P β τ hP x hx
+  refine hu.gpath_m559B hP x ?_
   subst hx
   simp [BC.Ty.lifetimes]
 
@@ -169,25 +169,25 @@ theorem BC.Ty.LowGood_m559B.of_np_m559B {Δ : BC.TyVarCtx} {G : BC.LftCtx}
 /-- **Along a congruent descent certificate a good index stays good under SLHUC** (round m559B;
     `BC.CDC_m521B.good_m544` with `HUC` replaced by `SLHUC`: only a target shared loan's region is inserted). -/
 theorem BC.CDC_m521B.goodS_m559B {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live) (hhw : Ω.hidden.toFinset ∩ Γ₀.lifetimes = ∅)
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ₀.live) (hup : Env.UpWf Γ₀ Ω)
     {α₀ : Lifetime} {Γ : BC.LftCtx} (hΓ : Γ = Env.hctx Γ₀ Ω) {ok : Option Lifetime → Prop}
     {Α Α' : BC.LftSet} {σ τ N t : BC.Ty} {P : BC.PathElems}
     (h : BC.CDC_m521B D Δ Γ Α σ τ P N t Α') :
-    BC.Ty.SLHUC_m559B D ok Ω α₀ τ → BC.LftSet.Good_m536C Ω α₀ Α →
-      BC.LftSet.Good_m536C Ω α₀ Α' ∧ BC.Ty.SLHUC_m559B D ok Ω α₀ t := by
+    BC.Ty.SLHUC_m559B D ok Γ Ω α₀ τ → BC.LftSet.Good_m536C Γ Ω α₀ Α →
+      BC.LftSet.Good_m536C Γ Ω α₀ Α' ∧ BC.Ty.SLHUC_m559B D ok Γ Ω α₀ t := by
   induction h with
   | nil => exact fun hs hg => ⟨hg, hs⟩
   | mlr _ ih => exact fun hs hg => ih (hs.along (.mutLoan .nil)) hg
   | slr _ ih =>
       intro hs hg
-      exact ih (hs.along (.shrLoan .nil)) (hg.insert_m544 fun x hx hh => hs.head_m559B x hx hh)
+      exact ih (hs.along (.shrLoan .nil)) (hg.insert_m544 fun x hx => hs.head_m559B x hx)
   | resLoanR _ _ _ _ _ _ ih => exact fun hs hg => ih (hs.along (.resLoan .nil)) hg
   | resBorrowR _ _ ih => exact fun hs hg => ih (hs.along (.resBorrow .nil)) hg
   | box _ ih => exact fun hs hg => ih (hs.along (.box .nil)) hg
   | mutBorrow _ _ _ _ ih =>
       intro hs hg
       subst hΓ
-      exact ih (hs.along (.mutBorrow .nil)) (BC.LftSet.filterLe_good_m536C hnl hhw _ hg)
+      exact ih (hs.along (.mutBorrow .nil)) (BC.LftSet.filterLe_good_m536C hnl hup _ hg)
   | tuple _ hτ _ _ _ ih => exact fun hs hg => ih (hs.along (.tuple hτ .nil)) hg
   | cons _ hτ _ _ _ _ _ _ ih => exact fun hs hg => ih (hs.along (.cons hτ .nil)) hg
   | consVariants _ _ _ hlk _ _ _ hτ _ ih => exact fun hs hg => ih (hs.along (.variants hlk hτ .nil)) hg
@@ -208,7 +208,7 @@ theorem BC.CDC_m521B.goodS_m559B {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : En
   | mutLoan _ _ ih => exact fun hs hg => ih (hs.along (.mutLoan .nil)) hg
   | shrLoan _ _ ih =>
       intro hs hg
-      exact ih (hs.along (.shrLoan .nil)) (hg.insert_m544 fun x hx hh => hs.head_m559B x hx hh)
+      exact ih (hs.along (.shrLoan .nil)) (hg.insert_m544 fun x hx => hs.head_m559B x hx)
   | subsumed _ _ _ ih => exact ih
   | mutDeadLeft _ _ ih => exact ih
   | shrDeadLeft _ _ ih => exact ih
@@ -222,8 +222,8 @@ theorem BC.SubtypeTF.nodeMBS_m559B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
       ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
         (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
         BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-        (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.SLHUC_m559B D ok Ω α₀ t →
-          BC.LftSet.Good_m536C Ω α₀ Α₁) ∧
+        (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.SLHUC_m559B D ok Γ Ω α₀ t →
+          BC.LftSet.Good_m536C Γ Ω α₀ Α₁) ∧
         BC.SubtypeTF.NodeMBCore_m544 D Δ Γ Α₁ a p c t₁
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, t, Α, hn, h => by
@@ -231,8 +231,8 @@ theorem BC.SubtypeTF.nodeMBS_m559B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
           ∃ (t₁ : BC.Ty) (Α₁ : BC.LftSet),
             (∀ s, BC.SubtypeTF D Δ Γ Α₁ s t₁ → BC.SubtypeTF D Δ Γ Α s t) ∧
             BC.Ty.GPath_m256A D ok t [] t₁ ∧ BC.Ty.TPeel_m404B t t₁ ∧
-            (BC.LftSet.Good_m536C Ω α₀ Α → BC.Ty.SLHUC_m559B D ok Ω α₀ t →
-              BC.LftSet.Good_m536C Ω α₀ Α₁) ∧
+            (BC.LftSet.Good_m536C Γ Ω α₀ Α → BC.Ty.SLHUC_m559B D ok Γ Ω α₀ t →
+              BC.LftSet.Good_m536C Γ Ω α₀ Α₁) ∧
             BC.SubtypeTF.NodeMBCore_m544 D Δ Γ Α₁ a p c t₁ :=
         fun hc => ⟨t, Α, fun _ hs => hs, .nil, .refl, fun hg _ => hg, hc⟩
       cases h with
@@ -273,7 +273,7 @@ theorem BC.SubtypeTF.nodeMBS_m559B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
           obtain ⟨t₁, Α₁, hreb, hgp, htp, hgood, hcore⟩ :=
             BC.SubtypeTF.nodeMBS_m559B Ω α₀ ok n (by simp only [BC.Ty.size] at hn; omega) h'
           exact ⟨t₁, Α₁, fun s hs => .shrLoanRight rfl rfl (hreb s hs), .shrLoan hgp, .shrLoan htp,
-            fun hg hs => hgood (hg.insert_m544 fun x hx hh => hs.head_m559B x hx hh)
+            fun hg hs => hgood (hg.insert_m544 fun x hx => hs.head_m559B x hx)
               (hs.along (.shrLoan .nil)), hcore⟩
       | resLoanRight h1 hd hc₁ hc₂ h' hw₁ hw₂ =>
           subst h1

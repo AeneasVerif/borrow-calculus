@@ -101,7 +101,8 @@ def Env.layoutSubst (ρ g : Lifetime → Lifetime) (Ω : Env) : Env :=
   { elems := Ω.elems.map (fun e =>
       match e with
       | .binding b v => .binding b (v.layoutSubst ρ g)
-      | .frame => .frame) }
+      | .frame => .frame)
+    upConstraints := Ω.upConstraints }
 
 private theorem substLifetimes_left_inv {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
     (τ : BC.Ty) : (τ.substLifetimes ρ).substLifetimes g = τ := by
@@ -292,8 +293,8 @@ termination_by sizeOf v
 
 theorem Env.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
     (Ω : Env) : Ω.rename ρ = (Ω.substLifetimes ρ).layoutSubst ρ g := by
-  obtain ⟨es⟩ := Ω
-  simp only [Env.rename, Env.substLifetimes, Env.layoutSubst, List.map_map, Env.mk.injEq]
+  obtain ⟨es, U⟩ := Ω
+  simp only [Env.rename, Env.substLifetimes, Env.layoutSubst, List.map_map, Env.mk.injEq, and_true]
   apply List.map_congr_left
   intro e _
   cases e with
@@ -376,7 +377,7 @@ theorem Read.layoutSubst_inv (ρ g : Lifetime → Lifetime) {v u' : Value} {P : 
 
 theorem Env.bindings_layoutSubst (ρ g : Lifetime → Lifetime) (Ω : Env) :
     (Ω.layoutSubst ρ g).bindings = Ω.bindings.map (fun p => (p.1, p.2.layoutSubst ρ g)) := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, -⟩ := Ω
   induction es with
   | nil => rfl
   | cons e es ih =>
@@ -388,7 +389,7 @@ theorem Env.bindings_layoutSubst (ρ g : Lifetime → Lifetime) (Ω : Env) :
 
 theorem Env.frames_layoutSubst (ρ g : Lifetime → Lifetime) (Ω : Env) :
     (Ω.layoutSubst ρ g).frames = Ω.frames := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, -⟩ := Ω
   induction es with
   | nil => rfl
   | cons e es ih =>
@@ -1811,10 +1812,10 @@ theorem FoldValue.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact (Call.compat_layout hD hwj.toL.arityOk (hτs j hj₀)).symm.trans
         (hts.get hj₀ (hts.length_eq ▸ hj₀))
 
-/-- A lifetime of `A`, which no constraint with distinct endpoints mentions, outlives only
+/-- A lifetime of `A`, which no nontrivial constraint targets, outlives only
     itself and the dead lifetimes. -/
 private theorem lftLe_of_unconstrained {Γ : BC.LftCtx} {A : Finset BC.Lifetime}
-    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ A ∧ c.longer ∉ A)
+    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ A)
     {γ : BC.Lifetime} (hγ : γ ∈ A) {x : Option BC.Lifetime} (h : BC.LftLe Γ x (some γ)) :
     x = some γ ∨ BC.LftDead Γ x := by
   generalize hy : (some γ : Option BC.Lifetime) = y at h ⊢
@@ -1826,7 +1827,7 @@ private theorem lftLe_of_unconstrained {Γ : BC.LftCtx} {A : Finset BC.Lifetime}
       subst hγβ
       by_cases hαγ : α = γ
       · exact .inl (by rw [hαγ])
-      · exact absurd hγ (hc _ hmem hαγ).2
+      · exact absurd hγ (hc _ hmem hαγ)
   | trans h₁ h₂ ih₁ ih₂ =>
       rcases ih₂ hy with he | hd
       · subst he
@@ -1834,10 +1835,11 @@ private theorem lftLe_of_unconstrained {Γ : BC.LftCtx} {A : Finset BC.Lifetime}
       · exact .inr (hd.leDead h₁)
   | deadLe hd => exact .inr hd
 
-/-- Killing unconstrained, unfrozen lifetimes keeps every frozen lifetime live. -/
+/-- Killing unfrozen lifetimes targeted by no nontrivial constraint keeps every frozen lifetime
+    live. -/
 theorem noOutliveFrozen_of_unconstrained {Γ : BC.LftCtx} {A : Finset BC.Lifetime}
     (hfr : A ∩ Γ.frozen = ∅)
-    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ A ∧ c.longer ∉ A) :
+    (hc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.longer ∉ A) :
     BC.NoOutliveFrozen Γ A := by
   classical
   intro β hβ
@@ -2288,21 +2290,41 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
             exact .inl (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, ho, υ, hυ, hx⟩))
 termination_by sizeOf v
 
-theorem Env.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifetime → Lifetime}
+theorem Env.rename_congr_elems {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifetime → Lifetime}
     {Ω : Env} (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
-    (h : ∀ x ∈ Ω.lifetimesNl, ρ₁ x = ρ₂ x) : Ω.rename ρ₁ = Ω.rename ρ₂ := by
-  obtain ⟨es⟩ := Ω
-  simp only [Env.rename, Env.mk.injEq]
+    (h : ∀ x ∈ Ω.lifetimesNl, ρ₁ x = ρ₂ x) : (Ω.rename ρ₁).elems = (Ω.rename ρ₂).elems := by
+  obtain ⟨es, U⟩ := Ω
+  simp only [Env.rename]
   apply List.map_congr_left
   intro e he
   cases e with
   | frame => rfl
   | binding b v =>
-      have hb : (b, v) ∈ (Env.mk es).bindings := List.mem_filterMap.mpr ⟨_, he, rfl⟩
+      have hb : (b, v) ∈ (Env.mk es U).bindings := List.mem_filterMap.mpr ⟨_, he, rfl⟩
       simp only [EnvElem.binding.injEq, true_and]
       exact Value.rename_congr v (hw _ hb) (fun x hx => h x
         ((mem_foldl_union (fun bv : Binder × Value => bv.2.lifetimes)).mpr
           (Or.inr ⟨(b, v), hb, hx⟩)))
+
+theorem Env.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifetime → Lifetime}
+    {Ω : Env} (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
+    (h : ∀ x ∈ Ω.lifetimesNl, ρ₁ x = ρ₂ x)
+    (hup : ∀ c ∈ Ω.upConstraints, ρ₁ c.shorter = ρ₂ c.shorter ∧ ρ₁ c.longer = ρ₂ c.longer) :
+    Ω.rename ρ₁ = Ω.rename ρ₂ := by
+  have he := Env.rename_congr_elems hw h
+  cases Ω with
+  | mk es U =>
+      simp only [Env.rename, Env.mk.injEq] at he ⊢
+      refine ⟨he, ?_⟩
+      ext c
+      simp only [Finset.mem_image]
+      constructor
+      · rintro ⟨c₀, hc₀, rfl⟩
+        obtain ⟨hs, hl⟩ := hup c₀ hc₀
+        exact ⟨c₀, hc₀, by simp [BC.LftConstraint.substLifetimes, hs, hl]⟩
+      · rintro ⟨c₀, hc₀, rfl⟩
+        obtain ⟨hs, hl⟩ := hup c₀ hc₀
+        exact ⟨c₀, hc₀, by simp [BC.LftConstraint.substLifetimes, hs, hl]⟩
 
 /-- `ρ · v` keeps weak well-formedness for an injective `ρ`. -/
 theorem Value.WeakWellFormed.rename {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)

@@ -43,11 +43,13 @@ theorem Env.OuterMbSyn_m353I.of_outerMap {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
     (hch : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) :
     Env.OuterMbSyn_m353I Γ' Ω' := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hfr hfrz
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   obtain ⟨j', hj', hbj⟩ := hs i hi
-  exact Value.synMb_of_chain_m367B
-    (h j' x root P ℓ α₀ α τ_p_0 τ_p w hj' (by rw [← hbj]; exact hb) hr (fun hm => hfr (hf hm))
-      (fun hm => hfrz (hfz hm))) hch
+  have h' := h j' x root P ℓ α₀ α τ_p_0 τ_p w hj' (by rw [← hbj]; exact hb) hr
+  exact ⟨fun hfr hfrz => Value.synMb_of_chain_m367B
+      (h'.1 (fun hm => hfr (hf hm)) (fun hm => hfrz (hfz hm))) hch,
+    fun a ha hfr hfrz => Value.synMb_of_chain_m367B
+      (h'.2 a ha (fun hm => hfr (hf hm)) (fun hm => hfrz (hfz hm))) hch⟩
 
 /-- **`outer_mb_syn` across a step keeping the bindings of the frames below the current one**. -/
 theorem Env.OuterMbSyn_m353I.of_outFrames_m367B {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
@@ -115,7 +117,7 @@ theorem Env.OuterMbSyn_m353I.popAnon_m367B {Γ : BC.LftCtx} {E : Env} {u : Value
 theorem Env.OuterMbSyn_m353I.of_noMB_m367B {Γ : BC.LftCtx} {Ω : Env}
     (hnmb : ∀ π ℓ α₀ α τ_p_0 τ_p w, ¬ EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
     Env.OuterMbSyn_m353I Γ Ω := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w _ hb hr _ _
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w _ hb hr
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hb]
   exact absurd (.base hl hr) (hnmb ⟨i, P⟩ ℓ α₀ α τ_p_0 τ_p w)
 
@@ -123,7 +125,7 @@ theorem Env.OuterMbSyn_m353I.of_noMB_m367B {Γ : BC.LftCtx} {Ω : Env}
     wrapper's single-frame state): the clause is vacuous. -/
 theorem Env.OuterMbSyn_m353I.of_noOuter_m367B {Γ : BC.LftCtx} {Ω : Env}
     (hno : Ω.bindings.length ≤ Ω.curFrame.bindings.length) : Env.OuterMbSyn_m353I Γ Ω := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb _ _ _
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb _
   have := (List.getElem?_eq_some_iff.mp hb).1
   omega
 
@@ -137,18 +139,22 @@ theorem Env.OuterMbSyn_m353I.of_outerMapHid_m367B {Γ Γ' : BC.LftCtx} {Ω Ω' :
     (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
     (hch : ∀ a η, η ∈ Env.chain Ω a → η ∈ Ω'.hidden → η ∈ Env.chain Ω' a) :
     Env.OuterMbSyn_m353I Γ' Ω' := by
-  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr hfr hfrz
+  intro i x root P ℓ α₀ α τ_p_0 τ_p w hi hb hr
   obtain ⟨j', hj', hbj⟩ := hsm i hi
-  rcases h j' x root P ℓ α₀ α τ_p_0 τ_p w hj' (by rw [← hbj]; exact hb) hr
-      (fun hm => hfr (hf hm)) (fun hm => hfrz (hfz hm)) with
-    h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩
-  · exact .inl h1
-  · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ?_⟩
-    rcases hη with hη | ⟨η, hm, hc⟩
-    · exact .inl hη
-    · have hl : Ω'.lookup i = some root := by simp [Env.lookup, hb]
-      exact .inr ⟨η, hm, hch α₀ η hc
-        (Env.mem_hidden_of_lookup hl η (hrQ.hidden_subset η (by simp [Value.hidden, hm])))⟩
+  have h' := h j' x root P ℓ α₀ α τ_p_0 τ_p w hj' (by rw [← hbj]; exact hb) hr
+  have htr : ∀ a, (¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P a) →
+      ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω' P a := by
+    intro a ha
+    rcases ha with h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩
+    · exact .inl h1
+    · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, ?_⟩
+      rcases hη with hη | ⟨η, hm, hc⟩
+      · exact .inl hη
+      · have hl : Ω'.lookup i = some root := by simp [Env.lookup, hb]
+        exact .inr ⟨η, hm, hch a η hc
+          (Env.mem_hidden_of_lookup hl η (hrQ.hidden_subset η (by simp [Value.hidden, hm])))⟩
+  exact ⟨fun hfr hfrz => htr α₀ (h'.1 (fun hm => hfr (hf hm)) (fun hm => hfrz (hfz hm))),
+    fun a ha hfr hfrz => htr a (h'.2 a ha (fun hm => hfr (hf hm)) (fun hm => hfrz (hfz hm)))⟩
 
 /-- `Env.OuterMbSyn_m353I.of_outerMapHid_m367B` with the outer bindings kept at their positions. -/
 theorem Env.OuterMbSyn_m353I.of_outerHid_m367B {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
@@ -208,11 +214,7 @@ theorem Env.SimInvariant.outerMbSyn_outFramesB_m367B {D : BC.DeclCtx} {Δ : TyVa
 /-- **V1's borrow clause** (m353I's `Env.OuterMbSynA_m353I`, verbatim): `outer_mb_syn` without the
     activated-content disjunct. -/
 def Env.OuterMbSynA_m399I (Γ : BC.LftCtx) (Ω : Env) : Prop :=
-  ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
-    (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    Ω.curFrame.bindings.length ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ Ω →
-    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong Ω P α₀
+  Env.OuterMbSyn_m353I Γ Ω
 
 /-- V1's clause is the stored one (round m402A: the stored clause is V1's form). -/
 theorem Env.OuterMbSynA_m399I.toB {Γ : BC.LftCtx} {Ω : Env} (h : Env.OuterMbSynA_m399I Γ Ω) :

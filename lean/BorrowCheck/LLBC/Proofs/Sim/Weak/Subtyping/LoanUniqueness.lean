@@ -9,8 +9,8 @@ theorem EnvSubtypeAux.sharedLoan_origin_or_fresh
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es')
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
-    (hr : EnvRead (Env.mk es') π (.shrLoan vis ℓ α v)) :
-    (∃ π₀ vis₀ β w, EnvRead (Env.mk es) π₀ (.shrLoan vis₀ ℓ β w) ∧
+    (hr : EnvRead (Env.mk es' ∅) π (.shrLoan vis ℓ α v)) :
+    (∃ π₀ vis₀ β w, EnvRead (Env.mk es ∅) π₀ (.shrLoan vis₀ ℓ β w) ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs) ∨
       ℓ ∉ Λ := by
   cases hr with
@@ -21,10 +21,10 @@ theorem EnvSubtypeAux.sharedLoan_origin_or_fresh
       · exact .inr (fun hm => hf (hΛ hm))
 
 private theorem tail_loanSet_subset (b : Binder) (v : Value) (es : List EnvElem) :
-    (Env.mk es).loanSet ⊆ (Env.mk (.binding b v :: es)).loanSet := by
+    (Env.mk es ∅).loanSet ⊆ (Env.mk (.binding b v :: es) ∅).loanSet := by
   intro ℓ hℓ
   simpa [Env.loanSet, Env.loans, Env.bindings, Value.loanSet] using
-    (Or.inr hℓ : ℓ ∈ v.loanSet ∨ ℓ ∈ (Env.mk es).loanSet)
+    (Or.inr hℓ : ℓ ∈ v.loanSet ∨ ℓ ∈ (Env.mk es ∅).loanSet)
 
 private theorem shared_read_loanSet {Ω : Env} {π : Path} {vis : Bool}
     {ℓ : LoanId} {α : Option Lifetime} {v : Value}
@@ -40,13 +40,13 @@ private theorem shared_read_value_loanSet {v w : Value} {P : PathElems}
 private theorem EnvSubtypeAux.sharedLoanUnique
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {es es' : List EnvElem} (h : EnvSubtypeAux D Δ Γ Λ es es')
-    (hreserve : (Env.mk es).loanSet ⊆ Λ)
+    (hreserve : (Env.mk es ∅).loanSet ⊆ Λ)
     (hunique : ∀ {i j v w P Q vis vis' ℓ α β u u'},
-      (Env.mk es).lookup i = some v → (Env.mk es).lookup j = some w →
+      (Env.mk es ∅).lookup i = some v → (Env.mk es ∅).lookup j = some w →
       Read v P (.shrLoan vis ℓ α u) → Read w Q (.shrLoan vis' ℓ β u') →
       j = i ∧ Q = P) :
     ∀ {i j v w P Q vis vis' ℓ α β u u'},
-      (Env.mk es').lookup i = some v → (Env.mk es').lookup j = some w →
+      (Env.mk es' ∅).lookup i = some v → (Env.mk es' ∅).lookup j = some w →
       Read v P (.shrLoan vis ℓ α u) → Read w Q (.shrLoan vis' ℓ β u') →
       j = i ∧ Q = P := by
   induction es generalizing es' Λ with
@@ -75,10 +75,10 @@ private theorem EnvSubtypeAux.sharedLoanUnique
               | frame => cases h
               | binding b' v' =>
                   obtain ⟨rfl, hv, ht⟩ := h
-                  have htailReserve : (Env.mk es).loanSet ⊆ Λ :=
+                  have htailReserve : (Env.mk es ∅).loanSet ⊆ Λ :=
                     (tail_loanSet_subset b v es).trans hreserve
                   have htailUnique : ∀ {i j w w' P Q vis vis' ℓ α β u u'},
-                      (Env.mk es).lookup i = some w → (Env.mk es).lookup j = some w' →
+                      (Env.mk es ∅).lookup i = some w → (Env.mk es ∅).lookup j = some w' →
                       Read w P (.shrLoan vis ℓ α u) → Read w' Q (.shrLoan vis' ℓ β u') →
                       j = i ∧ Q = P := by
                     intro i j w w' P Q vis vis' ℓ α β u u' hl hl' hr hr'
@@ -89,7 +89,7 @@ private theorem EnvSubtypeAux.sharedLoanUnique
                       (hunique (i := 0) (j := 0) rfl rfl hr hr').2)
                   have hcross : ∀ {P π vis vis' ℓ α β u u'},
                       Read v' P (.shrLoan vis ℓ α u) →
-                      EnvRead (Env.mk es') π (.shrLoan vis' ℓ β u') → False := by
+                      EnvRead (Env.mk es' ∅) π (.shrLoan vis' ℓ β u') → False := by
                     intro P π vis vis' ℓ α β u u' hr hr'
                     rcases ht.sharedLoan_origin_or_fresh hr' with
                       ⟨π₀, vis₀, γ, u₀, hs, hpos, hbranches⟩ | hf
@@ -143,7 +143,7 @@ theorem EnvSubtype.weak_sharedLoanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
   | base hl hr =>
       cases hr' with
       | base hl' hr' =>
-          obtain ⟨hpos, hprojs⟩ := EnvSubtypeAux.sharedLoanUnique h
+          obtain ⟨hpos, hprojs⟩ := EnvSubtypeAux.sharedLoanUnique h.1
             (Finset.Subset.refl _) @hsource hl hl' hr hr'
           exact congrArg₂ Path.mk hpos hprojs
 
@@ -191,9 +191,9 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
   · obtain ⟨π₀, vis₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.cyclicLoan_origin hr
     exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
-  · rcases EnvSubtypeAux.sharedLoan_origin_or_fresh h hr with
+  · rcases EnvSubtypeAux.sharedLoan_origin_or_fresh h.1 (hr := by cases hr with | base hl hr => exact .base hl hr) with
       ⟨π₀, vis₀, β, w, hr₀, hpos, hbranches⟩ | hf
-    · exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
+    · exact .inl ⟨π₀, .shrLoan vis₀ ℓ β w, (by cases hr₀ with | base hl hr => exact .base hl hr), rfl, rfl, hpos, hbranches⟩
     · exact .inr ⟨rfl, hf⟩
   · obtain ⟨ρ, res₀, vis₀, α', p₀, c₀, β', ts₀, hs, hp, hpos, ht⟩ :=
       h.reservedRecordsRel.resLoan_origin hr

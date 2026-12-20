@@ -153,8 +153,11 @@ theorem Env.actMat_fksFresh_m475B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors) :
     Env.FksFresh D Δ Γ Ω Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hu
   have hM := hf.main
   intro q ℓ' α₀ α τ_p_0 τ_p w hx hnk
   rcases EnvWrite.insertMat_back_m475B hr hw hx with ⟨R', rfl, hx₀⟩ | ⟨-, w₀, hx₀, hw₀⟩

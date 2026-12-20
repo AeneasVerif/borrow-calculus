@@ -191,7 +191,8 @@ theorem DirectReorgEnd.rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {H : List Lifet
       intro r l x y z w u v s t he hh
       simp only [Value.resBorrow.injEq] at he
       obtain ⟨-, -, h₁, -, -, -, h₂, -, -, -⟩ := he
-      rw [← h₁, ← h₂] at hh ⊢
+      rw [← h₂] at hh
+      rw [← h₁, ← h₂]
       exact hn _ _ _ _ _ _ _ _ _ _ rfl hh
   | @resBorrowActivate π_l π_b π_src res_l res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p v_b v'_b v_l v'_l v''_l v_src Ω₁ P_src Α_b
@@ -378,7 +379,7 @@ theorem List.Forall₂.mem_right_m418B {α β : Type} {R : α → β → Prop} :
 theorem Env.RbOn_m418B.endLifetimes {Γ : BC.LftCtx} {H : List Lifetime} {Ω Ω' : Env}
     (h : Env.RbOn_m418B H Ω) (hE : Env.EndLifetimes D Γ Ω Ω') : Env.RbOn_m418B H Ω' := by
   intro p' hp'
-  obtain ⟨p, hp, -, hrel⟩ := List.Forall₂.mem_right_m418B hE.2 p' hp'
+  obtain ⟨p, hp, -, hrel⟩ := List.Forall₂.mem_right_m418B hE.2.1 p' hp'
   exact (h p hp).endLifetimes_m418B hrel
 
 /-- A value whose dead-hidden cleanup is a reserved borrow, and which is no erased loan, is that

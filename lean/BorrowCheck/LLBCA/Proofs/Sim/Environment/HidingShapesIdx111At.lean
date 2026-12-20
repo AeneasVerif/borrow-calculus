@@ -96,7 +96,7 @@ theorem Env.FoldFieldRewriteAt_m109C.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors)
     (hkept : N.ResKept u) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
-  obtain ⟨-, hhw, -, -, horc, hLL, hPL⟩ := hs
+  obtain ⟨-, hhw, -, -, horc, hLL, hPL, hup⟩ := hs
   obtain ⟨hreorg, hwf', hacyc', hcc', hto, hb, hhid, hanc⟩ := hre
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK,
     -, hrN, hwP, -, -, -, -, rfl⟩ := h
@@ -113,9 +113,110 @@ theorem Env.FoldFieldRewriteAt_m109C.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   have houtB : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj =>
     Env.update_rest hget out j (by omega)
-  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hlen houtB
-    hhid hanc hLL hPL
-  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL'⟩, ⟨hto, hhid, hanc, hout⟩⟩
+  have hup' : Env.UpWf Γ (Ω.update i out) :=
+    hup.update (fun c hc => by rw [hhid]; exact List.mem_toFinset.mp (hup.1 c hc).1)
+      (fun p hp => by rw [hanc] at hp; exact hp)
+      (fun x' old hg c hc β hle => by
+        rw [hget] at hg
+        cases hg
+        rw [hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)]
+        exact hup.2.1 c hc β hle x root (List.mem_of_getElem? hget))
+  obtain ⟨hLL', hPL'⟩ := Env.landingHS_of_outer_eq_m68D hwf'.toWellFormed hf.hiddenWf hup' hlen
+    houtB hhid hanc hLL hPL
+  exact ⟨hreorg, ⟨hwf', hf.hiddenWf, hacyc', hcc', hf.orc, hLL', hPL', hup'⟩,
+    ⟨hto, hhid, hanc, hout, rfl⟩⟩
+
+/-- **`CurHiddenPinned2V` across a one-binding write keeping live mutable borrows**: every live
+    mutable borrow of the written node `u` comes from one of the replaced node `N` with the same
+    loan id and view; the borrow off/above the write path keeps its header by `Write.mutBorrow_fwd_tuD`;
+    `Subtype.pinOriginW` + `borrowUnique` then transport `CurHiddenPinned2V` (as in
+    `RetargetedBindings.curHiddenPinned2V_res`). -/
+theorem Env.RetargetFacts.curHiddenPinned2V_of_writeMb {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {x : String} {root out N u : Value} {Pw : PathElems}
+    (hf : Env.RetargetFacts D Δ Γ Ω (Ω.update i out))
+    (hinv : Env.SimInvariantNoP3 D Δ Γ [] Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hrw : Read root Pw N) (hww : Write root Pw u out)
+    (hmb : ∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)) :
+    Env.CurHiddenPinned2V Γ (Ω.update i out) := by
+  have hcons : Env.consAnonList [] Ω = Ω := Env.consAnonList_nil Ω
+  have hwal : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hinv.core.wellFormedAndLive
+  have hp2V₀ : Env.CurHiddenPinned2V Γ Ω := hcons ▸ hinv.curHiddenPinned2V
+  have hlen : (Ω.update i out).curFrame.bindings.length = Ω.curFrame.bindings.length := hf.curLen
+  have hrest : ∀ j, j ≠ i → (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => by
+    rw [Env.bindings_update Ω i out hget]
+    exact List.getElem?_set_ne (Ne.symm hj)
+  have hrev := Write.reverse_tuD hww hrw
+  refine hp2V₀.transport ?_ (fun a ha => hf.hidden ▸ ha)
+    (Env.prot_congr rfl hf.hidden.symm hf.bindings.anchors_eq.symm).subset
+  rintro ⟨pos, P'⟩ ℓ α₀ a τ_p_0 τ_p w' hr hnotcur ⟨x', root', hb', hal'⟩ ha'
+  have hrd : Read root' P' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := by
+    cases hr with
+    | base hl hrd =>
+        have hlk : (Ω.update i out).lookup pos = some root' := by simp [Env.lookup, hb']
+        rw [Option.some.inj (hl.symm.trans hlk)] at hrd
+        exact hrd
+  obtain ⟨⟨b₀, v⟩, hsb, hb, -, hsub, -, -, -⟩ :=
+    List.Forall₂.exists_of_getElem?_right hf.bindings.forall₂ hb'
+  simp only at hb
+  subst hb
+  have hvl : v.VmlLive (Env.hctx Γ Ω) :=
+    VmlLive.of_allValidLifetimes (hwal.allLive _ (List.mem_of_getElem? hsb))
+  have hc : Ω.chain a = (Ω.update i out).chain a :=
+    Env.chain_congr hf.hidden.symm hf.bindings.anchors_eq.symm a
+  obtain ⟨P₁, w₁, hrP₁⟩ : ∃ P₁ w₁, Read v P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₁) := by
+    by_cases hpos : pos = i
+    · subst hpos
+      have hroot : v = root := by
+        rw [hget] at hsb
+        exact (Prod.mk.inj (Option.some.inj hsb)).2.symm
+      have hout' : root' = out := by
+        rw [Env.bindings_update Ω pos out hget,
+          List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hb'
+        exact (Prod.mk.inj (Option.some.inj hb')).2.symm
+      subst hroot hout'
+      by_cases hpre : Pw <+: P'
+      · obtain ⟨R, rfl⟩ := hpre
+        obtain ⟨R', w₁, hrN'⟩ := hmb R ℓ α₀ a τ_p_0 τ_p w' (Read.down_m18 hww.readback hrd)
+        exact ⟨Pw ++ R', w₁, hrw.append hrN'⟩
+      · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hrd hpre
+        rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
+        · exact ⟨P', w', hrn'⟩
+        · obtain ⟨w₁, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
+          exact ⟨P', w₁, hrn'⟩
+    · rw [hrest pos hpos, hsb] at hb'
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+      exact ⟨P', w', hrd⟩
+  obtain ⟨P₂, α₁, τ₁, w₂, hrP₂, hpP₂, hrl⟩ :=
+    (hsub.pinOriginW (fun η => η = a ∨ η ∈ (Ω.update i out).chain a) hvl).2
+      P' ℓ α₀ (some a) τ_p_0 τ_p w' hrd
+      (fun Q₁ e Q₂ u' hP hu hb => hal' Q₁ e Q₂ u' hP hu hb.1)
+  have hkeep := hf.bindings.keep_of_resKept hinv hf.res pos _ v root' hsb hb'
+  have hpin₂ : Ω.PinnablePath a ⟨pos, P₂⟩ := by
+    refine ⟨x', v, hsb, fun Q₁ e Q₂ u' hP hu hblk => ?_⟩
+    rw [hc] at hblk
+    by_cases hid : u'.resLoanId = none
+    · exact hpP₂ Q₁ e Q₂ u' hP hu ⟨hblk, hid⟩
+    · obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.mp hid
+      obtain ⟨R₁, e', R₂, u'', hR, hu', hr'⟩ := hrl r ⟨Q₁, e, Q₂, u', hP, hu, hr⟩
+      exact hkeep r Q₁ R₁ u' u'' hu (Value.resLoanFlag_of_pinBlocks hr hblk) hu'
+        (Value.resLoanFlag_of_not_pinBlocks hr' (hal' R₁ e' R₂ u'' hR hu'))
+  have hr₁ : EnvRead Ω ⟨pos, P₁⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₁) :=
+    .base (by simp [Env.lookup, hsb]) hrP₁
+  have hr₂ : EnvRead Ω ⟨pos, P₂⟩ (.mutBorrow ℓ α₀ α₁ τ_p_0 τ₁ w₂) :=
+    .base (by simp [Env.lookup, hsb]) hrP₂
+  have hpath := hwal.toWellFormed.borrowUnique hr₁ hr₂ rfl rfl
+  have hPeq : P₁ = P₂ := (congrArg Path.projs hpath).symm
+  subst hPeq
+  have hcur₀ : ¬ Ω.OutsideCurFrame ⟨pos, P₁⟩ := by
+    intro hout
+    apply hnotcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    rwa [hlen]
+  cases EnvRead.det hr₁ hr₂
+  exact ⟨⟨pos, P₁⟩, ℓ, α₀, τ_p_0, τ_p, w₁, hr₁, hcur₀, hpin₂⟩
 
 /-- **`Env.FoldFieldRewrite.keepsEC_of_reorg_m75D` for the rewrites with the leaf at the actual
     loan set**: with its `Reorg` bundle, the rewrite keeps the EC `sim_inv`, given
@@ -127,7 +228,11 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg {Δ : TyVarCtx} {Γ : BC.L
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors)
-    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
+    (hkept : N.ResKept u)
+    (hmb : ∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
   have hs := hI.realState_m68D
   obtain ⟨hr, hs', hrel⟩ := h.realStep hs hre hkept
@@ -151,13 +256,15 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg {Δ : TyVarCtx} {Γ : BC.L
     ⟨hI.core, hI.closedCycles, hI.borrowDepAcyclic, hI.hiddenWf, hI.hiddenPinned, hI.pinnedLinks,
       hI.frozenKillSteps, hI.outerRevealedCovered, hI.anchorsContained, hI.varFrozen,
       hI.hiddenPinned2, hI.anchorsAcyclic, hI.frozenKillSteps2, hI.pmbAnchorsHidden,
-      hI.phiFoldExists, hI.outerProtForms, hI.frozenKillStepsRef, hI.hiddenWfHeld⟩
+      hI.phiFoldExists, hI.outerProtForms, hI.frozenKillStepsRef, hI.hiddenWfHeld,
+      hI.upWf, hI.curHiddenPinned2V, hI.heldHiddenPinned2V⟩
   have hno' := hf.simInvariantKeptNoP3 hno hrest (fun _ => False)
     (fun π' ℓ α₀ α τ_p_0 τ_p w' hpos _ hout _ _ => by
       have h1 : (Ω.update i out).curFrame.bindings.length ≤ π'.pos := hout
       rw [hlen, hpos] at h1
       exact absurd h1 (by omega))
     (fun hle => absurd hcur (by omega))
+    (fun _ => hf.curHiddenPinned2V_of_writeMb hno hget hrAll hwAll hmb)
   have hout : ∀ j, Ω.curFrame.bindings.length ≤ j →
       (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => hrest j (by omega)
   have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
@@ -172,9 +279,10 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_of_reorg {Δ : TyVarCtx} {Γ : BC.L
     hno'.frozenKillSteps2, hno'.pmbAnchorsHidden, hno'.phiFoldExists, hno'.outerProtForms,
     hno'.frozenKillStepsRef, hno'.hiddenWfHeld, ?_, ?_, ?_, ?_, ?_,
     Env.HeldLoansLandedHS_m65D.nil D Γ _,
-    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_⟩, hrel⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ hk => by simp at hk), ?_, ?_, ?_, ?_, ?_,
+    hno'.upWf, hno'.curHiddenPinned2V, Env.HeldHiddenPinned2V.nil Γ _⟩, hrel⟩
   · rw [hc]
-    exact hs'.2.2.2.2.2.2
+    exact hs'.2.2.2.2.2.2.1
   · rw [hc]
     exact hs'.2.2.2.2.2.1
   · rw [hc]
@@ -212,10 +320,14 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC {Δ : TyVarCtx} {Γ : BC.LftCtx} {N
     (h : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω')
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
-    (hkept : N.ResKept u) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
+    (hkept : N.ResKept u)
+    (hmb : ∀ (R : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
+      Read u R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
+      ∃ R' w, Read N R' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
   have hs := hI.realState_m68D
-  h.keepsEC_of_reorg hI (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept hfva
+  h.keepsEC_of_reorg hI (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept hmb hfva
 
 end BorrowCheck.LLBCA
 

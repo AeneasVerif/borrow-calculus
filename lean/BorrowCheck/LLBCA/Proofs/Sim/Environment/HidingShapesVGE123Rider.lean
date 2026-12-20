@@ -42,7 +42,7 @@ theorem Value.vgeRider_of_contentDown_m123D {Δ : TyVarCtx}
   refine ⟨fun R ℓ α₀ a τ_p_0 τ_p w' hr => ?_, fun R name w hr => ?_⟩
   · obtain ⟨A', x, hrx, hvx⟩ := Value.VGE_m123D.read_back R h hr
     obtain ⟨A'', w, rfl, hvw⟩ := Value.VGE_m123D.inv_mutBorrow hvx
-    refine ⟨R, w, hrx, hC Γ A'' w w' hvw, fun ch hin => ?_⟩
+    refine ⟨R, w, hrx, hC Γ A'' w w' hvw, fun μ ch hin => ?_⟩
     obtain ⟨Q_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hR, hrf, hη⟩ := hin
     have hne : ηs ≠ [] := by
       rintro rfl

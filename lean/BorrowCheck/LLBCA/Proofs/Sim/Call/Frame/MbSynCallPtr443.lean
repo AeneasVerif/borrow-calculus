@@ -35,7 +35,7 @@ theorem Value.MbSynV_m443A.not_pinnable {g : Lifetime → Prop} {E : Env} {u : V
     (hvar : PathElem.var ∉ P) :
     ¬ u.PinnableAlong (fun η => η = α₀ ∨ η ∈ E.chain α₀) P := by
   intro hpin
-  rcases h P ℓ α₀ α τ_p_0 τ_p w hr hg with hns | hi
+  rcases (h P ℓ α₀ α τ_p_0 τ_p w hr).1 hg with hns | hi
   · exact hns (Value.PinAlong.foldedSpine P (Value.PinnableAlong.pinAlong hr hpin hvar))
   · obtain ⟨Q, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hP, hrQ, hη⟩ := hi
     refine hpin Q e S _ hP hrQ ?_
@@ -85,9 +85,20 @@ theorem callPtr_newSubjOffSpine_m443A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : 
       · exact hγΓ h
       · exact hγX h
   have hav : Ω₁.AvoidsInitB_m443A γ := (EvalOp.avoidsInit_m443A heop hav₀).2
-  have hfacts : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
+  have havV₀ : Ω.AvoidsViewB γ := by
+    refine Env.AvoidsViewB.of_allValid (Ξ := Env.hctx Γ Ω) (fun b hb => ?_) ?_
+    · have h := hi.core.wellFormedAndLive.allLive b (by simpa only [Env.consAnonList] using hb)
+      simpa only [Env.consAnonList] using h
+    · intro hl
+      rcases (Env.hctx_live_mem_iff Γ Ω γ).mp hl with h | h
+      · exact hγΓ h
+      · exact hγX h
+  have havV : Ω₁.AvoidsViewB γ := (EvalOp.avoidsView heop havV₀).2
+  have hfacts : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ξ Ωr u →
       u.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr := fun u hu =>
-    hu.2.2.2.2.2.1 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+    hu.2.2.2.2.2.1 Γ.live hlive (fun _ h => Γ.frozenLive h)
+      (fun a ha => by rw [hrest ha]; exact hav)
+      (fun a ha => by rw [hrest ha]; exact havV)
       (fun p hp ha => hanγ p hp (by rw [hrest ha]; exact Finset.mem_singleton_self γ))
   obtain ⟨_, _, _, _, hcase⟩ := hcaller hmem
   rcases hcase with ⟨-, hPb⟩ | ⟨u_c, P, v, -, hPb, hPv, hvisP, hwr⟩

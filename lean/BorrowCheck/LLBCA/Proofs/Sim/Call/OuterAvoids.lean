@@ -629,13 +629,15 @@ end Rename
 theorem Env.afterCurFrame_rename (ρ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.rename ρ).afterCurFrame = Ω.afterCurFrame.rename ρ := by
   cases Ω with
-  | mk es =>
+  | mk es U =>
       induction es with
-      | nil => rfl
+      | nil => simp [Env.rename, Env.afterCurFrame]
       | cons e es ih =>
           cases e with
-          | frame => rfl
-          | binding b v => exact ih
+          | frame => simp [Env.rename, Env.afterCurFrame]
+          | binding b v =>
+              simpa only [Env.rename, Env.afterCurFrame, List.map_cons, List.dropWhile_cons,
+                ↓reduceIte] using ih
 
 /-- `renameMap ηs γs` maps onto a `γ ∉ γs` only `γ` itself. -/
 theorem renameMap_eq_of_not_mem {γ a : Lifetime} :
@@ -654,22 +656,23 @@ theorem renameMap_eq_of_not_mem {γ a : Lifetime} :
         simp only [hne] at h
         exact renameMap_eq_of_not_mem hγ.2 h
 
-/-- A pointwise choice on the bindings of an environment, frames kept. -/
+/-- A pointwise choice on the bindings of an environment, frames and upward constraints kept. -/
 theorem Env.exists_pointwise {Q : Value → Value → Prop} :
     ∀ {Ω : Env}, (∀ p ∈ Ω.bindings, ∃ v', Q p.2 v') →
       ∃ Ω' : Env, Ω.frames = Ω'.frames ∧
-        List.Forall₂ (fun p q : Binder × Value => p.1 = q.1 ∧ Q p.2 q.2) Ω.bindings Ω'.bindings
-  | ⟨[]⟩, _ => ⟨⟨[]⟩, rfl, .nil⟩
-  | ⟨.frame :: es⟩, h => by
-      obtain ⟨⟨es'⟩, hf, hb⟩ := Env.exists_pointwise (Ω := ⟨es⟩) fun p hp => h p hp
-      exact ⟨⟨.frame :: es'⟩, by simpa only [Env.frames, List.map_cons, List.cons.injEq,
-        true_and] using hf, hb⟩
-  | ⟨.binding b v :: es⟩, h => by
+        List.Forall₂ (fun p q : Binder × Value => p.1 = q.1 ∧ Q p.2 q.2) Ω.bindings Ω'.bindings ∧
+        Ω'.upConstraints = Ω.upConstraints
+  | ⟨[], U⟩, _ => ⟨⟨[], U⟩, rfl, .nil, rfl⟩
+  | ⟨.frame :: es, U⟩, h => by
+      obtain ⟨⟨es', U'⟩, hf, hb, hu⟩ := Env.exists_pointwise (Ω := ⟨es, U⟩) fun p hp => h p hp
+      exact ⟨⟨.frame :: es', U'⟩, by simpa only [Env.frames, List.map_cons, List.cons.injEq,
+        true_and] using hf, hb, hu⟩
+  | ⟨.binding b v :: es, U⟩, h => by
       obtain ⟨v', hv⟩ := h (b, v) List.mem_cons_self
-      obtain ⟨⟨es'⟩, hf, hb⟩ := Env.exists_pointwise (Ω := ⟨es⟩) fun p hp =>
+      obtain ⟨⟨es', U'⟩, hf, hb, hu⟩ := Env.exists_pointwise (Ω := ⟨es, U⟩) fun p hp =>
         h p (List.mem_cons_of_mem _ hp)
-      exact ⟨⟨.binding b v' :: es'⟩, by simpa only [Env.frames, List.map_cons, List.cons.injEq,
-        true_and] using hf, .cons ⟨rfl, hv⟩ hb⟩
+      exact ⟨⟨.binding b v' :: es', U'⟩, by simpa only [Env.frames, List.map_cons, List.cons.injEq,
+        true_and] using hf, .cons ⟨rfl, hv⟩ hb, hu⟩
 
 namespace Call
 
@@ -757,13 +760,13 @@ theorem CallPtr.no_outer_write_avoids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       v.AvoidsNB γ) →
     v.EndLifetimes D (LLBCA.Env.hctx ((Γ.freshBelow γ).kill {γ}) Ω) v' ∧
       v'.botStrip = v.botStrip
-  obtain ⟨E, hEf, hEb⟩ := LLBCA.Env.exists_pointwise (Q := Q) (Ω := Ω) fun p _ => by
+  obtain ⟨E, hEf, hEb, hEu⟩ := LLBCA.Env.exists_pointwise (Q := Q) (Ω := Ω) fun p _ => by
     by_cases hc : p.2.WeakWellFormed D Δ ∧
         p.2.AllValidLifetimes (LLBCA.Env.hctx (Γ.freshBelow γ) Ω) ∧ p.2.AvoidsNB γ
     · obtain ⟨v', he, hb⟩ := Value.EndLifetimes.exists_botStrip hD hmap hc.1 hc.2.1 hc.2.2
       exact ⟨v', fun _ => ⟨he, hb⟩⟩
     · exact ⟨p.2, fun hc' => absurd hc' hc⟩
-  obtain ⟨hfr, hb⟩ := h
+  obtain ⟨hfr, hb, -⟩ := h
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length :=
     (Env.curFrame_bindings_length_of_frames hfr).symm
   have hlenE : Ω.curFrame.bindings.length = E.curFrame.bindings.length :=
@@ -780,7 +783,7 @@ theorem CallPtr.no_outer_write_avoids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     obtain ⟨h1, h2⟩ := hz hpq
     obtain ⟨hw, hv⟩ := hval p hp
     exact ⟨h1, h2 ⟨hw, hv, hav p hp⟩⟩
-  refine ⟨E.withCurFrame Ω'.curFrame.bindings, ⟨?_, ?_⟩,
+  refine ⟨E.withCurFrame Ω'.curFrame.bindings, ⟨?_, ?_, hEu⟩,
     Env.curFrame_bindings_withCurFrame E _, ?_⟩
   · rw [Env.frames_withCurFrame E _ (hlen.trans hlenE), hEf]
   · rw [Env.bindings_withCurFrame]
@@ -814,7 +817,8 @@ theorem not_le_freshBelow_hctx {Γ Ξ : BC.LftCtx} {Ω : Env} {γ α : Lifetime}
     (hγ : γ ∉ Γ.live) (hα : α ∈ Γ.live)
     (hlive : (Γ.freshBelow γ).live ⊆ Ξ.live)
     (hc : ∀ c ∈ Ξ.constraints, BC.LftLe (Γ.freshBelow γ) (some c.shorter) (some c.longer))
-    (hh : ∀ h ∈ Ω.hidden, h ∉ Ξ.live) :
+    (hh : ∀ h ∈ Ω.hidden, h ∉ Ξ.live)
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live) :
     ¬ BC.LftLe (Env.hctx Ξ Ω) (some α) (some γ) := by
   let P : Option Lifetime → Prop := fun a =>
     a = some γ ∨ (BC.LftDead (Γ.freshBelow γ) a ∧ ∀ h ∈ Ω.hidden, a ≠ some h)
@@ -837,7 +841,7 @@ theorem not_le_freshBelow_hctx {Γ Ξ : BC.LftCtx} {Ω : Env} {γ α : Lifetime}
         exact hn (Finset.mem_union_right _ (List.mem_toFinset.mpr hm))
   have hcl : ∀ c ∈ (Env.hctx Ξ Ω).constraints, P (some c.longer) → P (some c.shorter) := by
     intro c hcm hP
-    rcases Finset.mem_union.mp hcm with hcm | hcm
+    rcases Env.mem_hctx_constraints.mp hcm with hcm | ⟨hanc, -⟩ | ⟨hcu, -, -, -⟩
     · have hle := hc c hcm
       have hs : c.shorter ∈ Ξ.live := (Ξ.liveValid c hcm).1
       rcases hP with hl | ⟨hd, -⟩
@@ -845,14 +849,16 @@ theorem not_le_freshBelow_hctx {Γ Ξ : BC.LftCtx} {Ω : Env} {γ α : Lifetime}
         · exact .inl hs'
         · exact .inr ⟨hd', hnh hs⟩
       · exact .inr ⟨hd.leDead hle, hnh hs⟩
-    · have hlh : c.longer ∈ Ω.hidden := by
-        simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hcm
-        obtain ⟨⟨p, hp, rfl⟩, -⟩ := hcm
-        exact (List.mem_filter.mp hp).2 |> fun h => by simpa using h
+    · have hlh : c.longer ∈ Ω.hidden := Env.mem_hidden_of_mem_anchors hanc
       rcases hP with hl | ⟨-, hn⟩
       · cases hl
         exact absurd hγΞ (hh _ hlh)
       · exact absurd rfl (hn _ hlh)
+    · have hlΓ : c.longer ∈ Γ.live := hup c hcu
+      rcases hP with hl | ⟨hd, -⟩
+      · cases hl
+        exact absurd hlΓ hγ
+      · exact absurd (Finset.mem_insert_of_mem hlΓ) (BC.LftDead.not_live hd)
   intro hle
   rcases BC.LftLe.down_closed P hdead hcl hle (.inl rfl) with he | ⟨hd, -⟩
   · cases he
@@ -869,9 +875,10 @@ theorem not_le_freshBelow_liftContext {Γ Ξ : BC.LftCtx} {σ : Lifetime → Lif
     {γ α : Lifetime} (hγ : γ ∉ Γ.live) (hα : α ∈ Γ.live)
     (hc : ∀ c ∈ (Ξ.substLifetimes σ).constraints,
       BC.LftLe (Γ.freshBelow γ) (some c.shorter) (some c.longer))
-    (hh : ∀ h ∈ Ω.hidden, h ∉ (liftContext (Γ.freshBelow γ) Ξ σ).live) :
+    (hh : ∀ h ∈ Ω.hidden, h ∉ (liftContext (Γ.freshBelow γ) Ξ σ).live)
+    (hup : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live) :
     ¬ BC.LftLe (Env.hctx (liftContext (Γ.freshBelow γ) Ξ σ) Ω) (some α) (some γ) := by
-  refine not_le_freshBelow_hctx hγ hα (fun _ hx => Finset.mem_union_left _ hx) ?_ hh
+  refine not_le_freshBelow_hctx hγ hα (fun _ hx => Finset.mem_union_left _ hx) ?_ hh hup
   intro c hcm
   rcases Finset.mem_union.mp hcm with hcm | hcm
   · exact .assum hcm

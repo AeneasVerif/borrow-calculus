@@ -1018,7 +1018,7 @@ theorem Value.toBC_lifetimes_visibleAlong_m457I :
     report): a hidden `γ ≤ a` is below no existential of `K` (K unanchored: only `η` itself is
     below `η`, and `η ≤ a` contradicts pinnability, `Env.existential_not_le_view_m420A`). -/
 theorem Env.visNoHbv_fold_m457I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {x : String} {root : Value}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {x : String} {root : Value}
     (hbind : (BC.Binder.named x, root) ∈ Ω.bindings) {Q : PathElems} (hvis : root.VisibleAlong Q)
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
@@ -1035,11 +1035,6 @@ theorem Env.visNoHbv_fold_m457I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
     BC.LftLiveOpt.not_le_none (by
       show γ ∈ (Env.hctx Γ Ω).live
       exact (Env.hctx_live_mem_iff Γ Ω γ).mpr (.inr hγ)) hle
-  have hnh : ∀ y ∈ root.toBC.lifetimes, y ∉ Ω.hidden := fun y hy hh => by
-    have h' : y ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, hy⟩
-    rw [hhw.2.2.1 x root hbind] at h'
-    simp at h'
   have hA : ∀ μ ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q, ∀ γ, γ ∈ Ω.hidden →
       BC.LftLe (Env.hctx Γ Ω) (some γ) (some a) → ¬ BC.LftLe (Env.hctx Γ Ω) (some γ) μ := by
     refine Value.alphaAt_good_visible_m420A
@@ -1047,7 +1042,7 @@ theorem Env.visNoHbv_fold_m457I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
         ¬ BC.LftLe (Env.hctx Γ Ω) (some γ) μ)
       (fun x b hxb hb γ hγ hγa hγx => hb γ hγ hγa (hγx.trans hxb))
       (fun γ hγ _ hle => hnone γ hγ hle) Q hvis
-      (fun y hy γ hγ _ hle => Env.hidLe_notHidden_m420A hhw hγ (hnh y hy) hle)
+      (fun y hy γ hγ _ hle => Env.hidLe_notNamed_m420A hhw hup hbind hγ hy hle)
       (fun μ hμ => absurd hμ (Finset.notMem_empty μ))
   have hKl : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes ⊆ root.toBC.lifetimes := by
     have := Value.toBC_lifetimes_visibleAlong_m457I Q hvis hrK
@@ -1055,7 +1050,7 @@ theorem Env.visNoHbv_fold_m457I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
   refine Env.visNoHbv_core_m457I hA (fun l hl γ hγ hγa hle => ?_) hnone
   rcases Finset.mem_union.mp (FoldExLink.fieldTypesExists_lifetimes_subset (T := T) hf hl) with
     hl | hl
-  · exact Env.hidLe_notHidden_m420A hhw hγ (hnh l (hKl hl)) hle
+  · exact Env.hidLe_notNamed_m420A hhw hup hbind hγ (hKl hl) hle
   · exact hηs l (List.mem_toFinset.mp hl) γ hγ hγa hle
 
 end BorrowCheck.LLBCA
@@ -1075,20 +1070,36 @@ theorem Env.hidLe_existential_m457I {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidde
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hf : (ηs, (none : Option Lifetime)) ∈ Ω.folds :=
     EnvRead.mem_folds_m460A (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
-  rcases Env.hctx_lftLe_hidden_up hhw.2.1 hle γ rfl hγ with h | ⟨z, hz, -, htg⟩
-  · exact (Option.some.inj h).symm
-  · cases hz
-    have hlast : ∃ y, Env.ChainStep Ω y η := by
-      cases htg with
-      | single h => exact ⟨_, h⟩
-      | tail _ h => exact ⟨_, h⟩
-    obtain ⟨y, hy, -⟩ := hlast
-    exact absurd hy (Env.unanchored_no_anchor_m460A hhw hf hη y)
+  have hηh : η ∈ Ω.hidden := by
+    rw [Env.hidden_eq_folds]
+    exact List.mem_flatMap.mpr ⟨(ηs, none), hf, hη⟩
+  have hno_in : ∀ a, (⟨a, η⟩ : BC.LftConstraint) ∉ (Env.hctx Γ Ω).constraints := by
+    intro a hc
+    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hpa, -⟩ | ⟨-, -, hll, -⟩
+    · exact hhw.not_live η hηh (Γ.liveValid _ hc).2
+    · exact Env.unanchored_no_anchor_m460A hhw hf hη a hpa
+    · exact hhw.not_live η hηh hll
+  have hstep : ∀ {u w : Option Lifetime}, BC.LftLe (Env.hctx Γ Ω) u w →
+      w = some η → ¬ BC.LftDead (Env.hctx Γ Ω) u → u = some η := by
+    intro u w h
+    induction h with
+    | refl heq => intro hw _; exact heq.trans hw
+    | @assum a b hc =>
+        intro hw _
+        cases hw
+        exact absurd hc (hno_in a)
+    | @trans u m w h₁ h₂ ih₁ ih₂ =>
+        intro hw hnd
+        have hm : ¬ BC.LftDead (Env.hctx Γ Ω) m := fun hd => hnd (BC.LftDead.leDead hd h₁)
+        exact ih₁ (ih₂ hw hm) hnd
+    | deadLe hd => intro _ hnd; exact absurd hd hnd
+  exact Option.some.inj (hstep hle rfl (Env.hctx_not_dead_of_hidden hγ))
 
 /-- **The existential clause of VIS-NO-HBV** (m457I): on a pinnable path through an unanchored
     fold `K`, no hidden `γ ≤ a ≤ α₀` is below an existential of `K`. -/
 theorem Env.existential_noHbv_m457I {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {a α₀ : Lifetime} (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) {i : Nat}
+    {a α₀ : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hnpα₀ : α₀ ∉ Env.prot Γ Ω)
+    (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) {i : Nat}
     {b : BC.Binder} {root : Value} (hget : Ω.bindings[i]? = some (b, root)) {P : PathElems}
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P) {Q₁ S : PathElems}
     {e : PathElem} (hP : P = Q₁ ++ e :: S) {T : String} {n : Nat} {hdr : Option AdtHeader}
@@ -1098,15 +1109,15 @@ theorem Env.existential_noHbv_m457I {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidde
       ¬ BC.LftLe (Env.hctx Γ Ω) (some γ) (some η) := by
   intro η hη γ hγ hγa hγη
   cases Env.hidLe_existential_m457I hhw hget hrK hη hγ hγη
-  exact Env.existential_not_le_view_m420A hhw haα₀ hget hpin hP hrK hη hγa
+  exact Env.existential_not_le_view_m420A hhw hα₀ hnpα₀ haα₀ hget hpin hP hrK hη hγa
 
 /-- **VIS-NO-HBV at the exit residue's visible fold** (m457I; all clauses discharged): `K` read at
     the VISIBLE path `Q` of a named binding on a pinnable path `P = Q ++ e :: S`, no anchor, its
     field type `τ`; the view `a ≤ α₀`. No tracked HID-BELOW-VIEW. -/
 theorem Env.visNoHbv_m457I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String} {root : Value}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {i : Nat} {x : String} {root : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) {P Q S : PathElems} {e : PathElem}
-    (hP : P = Q ++ e :: S) {α₀ a : Lifetime}
+    (hP : P = Q ++ e :: S) {α₀ a : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hnpα₀ : α₀ ∉ Env.prot Γ Ω)
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P)
     (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) (hvis : root.VisibleAlong Q)
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -1116,8 +1127,8 @@ theorem Env.visNoHbv_m457I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} 
     {σ : BC.Ty} {P' : BC.PathElems} {u : BC.Ty} :
     ¬ Env.HidBelowViewTr_m457I D Δ (Env.hctx Γ Ω) (· ∈ Ω.hidden)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ τ P' u a :=
-  Env.visNoHbv_fold_m457I hhw (List.mem_of_getElem? hget) hvis hrK hf
-    (Env.existential_noHbv_m457I hhw haα₀ hget hpin hP hrK)
+  Env.visNoHbv_fold_m457I hhw hup (List.mem_of_getElem? hget) hvis hrK hf
+    (Env.existential_noHbv_m457I hhw hα₀ hnpα₀ haα₀ hget hpin hP hrK)
 
 end BorrowCheck.LLBCA
 
@@ -1264,9 +1275,10 @@ def Env.ReachedNormTr_m457I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     refuted by VIS-NO-HBV for every tracked outcome (here: one given tracked outcome `hcaseTr`
     whose image is a mutable-borrow type is fed to `hrn`; the HBV disjunct is impossible). -/
 theorem Env.reachedNormTr_visible_m457I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String} {root : Value}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {i : Nat} {x : String} {root : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) {π : Path} {Q P₁ S : PathElems}
-    {e : PathElem} (hP : P₁ = Q ++ e :: S) {α₀ : Lifetime}
+    {e : PathElem} (hP : P₁ = Q ++ e :: S) {α₀ : Lifetime} (hα₀ : α₀ ∈ Ω.hidden)
+    (hnpα₀ : α₀ ∉ Env.prot Γ Ω)
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P₁) {α : Lifetime}
     (hαα₀ : BC.LftLe (Env.hctx Γ Ω) (some α) (some α₀)) (hvis : root.VisibleAlong Q)
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -1291,7 +1303,7 @@ theorem Env.reachedNormTr_visible_m457I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     E4 := by
   rcases hrn αs θ₀ Q' T_d rfl hsl hT hk' t Α' hs ht hT' hB hr with ⟨hhbv, -⟩ | h4
-  · exact absurd hhbv (Env.visNoHbv_m457I hhw hget hP hpin hαα₀ hvis hrK
+  · exact absurd hhbv (Env.visNoHbv_m457I hhw hup hget hP hα₀ hnpα₀ hpin hαα₀ hvis hrK
       (List.getElem?_eq_getElem hk'))
   · exact h4
 
@@ -1543,9 +1555,9 @@ theorem Value.alphaAt_good_slPath_m457I {Θ : BC.LftCtx} {G : Option Lifetime �
     hidden `γ ≤ a`: the start index and the field type's lifetimes are good (VIS-NO-HBV's facts) and
     a dead shared-loan lifetime is below no live `γ`. -/
 theorem Env.alphaAt_good_nested_m457I {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String} {root : Value}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {i : Nat} {x : String} {root : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) {P Q S : PathElems} {e : PathElem}
-    (hP : P = Q ++ e :: S) {α₀ a : Lifetime}
+    (hP : P = Q ++ e :: S) {α₀ a : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hnpα₀ : α₀ ∉ Env.prot Γ Ω)
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P)
     (haα₀ : BC.LftLe (Env.hctx Γ Ω) (some a) (some α₀)) (hvis : root.VisibleAlong Q)
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -1565,23 +1577,19 @@ theorem Env.alphaAt_good_nested_m457I {Γ : BC.LftCtx} {Ω : Env}
     BC.LftLiveOpt.not_le_none (by
       show γ ∈ (Env.hctx Γ Ω).live
       exact (Env.hctx_live_mem_iff Γ Ω γ).mpr (.inr hγ)) hle
-  have hnh : ∀ y ∈ root.toBC.lifetimes, y ∉ Ω.hidden := fun y hy hh => by
-    have h' : y ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, hy⟩
-    rw [hhw.2.2.1 x root (List.mem_of_getElem? hget)] at h'
-    simp at h'
+  have hbind : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hA : ∀ μ ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q, G μ :=
     Value.alphaAt_good_visible_m420A hGd (fun γ hγ _ hle => hnone γ hγ hle) Q hvis
-      (fun y hy γ hγ _ hle => Env.hidLe_notHidden_m420A hhw hγ (hnh y hy) hle)
+      (fun y hy γ hγ _ hle => Env.hidLe_notNamed_m420A hhw hup hbind hγ hy hle)
       (fun μ hμ => absurd hμ (Finset.notMem_empty μ))
   have hKl : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes ⊆ root.toBC.lifetimes := by
     have := Value.toBC_lifetimes_visibleAlong_m457I Q hvis hrK
     rwa [Value.toBC_adt_folded_m460A] at this
-  have hηs := Env.existential_noHbv_m457I hhw haα₀ hget hpin hP hrK
+  have hηs := Env.existential_noHbv_m457I hhw hα₀ hnpα₀ haα₀ hget hpin hP hrK
   have hτ : ∀ l ∈ τ.lifetimes, G (some l) := fun l hl γ hγ hγa hle => by
     rcases Finset.mem_union.mp (FoldExLink.fieldTypesExists_lifetimes_subset (T := T) hf hl) with
       hl | hl
-    · exact Env.hidLe_notHidden_m420A hhw hγ (hnh l (hKl hl)) hle
+    · exact Env.hidLe_notNamed_m420A hhw hup hbind hγ (hKl hl) hle
     · exact hηs l (List.mem_toFinset.mp hl) γ hγ hγa hle
   refine Value.alphaAt_good_slPath_m457I hGd hsl hA fun R₁ R₂ ℓ α v hR hr => ?_
   rcases hsl.slb_m457I hS R₁ R₂ ℓ α v hR hr with hd | ⟨y, hxy, hy | hy⟩

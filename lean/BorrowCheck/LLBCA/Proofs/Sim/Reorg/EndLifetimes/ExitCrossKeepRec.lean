@@ -1326,9 +1326,9 @@ def Env.CrossTgtRest (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (α : Lifetime
     (`Env.hidden_le_hidden_ck`, `BC.LftLe.not_le_none`) — unless it is `Env.CrossTgtRest`; the
     other leaf failures (`Q`) are kept. -/
 theorem Env.tgtFail_tie_rest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {α : Lifetime} {A_f σ : BC.Ty}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {α : Lifetime} {A_f σ : BC.Ty}
     (hA : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ A_f σ)
-    (hAf : ∀ a ∈ A_f.lifetimes, a ∉ Ω.hidden)
+    (hAf : ∀ a ∈ A_f.lifetimes, Env.HiddenUpFree Γ Ω a)
     {Lb Q : BC.LftCtx → BC.LftSet → BC.Ty → Prop}
     (hsplit : ∀ Γ' Α' n, Lb Γ' Α' n → Env.CrossLbW Γ Ω α Γ' Α' n ∨ Q Γ' Α' n)
     (h : BC.TgtFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ) :
@@ -1345,9 +1345,7 @@ theorem Env.tgtFail_tie_rest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         have hl₀ : b₀ ∈ (Env.hctx Γ Ω).live := (Env.hctx_live_mem_iff Γ Ω b₀).mpr (.inr hbh)
         rcases hα' with rfl | ⟨a, rfl, ha⟩
         · exact BC.LftLe.not_le_none hl₀ hle₀
-        · obtain ⟨y, hy, hyh⟩ := Env.hidden_le_hidden_ck hhw hbh hle₀
-          cases hy
-          exact hAf a ha hyh
+        · exact Env.not_hidden_le_of_hiddenUpFree hhw hup hbh (hAf a ha) hle₀
     · exact .inl ⟨f, Γ', Α', _, b₀, p, c, hk, hg, hw', rfl, hrest⟩
   · exact .inr ⟨f, Γ', Α', n, hk, hg, hq⟩
 
@@ -1378,17 +1376,18 @@ def Env.CrossSrcRest (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (α : Lifetime
     (`htie`, from the activated reserved loan's congruence re-check), `Env.tgtFail_tie_rest` in
     its promise. -/
 theorem Env.srcFail_tie_rest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Env.HiddenWf Γ Ω) {α : Lifetime} {σ₀ : BC.Ty} {P : BC.PathElems}
+    (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω) {α : Lifetime} {σ₀ : BC.Ty} {P : BC.PathElems}
     {Lb Q : BC.LftCtx → BC.LftSet → BC.Ty → Prop}
     (hsplit : ∀ Γ' Α' n, Lb Γ' Α' n → Env.CrossLbW Γ Ω α Γ' Α' n ∨ Q Γ' Α' n)
     (htie : ∀ (Q₁ Q₂ : BC.PathElems) (a₁ : Option BC.LftVar) (p₁ c₁ : BC.Ty),
       P = Q₁ ++ .deref :: Q₂ → BC.Ty.StructAt σ₀ Q₁ (.mutBorrow a₁ p₁ c₁) →
-      ∃ A : BC.Ty, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ A p₁ ∧ ∀ a ∈ A.lifetimes, a ∉ Ω.hidden)
+      ∃ A : BC.Ty, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ A p₁ ∧
+        ∀ a ∈ A.lifetimes, Env.HiddenUpFree Γ Ω a)
     (h : BC.SrcFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ₀ P) :
     Env.CrossSrcRest D Γ Ω α Q σ₀ P := by
   obtain ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf⟩ := h
   obtain ⟨A, hA, hAf⟩ := htie Q₁ Q₂ a₁ p₁ c₁ hP hst
-  exact ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, Env.tgtFail_tie_rest hhw hA hAf hsplit hf⟩
+  exact ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, Env.tgtFail_tie_rest hhw hup hA hAf hsplit hf⟩
 
 /-! ### The crossing clause of the activated rewrites (round m133A, design KEEP) -/
 

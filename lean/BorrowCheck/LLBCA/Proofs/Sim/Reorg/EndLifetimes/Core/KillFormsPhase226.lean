@@ -80,7 +80,9 @@ theorem ReorgEnd.fksViewKillProt_exit_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x Ω_f →
       Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x := fun h₀ hx =>
     ReorgEnd.Checked.stateFactsM44 hinv hbatch h₀ hx hinvf
-  have hrun := ReorgEnd.p2kFormsRest_run_m21 hinv hinvf.group hbatch hsteps hF hSl
+  have hrun := ReorgEnd.p2kFormsRest_run_m21 hinv hinvf.group
+    (fun c hc => hinvf.upWf.2 c (by rw [ReorgEnd.upConstraints_eq htr]; exact hc))
+    hbatch hsteps hF hSl
     (Call.Env.ClassKillFormsMovingRest.g2_m223A hSl.2.2)
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr h1 h2 h3 h5 h6
   have hgate := ReorgEnd.g2Gate_of_ksb_m226B hinvf.group htr h3 h5 h6
@@ -745,7 +747,8 @@ def ReorgEnd.KSClassAL_m226B (Γ : BC.LftCtx) (Ω₀ : Env) : Path → Lifetime 
 /-- **KS-a at the phase entry, as kill-forms at the initial lifetime** in the phase context: F-OUT2
     of `sim_inv`, lifted to `kill(Γ, Α)^Ω`. -/
 theorem ReorgEnd.ksClassAL_entry_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.KillFormsAtH_m226B D Δ (fun α₀ _ => (Env.hctx (Γ.kill Alpha) Ω).killOpt (some α₀))
       (ReorgEnd.KSClassAL_m226B Γ Ω) Ω := by
   classical
@@ -755,6 +758,7 @@ theorem ReorgEnd.ksClassAL_entry_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha :
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   intro π ℓ α₀ α τ_p_0 τ_p w hr hnv hc hfc
   obtain ⟨hout, hh, hp, hfz, hα⟩ := hc
   cases α with
@@ -777,6 +781,7 @@ theorem ReorgEnd.ksClassAL_entry_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha :
 theorem ReorgEnd.outerProtKillForms_exit_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω Ω_b Ω_f : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b Ω_f)
     (hmove : Env.KillFormsAtMoving_m226B D Δ (Env.hctx (Γ.kill Alpha) Ω)
@@ -793,6 +798,7 @@ theorem ReorgEnd.outerProtKillForms_exit_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) Ξ :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
       (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun c hc _ => hup_live c hc)
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe Ξ α (some α₀) := by
     intro ρ ℓ α₀ τ₀ α τ hr
@@ -800,7 +806,7 @@ theorem ReorgEnd.outerProtKillForms_exit_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hle.lftLe hv.1
   have hK : ∀ (α₀ : Lifetime) (α : Option Lifetime), BC.Ctx.Le Ξ (Ξ.killOpt (some α₀)) :=
     fun α₀ _ => BC.Ctx.Le.kill_self Ξ (some α₀)
-  have hb := (ReorgEnd.ksClassAL_entry_m226B (Alpha := Alpha) hinv).shrEnvEnd hbatch
+  have hb := (ReorgEnd.ksClassAL_entry_m226B (Alpha := Alpha) hinv hup_live).shrEnvEnd hbatch
     hwf.toWellFormed.variantsWf hK hsb
   have hrun := Env.KillFormsAtH_m226B.trace hK
     (fun _ _ _ _ _ _ _ _ _ hc => absurd rfl hc.2.2.2.2) hmove hsteps

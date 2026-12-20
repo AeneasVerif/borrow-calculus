@@ -23,7 +23,7 @@ def SimpleValueEnd (Γ : BC.LftCtx)
   Relation.ReflTransGen (DirectSimpleValue Γ) v v'
 
 private def singletonEnv (v : Value) : Env :=
-  Env.consAnon v ⟨[]⟩
+  Env.consAnon v ⟨[], ∅⟩
 
 private theorem singletonEnv.lookup_zero (v : Value) :
     (singletonEnv v).lookup 0 = some v := by

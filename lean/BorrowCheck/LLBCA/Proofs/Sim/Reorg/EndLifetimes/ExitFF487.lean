@@ -140,9 +140,10 @@ private theorem Value.sameChildrenAll_m487A {old new : Value}
 
 /-- The hidden-context equality of a step keeping the hidden lifetimes and the anchor pairs. -/
 theorem Env.hctx_eq_of_hidden_anchors_m487A {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors) :
+    (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
+    (hu : Ω'.upConstraints = Ω.upConstraints := by rfl) :
     Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-  Env.hctx_congr (fun a => by rw [hhid]) (fun q => by rw [hanc])
+  Env.hctx_congr (fun a => by rw [hhid]) (fun q => by rw [hanc]) hu
 
 /-- **The activated-content write of the cascade keeps R10.3**: the activated node `u` at `Q`
     gets its content `c` replaced by `c'`, R10.3 holding for `c'` given it for `c`. -/

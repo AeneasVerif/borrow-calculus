@@ -312,7 +312,7 @@ theorem Env.iterate_outFrames_succ (k : Nat) (Ω : Env) :
 
 theorem Env.outFrames_eq_of_afterCurFrame {Ω₁ Ω₂ : Env}
     (h : Ω₁.afterCurFrame = Ω₂.afterCurFrame) : Ω₁.outFrames = Ω₂.outFrames :=
-  congrArg (fun E : Env => Env.mk (E.elems.drop 1)) h
+  congrArg (fun E : Env => Env.mk (E.elems.drop 1) ∅) h
 
 theorem Env.iterate_outFrames_substLifetimes (σ : Lifetime → Lifetime) (k : Nat) (Ω : Env) :
     Env.outFrames^[k] (Ω.substLifetimes σ) = (Env.outFrames^[k] Ω).substLifetimes σ := by
@@ -384,24 +384,28 @@ theorem Env.RevealPayload.iterate_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {G 
     not frozen (`Env.FrozenKillSteps2W.real`). -/
 theorem Env.SimInvariant.callerKillStepsV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (h : Env.SimInvariant D Δ Γ [] Ω) :
-    Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∉ Ω.hidden ∧ (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen))
+    Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∉ Ω.hidden ∧ a ∉ Ω.hidden ∧
+        (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen))
       (Env.hctx Γ Ω) Ω := by
   have h2 := h.frozenKillSteps2.real.1.2
   simp only [Env.consAnonList_nil] at h2
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hP
-  exact h2 π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, fun hm => hP.1 (List.mem_toFinset.mp hm), hP.2⟩
+  exact h2 π_b ℓ α₀ a τ_p_0 τ_p w ⟨hr, hnv, hout, fun hm => hP.1 (List.mem_toFinset.mp hm),
+    fun hm => hP.2.1 (List.mem_toFinset.mp hm), hP.2.2⟩
 
 /-- **Tracked lifetimes are not hidden** (`hidden_wf`): the carried outer-view clauses, whose
-    initial lifetimes are tracked (`α₀ ∈ Z`, `Z` live), are clauses of FKS v2 (O), whose initial
-    lifetimes are not hidden. With the current lifetimes `F` not frozen, the invariant gives the
-    carried clauses at the entry of a call (`Env.SimInvariant.callerKillStepsV`). -/
+    initial and current lifetimes are tracked (`α₀ ∈ Z`, `a ∈ F`, both live), are clauses of FKS
+    v2 (O), whose initial and current lifetimes are not hidden. With the current lifetimes `F` not
+    frozen, the invariant gives the carried clauses at the entry of a call
+    (`Env.SimInvariant.callerKillStepsV`). -/
 theorem Env.SimInvariant.callerKillStepsV_tracked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (h : Env.SimInvariant D Δ Γ [] Ω) {Z F : Finset Lifetime}
-    (hZ : Z ⊆ Γ.live) (hF : Disjoint F Γ.frozen) :
+    (hZ : Z ⊆ Γ.live) (hFl : F ⊆ Γ.live) (hF : Disjoint F Γ.frozen) :
     Env.CallerKillStepsV D Δ (fun α₀ a => α₀ ∈ Z ∧ a ∈ F) (Env.hctx Γ Ω) Ω := by
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using h.hiddenWf
   exact (Env.SimInvariant.callerKillStepsV h).mono
     (fun α₀ a hP => ⟨fun hh => hhw.not_live α₀ hh (hZ hP.1),
+      fun hh => hhw.not_live a hh (hFl hP.2),
       .inl (Finset.disjoint_left.mp hF hP.2)⟩) (BC.Ctx.Le.refl _)
 
 /-- **The outer-view carry across a substitution of lifetimes compatible with the context**
@@ -421,6 +425,10 @@ theorem Env.KillStepsCarryV.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [Env.hidden_substLifetimes]
       exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
         (fun c hc => absurd hc List.not_mem_nil) hsep⟩
+    (fun c _ _ hnh hmh => by
+      rw [Env.hidden_substLifetimes, List.mem_map] at hmh
+      obtain ⟨η, hη, he⟩ := hmh
+      exact hnh (hsep η hη c.longer he.symm ▸ hη))
   rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
   refine ⟨fun k Z F hZ hF h => ?_, fun k F hF h => ?_⟩
   swap
@@ -488,7 +496,7 @@ theorem Env.KillStepsCarryV.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Na
     obtain rfl : a = α := Finset.mem_singleton.mp hN
     by_cases hh : α₀ ∈ Ω.hidden
     · exact hall π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (.inr ⟨hh, hαH, hnot⟩)
-    · exact hall π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (.inl ⟨hh, .inl hnot⟩)
+    · exact hall π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout (.inl ⟨hh, hαH, .inl hnot⟩)
   refine Env.KillStepsCarryV.substCompat σ
     (fun η hη y he => hpreH η hη y (he.trans (hfixH η hη))) {α}
     (fun _ a ha _ => hfix a fun he => ha (Finset.mem_singleton.mpr he)) (fun k => ?_) hT
@@ -497,7 +505,7 @@ theorem Env.KillStepsCarryV.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Na
   intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨hN, hσ₀, hσa⟩
   by_cases ha : a = α
   · subst ha
-    refine hO π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨fun hh => ?_, .inl hnot⟩
+    refine hO π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨fun hh => ?_, hαH, .inl hnot⟩
     by_cases h₀ : α₀ = a
     · exact hαH (h₀ ▸ hh)
     · exact hnh k α₀ (by rwa [hfix α₀ h₀] at hσ₀) hh
@@ -505,7 +513,8 @@ theorem Env.KillStepsCarryV.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Na
       rcases hN with hN | hN
       · exact Finset.mem_singleton.mp hN
       · exact absurd (Finset.mem_singleton.mp hN) ha
-    exact hO π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout ⟨fun hh => hαH (h₀ ▸ hh), .inr (h₀ ▸ hnot)⟩
+    exact hO π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout
+      ⟨fun hh => hαH (h₀ ▸ hh), fun hh => hnh k a (by rwa [hfix a ha] at hσa) hh, .inr (h₀ ▸ hnot)⟩
 
 /-- **The carry across a substitution of lifetimes compatible with the context** (it identifies
     only equal lifetimes) keeping the hidden lifetimes apart, from `Ξ` to `σ(Ξ)`. A tracked
@@ -525,6 +534,10 @@ theorem Env.KillCarry.substCompat {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat �
       rw [Env.hidden_substLifetimes]
       exact LftSubstCompat.tight_extend_sep (hc := hc) (ηs := Ω.hidden) (C := [])
         (fun c hc => absurd hc List.not_mem_nil) hsep⟩
+    (fun c _ _ hnh hmh => by
+      rw [Env.hidden_substLifetimes, List.mem_map] at hmh
+      obtain ⟨η, hη, he⟩ := hmh
+      exact hnh (hsep η hη c.longer he.symm ▸ hη))
   rw [BC.LftCtx.substLifetimesTight_thaw] at hleW
   have hpreF : ∀ {k} {F : Finset Lifetime}, F ⊆ L k → ∀ a, σ a ∈ F → a ∈ F ∪ N := by
     intro k F hF a ha
@@ -634,7 +647,7 @@ theorem Env.KillCarry.collapse {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat → 
     `Env.KillCarry.callBodyReturn`), from the outer-view carry of the body one frame deeper:
     the transfer of the clauses from the callee's contexts to the caller's. -/
 theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γ_e Γ_b : BC.LftCtx} {L L_b Φ Φ_b : Nat → Finset Lifetime}
+    {Γ Γ_out Γ_e Γ_b : BC.LftCtx} {L L_b Φ Φ_b : Nat → Finset Lifetime}
     {Ω Ω_args Ω_e Ω_b₀ Ω_b Ω_r Ω'' : Env} {held : List Value}
     (hargs_out : Ω_args.outFrames = Ω.outFrames)
     (hargs_hid : ∀ a ∈ (Env.consAnonList held Ω_args).hidden, a ∈ Ω.hidden)
@@ -644,23 +657,27 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
     (he_live' : ∀ x ∈ Ω_e.hidden, x ∉ Γ_e.live)
     (hbody : Env.KillStepsCarryV D Δ L_b Φ_b Γ_e Ω_e Γ_b Ω_b₀) (hshift : ∀ k, L k ⊆ L_b (k + 1))
     (hshiftΦ : ∀ k, ∀ a ∈ L k, a ∈ Φ_b (k + 1) ↔ a ∈ Φ k)
-    (hreturn : BC.Ctx.Le Γ_b Γ)
+    (hreturn : BC.Ctx.Le Γ_b Γ_out)
     (hrest_out : Ω_b.outFrames.afterCurFrame = Ω_b₀.outFrames.afterCurFrame)
     (hrest_hid : Ω_b.hidden = Ω_b₀.hidden)
     (hr_out : Ω_r.outFrames = Ω_b.outFrames)
     (hfin_out : Ω''.outFrames = Ω_r.popFrame.outFrames)
     (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b.hidden)
-    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live)
-    (he_anc : ∀ p ∈ Ω.anchors, p ∈ Ω_e.anchors) (hfin_anc : ∀ p ∈ Ω_b₀.anchors, p ∈ Ω''.anchors) :
-    Env.KillStepsCarryV D Δ L Φ Γ Ω Γ Ω'' := by
+    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ_out.live)
+    (he_anc : ∀ p ∈ Ω.anchors, p ∈ Ω_e.anchors) (hfin_anc : ∀ p ∈ Ω_b₀.anchors, p ∈ Ω''.anchors)
+    (he_up : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Γ.thaw.live →
+      c.longer ∉ Ω.hidden → BC.LftLe (Env.hctx Γ_e.thaw Ω_e) (some c.shorter) (some c.longer))
+    (hfin_up : ∀ c ∈ Ω_b₀.upConstraints, c.shorter ∈ Ω_b₀.hidden → c.longer ∈ Γ_b.thaw.live →
+      c.longer ∉ Ω_b₀.hidden → BC.LftLe (Env.hctx Γ_out.thaw Ω'') (some c.shorter) (some c.longer)) :
+    Env.KillStepsCarryV D Δ L Φ Γ Ω Γ_out Ω'' := by
   have hfin : Ω''.outFrames = Ω_b₀.outFrames.outFrames := by
     rw [hfin_out, popFrame_outFrames, hr_out, Env.outFrames_eq_of_afterCurFrame hrest_out]
   have hle_e : BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ_e.thaw Ω_e) :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha)) he_live
-      he_live') fun ζ η h _ => .inl (he_anc (ζ, η) h)
-  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω'') :=
+      he_live') (fun ζ η h _ => .inl (he_anc (ζ, η) h)) he_up
+  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ_out.thaw Ω'') :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
-      hfin_live hfin_live') fun ζ η h _ => .inl (hfin_anc (ζ, η) h)
+      hfin_live hfin_live') (fun ζ η h _ => .inl (hfin_anc (ζ, η) h)) hfin_up
   refine ⟨fun k Z F hZ hF h => ?_, fun k F hF h => ?_⟩
   swap
   · /- round m290B: the view-tracked half, one frame down -/
@@ -697,8 +714,8 @@ theorem Env.KillStepsCarryV.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
     (`Γ' ≤ freeze(Γ)` and the persistence of the frozen lifetimes): the single transfer of the
     kill-steps from the callee's contexts to the caller's. The body's per-depth frozen sets, one
     frame down, agree with the caller's on the caller's tracked lifetimes. -/
-theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e Γ_b : BC.LftCtx}
-    {L L_b Φ Φ_b : Nat → Finset Lifetime}
+theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ_out Γ_e Γ_b : BC.LftCtx} {L L_b Φ Φ_b : Nat → Finset Lifetime}
     {Ω Ω_args Ω_e Ω_b₀ Ω_b Ω_r Ω'' : Env} {held : List Value}
     (hargs_out : Ω_args.outFrames = Ω.outFrames)
     (hargs_hid : ∀ a ∈ (Env.consAnonList held Ω_args).hidden, a ∈ Ω.hidden)
@@ -708,32 +725,36 @@ theorem Env.KillCarry.callBodyReturn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_e �
     (he_live' : ∀ x ∈ Ω_e.hidden, x ∉ Γ_e.live)
     (hbody : Env.KillCarry D Δ L_b Φ_b Γ_e Ω_e Γ_b Ω_b₀) (hshift : ∀ k, L k ⊆ L_b (k + 1))
     (hshiftΦ : ∀ k, ∀ a ∈ L k, a ∈ Φ_b (k + 1) ↔ a ∈ Φ k)
-    (hreturn : BC.Ctx.Le Γ_b Γ)
+    (hreturn : BC.Ctx.Le Γ_b Γ_out)
     (hrest_out : Ω_b.outFrames.afterCurFrame = Ω_b₀.outFrames.afterCurFrame)
     (hrest_hid : Ω_b.hidden = Ω_b₀.hidden)
     (hr_out : Ω_r.outFrames = Ω_b.outFrames)
     (hfin_out : Ω''.outFrames = Ω_r.popFrame.outFrames)
     (hfin_hid : ∀ a ∈ Ω''.hidden, a ∈ Ω_b.hidden)
-    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ.live)
-    (he_anc : ∀ p ∈ Ω.anchors, p ∈ Ω_e.anchors) (hfin_anc : ∀ p ∈ Ω_b₀.anchors, p ∈ Ω''.anchors) :
-    Env.KillCarry D Δ L Φ Γ Ω Γ Ω'' := by
+    (hfin_live : ∀ x ∈ Ω''.hidden, x ∉ Γ_b.live) (hfin_live' : ∀ x ∈ Ω''.hidden, x ∉ Γ_out.live)
+    (he_anc : ∀ p ∈ Ω.anchors, p ∈ Ω_e.anchors) (hfin_anc : ∀ p ∈ Ω_b₀.anchors, p ∈ Ω''.anchors)
+    (he_up : ∀ c ∈ Ω.upConstraints, c.shorter ∈ Ω.hidden → c.longer ∈ Γ.thaw.live →
+      c.longer ∉ Ω.hidden → BC.LftLe (Env.hctx Γ_e.thaw Ω_e) (some c.shorter) (some c.longer))
+    (hfin_up : ∀ c ∈ Ω_b₀.upConstraints, c.shorter ∈ Ω_b₀.hidden → c.longer ∈ Γ_b.thaw.live →
+      c.longer ∉ Ω_b₀.hidden → BC.LftLe (Env.hctx Γ_out.thaw Ω'') (some c.shorter) (some c.longer)) :
+    Env.KillCarry D Δ L Φ Γ Ω Γ_out Ω'' := by
   /- FKS v2 flip: `stepsV` is `Env.KillStepsCarryV.callBodyReturn … hbody.stepsV`. -/
   have hfin : Ω''.outFrames = Ω_b₀.outFrames.outFrames := by
     rw [hfin_out, popFrame_outFrames, hr_out, Env.outFrames_eq_of_afterCurFrame hrest_out]
   have hle_e : BC.Ctx.Le (Env.hctx Γ.thaw Ω) (Env.hctx Γ_e.thaw Ω_e) :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hentry (fun a ha => hargs_hid a (he_hid a ha)) he_live
-      he_live') fun ζ η h _ => .inl (he_anc (ζ, η) h)
-  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ.thaw Ω'') :=
+      he_live') (fun ζ η h _ => .inl (he_anc (ζ, η) h)) he_up
+  have hle_b : BC.Ctx.Le (Env.hctx Γ_b.thaw Ω_b₀) (Env.hctx Γ_out.thaw Ω'') :=
     Env.hctx_le (BC.Ctx.Le.thaw_extend_mono hreturn (fun a ha => hrest_hid ▸ hfin_hid a ha)
-      hfin_live hfin_live') fun ζ η h _ => .inl (hfin_anc (ζ, η) h)
+      hfin_live hfin_live') (fun ζ η h _ => .inl (hfin_anc (ζ, η) h)) hfin_up
   have hsh : ∀ k, L k \ Φ k ⊆ L_b (k + 1) \ Φ_b (k + 1) := fun k a ha =>
     Finset.mem_sdiff.mpr ⟨hshift k (Finset.mem_sdiff.mp ha).1,
       fun h => (Finset.mem_sdiff.mp ha).2 ((hshiftΦ k a (Finset.mem_sdiff.mp ha).1).mp h)⟩
-  have hold : Env.KillCarryOld D Δ L Φ Γ Ω Γ Ω'' := by
+  have hold : Env.KillCarryOld D Δ L Φ Γ Ω Γ_out Ω'' := by
     refine ⟨fun k F hF h => ?_, fun k F hF h => ?_, fun k F hF h x v' hm => ?_,
       Env.KillStepsCarryV.callBodyReturn hargs_out hargs_hid he_out he_hid hentry he_live he_live'
         hbody.stepsV hshift hshiftΦ hreturn hrest_out hrest_hid hr_out hfin_out hfin_hid hfin_live
-        hfin_live' he_anc hfin_anc, ?_⟩
+        hfin_live' he_anc hfin_anc he_up hfin_up, ?_⟩
     rotate_right
     · /- the anchor carry, one frame down (twin of the `frz` bullet, both halves) -/
       intro k F hF hb ha

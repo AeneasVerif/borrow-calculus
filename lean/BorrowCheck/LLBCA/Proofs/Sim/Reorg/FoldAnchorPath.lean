@@ -46,28 +46,34 @@ theorem Env.AnchorPathInv.live_hctx (hh : HideCtx Γ γs) {x : Lifetime}
         (hh.base_live.mpr (hh.live (List.mem_toFinset.mpr hx)))
 
 /-- One edge of `Γ^Ω` keeps the walk's invariant. -/
-theorem Env.AnchorPathInv.edge (hh : HideCtx Γ γs) {x y : Lifetime}
+theorem Env.AnchorPathInv.edge (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs) {x y : Lifetime}
     (hc : (⟨x, y⟩ : BC.LftConstraint) ∈ (Env.hctx (hideBase Γ γs) Ω).constraints)
     (hx : Env.AnchorPathInv Γ γs Ω x) : Env.AnchorPathInv Γ γs Ω y := by
   rcases Finset.mem_union.mp hc with hc | hc
-  · -- a constraint of `Γ₀`: both ends avoid `γ⃗`
-    obtain ⟨hcΓ, -, hy⟩ := hh.mem_base_constraints.mp hc
-    exact .inl (hh.mem_kill_live.mpr ⟨(Γ.liveValid _ hcΓ).2, hy⟩)
-  · -- an anchor pair `x ≤ y` with `y` hidden
-    obtain ⟨hc, -⟩ := Finset.mem_filter.mp hc
-    obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
-    obtain ⟨hpa, hpη⟩ := List.mem_filter.mp hp
-    simp only [BC.LftConstraint.mk.injEq] at hpe
-    obtain ⟨rfl, rfl⟩ := hpe
-    have hstep : (p.1, p.2) ∈ Ω.anchors ∧ (p.2 ∈ Ω.hidden ∨ p.2 ∈ γs) :=
-      ⟨hpa, .inl (of_decide_eq_true hpη)⟩
-    rcases hx with hx | ⟨ζ, hζ, hcz⟩
-    · exact .inr ⟨p.1, hx, .single hstep⟩
-    · exact .inr ⟨ζ, hζ, .tail hcz hstep⟩
+  · rcases Finset.mem_union.mp hc with hc | hc
+    · -- a constraint of `Γ₀`: its longer end avoids `γ⃗`
+      obtain ⟨hcΓ, hy⟩ := hh.mem_base_constraints.mp hc
+      exact .inl (hh.mem_kill_live.mpr ⟨(Γ.liveValid _ hcΓ).2, hy⟩)
+    · -- an anchor pair `x ≤ y` with `y` hidden
+      obtain ⟨hc, -⟩ := Finset.mem_filter.mp hc
+      obtain ⟨p, hp, hpe⟩ := List.mem_map.mp (List.mem_toFinset.mp hc)
+      obtain ⟨hpa, hpη⟩ := List.mem_filter.mp hp
+      simp only [BC.LftConstraint.mk.injEq] at hpe
+      obtain ⟨rfl, rfl⟩ := hpe
+      have hstep : (p.1, p.2) ∈ Ω.anchors ∧ (p.2 ∈ Ω.hidden ∨ p.2 ∈ γs) :=
+        ⟨hpa, .inl (of_decide_eq_true hpη)⟩
+      rcases hx with hx | ⟨ζ, hζ, hcz⟩
+      · exact .inr ⟨p.1, hx, .single hstep⟩
+      · exact .inr ⟨ζ, hζ, .tail hcz hstep⟩
+  · -- an upward hidden constraint `x ≤ y` with `y ∈ (hideBase Γ γs).live` and `y ∉ γs`
+    obtain ⟨hcu, -, hyl, -⟩ := Env.mem_hctxUp.mp hc
+    exact .inl (hh.mem_kill_live.mpr ⟨hh.base_live.mp hyl, hup_disj _ hcu⟩)
 
 /-- **The anchor-path walk**: along `Γ^Ω`, the invariant is kept from the lower end of an ordering
     to its upper end. -/
-theorem Env.AnchorPathInv.le (hh : HideCtx Γ γs) {a b : Option Lifetime}
+theorem Env.AnchorPathInv.le (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs) {a b : Option Lifetime}
     (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) a b) :
     ∀ x, a = some x → Env.AnchorPathInv Γ γs Ω x →
       ∃ y, b = some y ∧ Env.AnchorPathInv Γ γs Ω y := by
@@ -78,7 +84,7 @@ theorem Env.AnchorPathInv.le (hh : HideCtx Γ γs) {a b : Option Lifetime}
   | assum hc =>
       intro x hx hinv
       cases hx
-      exact ⟨_, rfl, Env.AnchorPathInv.edge hh hc hinv⟩
+      exact ⟨_, rfl, Env.AnchorPathInv.edge hh hup_disj hc hinv⟩
   | trans _ _ ih₁ ih₂ =>
       intro x hx hinv
       obtain ⟨m, hm, hminv⟩ := ih₁ x hx hinv
@@ -105,11 +111,12 @@ theorem Env.not_anchorPathInv (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : H
     `kill(Γ, γ⃗)` is not below, in `Γ^Ω` for `Γ₀ = hideBase(Γ, γ⃗)`, an initial lifetime
     `α₀ ∈ γ⃗ ∪ hidden(Ω)` unprotected after the hide. -/
 theorem Env.anchorPath_not_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     {β : Lifetime} (hβ : β ∈ (Γ.kill γs.toFinset).live) :
     ¬ BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some β) (some α₀) := by
   intro hle
-  obtain ⟨y, hy, hinv⟩ := Env.AnchorPathInv.le hh hle β rfl (.inl hβ)
+  obtain ⟨y, hy, hinv⟩ := Env.AnchorPathInv.le hh hup_disj hle β rfl (.inl hβ)
   cases hy
   exact Env.not_anchorPathInv hhl hh hα₀ hnp hinv
 
@@ -117,11 +124,12 @@ theorem Env.anchorPath_not_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : H
     is neither live in `kill(Γ, γ⃗)` nor protected after the hide (it lies in `γ⃗`, or it is a
     hidden lifetime unprotected after the hide). -/
 theorem Env.anchorPath_classify (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     {b : Lifetime} (hle : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some b) (some α₀)) :
     b ∉ (Γ.kill γs.toFinset).live ∧ ¬ Ω.ProtAfterHide Γ γs b := by
-  refine ⟨fun hb => Env.anchorPath_not_le hhl hh hα₀ hnp hb hle, fun hp => ?_⟩
-  obtain ⟨y, hy, hinv⟩ := Env.AnchorPathInv.le hh hle b rfl (.inr hp)
+  refine ⟨fun hb => Env.anchorPath_not_le hhl hh hup_disj hα₀ hnp hb hle, fun hp => ?_⟩
+  obtain ⟨y, hy, hinv⟩ := Env.AnchorPathInv.le hh hup_disj hle b rfl (.inr hp)
   cases hy
   exact Env.not_anchorPathInv hhl hh hα₀ hnp hinv
 
@@ -130,6 +138,7 @@ theorem Env.anchorPath_classify (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh :
     in the context `kill(Γ^Ω, ζ)` of the field typing of a folded value with anchor `ζ` is dead
     there. -/
 theorem Env.anchorPath_dead (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     {ζ β : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.kill γs.toFinset) β)
     (hle : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β (some α₀)) :
@@ -146,11 +155,12 @@ theorem Env.anchorPath_dead (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : Hid
         cases ζ with
         | none => exact hle
         | some z => exact BC.LftLe.killSet_live_inv hle hlive
-      exact Env.anchorPath_not_le hhl hh hα₀ hnp hβ hle'
+      exact Env.anchorPath_not_le hhl hh hup_disj hα₀ hnp hβ hle'
 
 /-- The anchor-path lemma along `β ≤ α ≤ α₀`: the field type gives `β ≤ α` in `kill(Γ^Ω, ζ)`,
     the well-formedness of the borrow gives `α ≤ α₀` in `Γ^Ω`. -/
 theorem Env.anchorPath_dead_of_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ γs ∨ α₀ ∈ Ω.hidden) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     {ζ β α : Option Lifetime} (hβ : BC.LftLiveOpt (Γ.kill γs.toFinset) β)
     (hβα : BC.LftLe ((Env.hctx (hideBase Γ γs) Ω).killOpt ζ) β α)
@@ -160,7 +170,7 @@ theorem Env.anchorPath_dead_of_le (hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live) (hh
     cases ζ with
     | none => exact hαα₀
     | some z => exact BC.LftLe.killSet_mono {z} hαα₀
-  exact Env.anchorPath_dead hhl hh hα₀ hnp hβ (.trans hβα hαα₀')
+  exact Env.anchorPath_dead hhl hh hup_disj hα₀ hnp hβ (.trans hβα hαα₀')
 
 /-- A frozen lifetime is live in `kill(Γ, γ⃗)` (the lifetimes of the visible headers of the outer
     frames are frozen in the callee, where `hval`, about the current frame, says nothing). -/
@@ -171,6 +181,7 @@ theorem HideCtx.mem_kill_live_of_frozen (hh : HideCtx Γ γs) {a : Lifetime}
 /-- **The anchor-path lemma at the residue of the pass** (`fold_pass_residual`'s hypotheses):
     `hinv` gives that the hidden lifetimes are not live, `hAh`/`hA` that `α₀ ∈ γ⃗ ∪ hidden(Ω)`. -/
 theorem Env.foldPass_anchorPath_dead {D : BC.DeclCtx} {Δ : TyVarCtx} (hh : HideCtx Γ γs)
+    (hup_disj : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
     (hinv : Env.SimInvariant D Δ (hideBase Γ γs) [] Ω) {A : Lifetime → Prop}
     (hAh : ∀ a, A a → a ∈ γs ∨ a ∈ Ω.hidden) {α₀ : Lifetime} (hA : A α₀)
     (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
@@ -182,7 +193,7 @@ theorem Env.foldPass_anchorPath_dead {D : BC.DeclCtx} {Δ : TyVarCtx} (hh : Hide
   have hhw : Env.HiddenWf (hideBase Γ γs) Ω := hcons ▸ hinv.hiddenWf
   have hhl : ∀ a ∈ Ω.hidden, a ∉ Γ.live := fun a ha hl =>
     hhw.not_live a ha (hh.base_live.mpr hl)
-  exact Env.anchorPath_dead_of_le hhl hh (hAh α₀ hA) hnp hβ hβα hαα₀
+  exact Env.anchorPath_dead_of_le hhl hh hup_disj (hAh α₀ hA) hnp hβ hβα hαα₀
 
 end
 

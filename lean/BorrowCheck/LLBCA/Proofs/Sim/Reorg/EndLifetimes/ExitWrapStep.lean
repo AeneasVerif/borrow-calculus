@@ -279,7 +279,10 @@ theorem Env.FrozenKillStepsHeld2.botWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     obtain ⟨-, -, rfl⟩ := hw
     exact Env.curFrame_bindings_length_update _ _ _
-  refine hf.keptOn hhid hanc hlen (fun q ℓ α₀ α τ0 τp w w₀ hr₁ hr₀ => ?_) hfr
+  have hU : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
+  refine hf.keptOn hhid hanc hlen (fun q ℓ α₀ α τ0 τp w w₀ hr₁ hr₀ => ?_) hfr hU
   refine Env.posKept_of_write hw q fun e S hq => ?_
   subst hq
   obtain ⟨d₁, hd₁, hrd₁⟩ := EnvRead.split hr₁

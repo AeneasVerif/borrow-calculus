@@ -1046,11 +1046,11 @@ theorem Env.FrozenKillStepsHeld2.consAnon_stack {Δ : TyVarCtx} {Γ : LftCtx}
       · exact .inl (hifnh hl)
       · exact .inr (.inl (hifnhh hl))
       · exact .inr (.inr ⟨(hHf _).mp hh, hrev hc hl⟩)
-  · intro π' ℓ α₀ α τ_p_0 τ_p w' hr hnv ho hh
+  · intro π' ℓ α₀ α τ_p_0 τ_p w' hr hnv ho hh hαh
     obtain ⟨σs, hc, hs⟩ := hback hr hnmb
     obtain ⟨hv, hoc⟩ := hcorr hc
     exact ⟨σs, w', hs, rfl, fun hvis => hnv (hv.mpr hvis), hoc.mp ho,
-      fun hm => hh ((hHf _).mpr hm)⟩
+      fun hm => hh ((hHf _).mpr hm), fun hm => hαh ((hHf _).mpr hm)⟩
 
 theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val} (ν : SymbolicId → SymbolicId)
@@ -1067,6 +1067,9 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
   have hf2S := hinv.fks2
   have hkS := hinv.kitH
   have hhhS := hinv.hiddenWfHeld
+  have hupWfS := hinv.upWf
+  have hpin2VS := hinv.curHiddenPinned2V
+  have hhpin2VS := hinv.heldHiddenPinned2V
   have hksT : Env.SimKitKS D Δ Γ (.lit none ⟨false, lv⟩ :: held) Ω :=
     Env.SimKitKS.pushPlain_kst hinv rfl
   /- The stored landing clauses (round m98I): the push keeps the frames below the current one. -/
@@ -1101,7 +1104,14 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
       BC.Literal.Val.toType, BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hlo := hloT) (hplo := hploT) (hhh := hhhT)
-    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT) ⟨⟨?_, fun hm hb => by
+    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT)
+    (hpin2V := hpin2VS.consAnon rfl)
+    (hhpin2V := hhpin2VS.cons_of_noMutBorrow
+      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+      (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+      (fun P ℓ α₀ a τ₀ τ w hr => Read.no_mutBorrow_of_leaf
+        (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ h => by cases h) P ℓ α₀ (some a) τ₀ τ w hr)) ⟨⟨?_, fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨false, lv⟩ :: held) Ω =
           Env.consAnon (.lit none ⟨false, lv⟩) (Env.consAnonList held Ω) from rfl,
         Env.hctx_consAnon_of_hidden_nil (by simp [Value.hidden])]
@@ -1117,7 +1127,8 @@ theorem opLit_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List V
     hac.consAnon rfl trivial, hp2S.consAnonList_cons rfl,
     haaS.consAnonList_cons (Value.anchorList_eq_nil_of_hidden rfl),
     Env.FrozenKillSteps2W.ofReal (hf2S.consAnon_of_noMutBorrow rfl
-      fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl)⟩
+      fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl),
+    hupWfS.consAnon_of_hidden_nil rfl⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩)
   · exact Env.ClosedCycles.consAnon (w := .lit none ⟨false, lv⟩) hclosed Value.ClosedCycles.lit
@@ -1145,6 +1156,9 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
   have hf2S := hinv.fks2
   have hkS := hinv.kitH
   have hhhS := hinv.hiddenWfHeld
+  have hupWfS := hinv.upWf
+  have hpin2VS := hinv.curHiddenPinned2V
+  have hhpin2VS := hinv.heldHiddenPinned2V
   have hksT : Env.SimKitKS D Δ Γ (.lit none ⟨true, lv⟩ :: held) Ω :=
     Env.SimKitKS.pushPlain_kst hinv rfl
   /- The stored landing clauses (round m98I): the push keeps the frames below the current one. -/
@@ -1179,7 +1193,14 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Ty.substSymbolicIds])⟩
   refine Env.SimInvariant.PreFlip.toSimHO_m90I (hvf := hvfS.consAnon (by simp [Call.varPayloads]))
     (hkh := hkT) (hlo := hloT) (hplo := hploT) (hhh := hhhT)
-    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT) ?_
+    (hks := hksT) (hfva := hfvaT) (hou := houT) (hnf := hnfT) (hrb := hrbT) (hmb := hmbT)
+    (hpin2V := hpin2VS.consAnon rfl)
+    (hhpin2V := hhpin2VS.cons_of_noMutBorrow
+      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, Value.hidden])
+      (fun p => by simp [Env.consAnonList, Env.anchors_consAnon, Value.anchorList, Value.folds])
+      (fun P ℓ α₀ a τ₀ τ w hr => Read.no_mutBorrow_of_leaf
+        (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ h => by cases h) P ℓ α₀ (some a) τ₀ τ w hr)) ?_
   exact ⟨⟨by simpa [Env.consAnonList] using
     wf_consAnon_scalar hwf (Or.inl ⟨_, rfl⟩), fun hm hb => by
       rw [show Env.consAnonList (Value.lit none ⟨true, lv⟩ :: held) Ω =
@@ -1198,7 +1219,8 @@ theorem opLiteralValue_sim_held_of_namespace {Δ : TyVarCtx} {Γ : LftCtx}
     hac.consAnon rfl trivial, hp2S.consAnonList_cons rfl,
     haaS.consAnonList_cons (Value.anchorList_eq_nil_of_hidden rfl),
     Env.FrozenKillSteps2W.ofReal (hf2S.consAnon_of_noMutBorrow rfl
-      fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl)⟩
+      fun hr => Value.NoMutOrCyclicBorrow.lit hr rfl),
+    hupWfS.consAnon_of_hidden_nil rfl⟩
 
 theorem opLiteralValue_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : BC.Literal.Val}
@@ -1353,7 +1375,11 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
     (Env.lt_curFrame_length_of_findVarPos (Place.findVarPos_of_closed hpl hclosed)) (fun α₀ => Env.chain_congr_perm hhidMoveIff hAm α₀)
     hhead (.inr fun S ℓ α₀ τ_p_0 τ_p w => Read.no_mutBorrow_of_leaf (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
       (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ none τ_p_0 τ_p w)
-  have hE2 := Env.DeadFormsOuter.of_perm_w2 hdoS hhidMoveIff hAm hcorr
+  have hUmove : (Env.consAnonList (v :: held) Ω').upConstraints =
+      (Env.consAnonList held Ω).upConstraints := by
+    cases hwl with
+    | base _ _ hE => simp [hE]
+  have hE2 := Env.DeadFormsOuter.of_perm_w2 hdoS hhidMoveIff hAm hcorr hUmove
   have hoFm :
       (Env.consAnonList (v :: held) Ω').outFrames = (Env.consAnonList held Ω).outFrames := by
     rw [Env.outFrames_consAnonList (v :: held) Ω', ← Env.outFrames_consAnonList held Ω']
@@ -1363,16 +1389,17 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
         exact Env.outFrames_update_of_lt_cur_kst _ _ _
           (Env.lt_curFrame_length_of_findVarPos (Place.findVarPos_of_closed hpl hclosed))
   have hksT : Env.SimKitKS D Δ Γ (v :: held) Ω' :=
-    Env.SimKitKS.of_outFramesB hinv₀ (congrArg Env.bindings hoFm) hhidMoveIff hAm
+    Env.SimKitKS.of_outFramesB hinv₀ (congrArg Env.bindings hoFm) hhidMoveIff hAm (by simpa using hUmove)
   /- F‴ₕ (round m208A): the place's value is pushed as the held head, the place overwritten by a
      `⊥` leaf (`Env.fksCorr_envWriteHead_m208A`). -/
   have hfvaT : Env.FksViewHidUnprot_m112D D Δ Γ (Env.consAnonList (v :: held) Ω') :=
-    hinv₀.fksViewHidUnprot.of_corr_m208A hinv₀.hiddenPinned hhidMoveIff hAm
+    hinv₀.fksViewHidUnprot.of_corr_m208A hinv₀.hiddenPinned hinv₀.hiddenWf hhidMoveIff hAm
       (Env.fksCorr_envWriteHead_m208A (E := Env.consAnonList held Ω) (o := 0) (h' := v)
         (fun _ => rfl) hwl hvisπ (fun α₀ => Env.chain_congr_perm hhidMoveIff hAm α₀) (.inl hhead)
         (.inr fun S ℓ α₀ a τ_p_0 τ_p w h => absurd h (Read.no_mutBorrow_of_leaf
           (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
           (fun _ _ _ _ _ _ h => by cases h) S ℓ α₀ (some a) τ_p_0 τ_p w)))
+      hUmove
   /- **Old-clause twin** (round m98I; plan item C of `reports/bc3-wC-m79.md`): the old landing kits
      (`loans_landed`, `promise_landed` with their held clauses) transported from the source to the
      target, as an explicit hypothesis → conclusion transport (no bridge), for the call-argument path
@@ -1481,6 +1508,18 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
       (hks := hksT) (hlo := hloT) (hplo := hploT) (hfva := hfvaT) (hou := houT)
       (hnf := hnfT)
       (hrb := hrbT) (hmb := hmbT)
+      (hpin2V := hinv₀.curHiddenPinned2V.writePush hwl
+        (Read.no_mutBorrow_of_leaf
+          (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+          (fun _ _ _ _ _ _ h => by cases h))
+        hhidMoveIff hAm)
+      (hhpin2V := hinv₀.heldHiddenPinned2V.cons hhidMoveIff hAm
+        (Env.pinned2VIn_moveOut hinv₀.curHiddenPinned2V (place_envRead hpl) hvisπ
+          (Nat.not_le_of_lt (Env.lt_curFrame_length_of_findVarPos
+            (Place.findVarPos_of_closed hpl hclosed)))
+          (fun x root hb => UnfoldedClean.of_wellFormed hwf.declsWf
+            (hwf.bindingsWf _ (List.mem_of_getElem? hb)))
+          hhidMoveIff hAm))
       (hkh := ⟨hkT.pmbAnchorsHidden, hkT.phiFoldExists, .of_deadFormsOuter hE2⟩)
       (hhh := hhhS.push (fun a ha => (hhidMoveIff a).mp ha)
         (Env.heldHiddenFree_of_contract hhw hacc₀ (hto ▸ subset_rfl))) ⟨⟨hwfT,
@@ -1510,7 +1549,32 @@ theorem opMove_sim_held2_of_namespace {Δ : TyVarCtx} {Γ : LftCtx} {held : List
         hhidMoveIff,
       hp2T,
       haaS.of_subset fun p hp => (Env.anchors_movePlace (place_envRead hpl) hwl rfl p).mp hp,
-      Env.FrozenKillSteps2W.ofReal (hf2S.move (place_envRead hpl) hwl hvisπ hpin)⟩
+      Env.FrozenKillSteps2W.ofReal (hf2S.move (place_envRead hpl) hwl hvisπ hpin),
+      hinv₀.upWf.congr hUmove.subset (fun a ha => (hhidMoveIff a).mpr ha)
+        (fun p hp => (hAm p).mp hp) (fun x w hb β hβ => by
+          rw [Env.consAnonList_cons, Env.bindings_consAnon, List.mem_cons] at hb
+          rcases hb with hne | hb
+          · cases hne
+          · cases hwl with
+            | @base v₀ v₁' hlk hW hΩ =>
+                rw [hΩ] at hb
+                cases hgb : (Env.consAnonList held Ω).bindings[held.length + i_l]? with
+                | none =>
+                    simp only [Env.lookup, hgb] at hlk
+                    cases hlk
+                | some q =>
+                    cases q with
+                    | mk b₁ v₁ =>
+                        rw [Env.bindings_update _ _ _ hgb] at hb
+                        rcases List.mem_or_eq_of_mem_set hb with hm | hq
+                        · exact ⟨x, w, hm, hβ⟩
+                        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hq
+                          have hv₁ : v₁ = v₀ := by
+                            simp only [Env.lookup, hgb, Option.map_some] at hlk
+                            exact Option.some.inj hlk
+                          rcases Finset.mem_union.mp (hW.toBC_lifetimes_subset hβ) with h1 | h2
+                          · exact ⟨x, v₁, List.mem_of_getElem? hgb, hv₁ ▸ h1⟩
+                          · simp [Value.toBC, BC.Ty.lifetimes] at h2)⟩
     exact Env.ClosedCycles.movePlace hclosed hpl hwl
       (Value.ClosedCycles.bot (by simp))
   · change Ω'.toBC.substSymbolicIds ν = Ω_r'
@@ -4412,9 +4476,8 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
             hwt.deadShrBorrow_lifetime_eq_none hal
           subst hnone
           exact (LftCtxWellFormed.not_le_none
-            (BC.LftValidV_free.mp halτ.unfoldStep.1)
-            (BC.LftLe.hctx_reflect hhid hge (BC.LftValidV_free.mp halτ.unfoldStep.1)
-              (fun _ h => by cases h))).elim
+            ((Env.hctx_live_mem_iff Γ Ω _).mpr (.inl (BC.LftValidV_free.mp halτ.unfoldStep.1)))
+            hge).elim
       | symbolic hsource | ifThenElse hsource => cases hsource
       | lit hsource htarget => simp at hsource
       | tuple hsource htarget hlen hcomponents => simp at hsource
@@ -5593,6 +5656,13 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
       rw [hcopy.hidden_nil] at ha
       cases ha)
     (hmb := hinv₀.outerMbSyn.consAnon_m367B)
+    (hpin2V := hinv₀.curHiddenPinned2V.consAnon hcopy.hidden_nil)
+    (hhpin2V := hinv₀.heldHiddenPinned2V.cons_of_noMutBorrow
+      (fun a => by simp [Env.consAnonList, Env.hidden_consAnon, hcopy.hidden_nil])
+      (fun p => by
+        simp [Env.consAnonList, Env.anchors_consAnon,
+          Value.anchorList_eq_nil_of_hidden hcopy.hidden_nil])
+      (fun _ _ _ _ _ _ _ hr => hcopy.noMutOrCyclicBorrow hr rfl))
     (hlo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).1)
     (hplo := (hinv₀.outerPushPlain_m98I hcopy.hidden_nil).2)
     (hhh := hhhS.push (fun a ha => by
@@ -5619,7 +5689,8 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     hp2S.consAnonList_cons hcopy.hidden_nil,
     haaS.consAnonList_cons (Value.anchorList_eq_nil_of_hidden hcopy.hidden_nil),
     Env.FrozenKillSteps2W.ofReal (hf2S.consAnon_of_noMutBorrow hcopy.hidden_nil
-      fun hr => hcopy.noMutOrCyclicBorrow hr rfl)⟩
+      fun hr => hcopy.noMutOrCyclicBorrow hr rfl),
+    hinv₀.upWf.consAnon_of_hidden_nil hcopy.hidden_nil⟩
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     hcopy.closedCycles
 
@@ -5902,7 +5973,7 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
             (fun _ _ _ _ _ _ h => by cases h) (fun a => hp.mem_iff) hAT
         /- F‴ₕ (round m208A): the stack collapse keeps its subjects (`Env.fksCorr_stack_m208A`). -/
         have hfvaT := Env.FksViewHidUnprot_m112D.stack_m208A hinvF₀.fksViewHidUnprot
-          hinvF₀.hiddenPinned (consAnonList_append _ _ _) (fun e c hc => by
+          hinvF₀.hiddenPinned hinvF₀.hiddenWf (consAnonList_append _ _ _) (fun e c hc => by
               cases e with
               | field i =>
                   simp only [Value.childAt] at hc
@@ -5930,6 +6001,14 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
             | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he)
           (hmb := hinvF₀.outerMbSyn.of_outFramesIff_m367B
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
+            (fun a => hp.mem_iff) hAT)
+          (hpin2V := hinvF₀.curHiddenPinned2V.consAnonList_swap (fun a => hp.mem_iff) hAT)
+          (hhpin2V := hinvF₀.heldHiddenPinned2V.pack
+            (fun _ _ _ _ _ _ h => by cases h)
+            (fun e c hc => by
+              cases e with
+              | field _ => simp only [Value.childAt] at hc; exact List.mem_of_getElem? hc
+              | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc)
             (fun a => hp.mem_iff) hAT)
           (hks := Env.SimKitKS.of_outFramesB hinvF₀
             (by
@@ -5981,7 +6060,16 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
             simp only [Env.anchors_consAnonList, List.flatMap_cons, Value.anchorList_tuple,
               List.flatMap_append, List.mem_append, List.mem_flatMap, List.mem_reverse] at hq ⊢
             tauto,
-          Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.consAnon_stack (.inl rfl) hf2F)⟩
+          Env.FrozenKillSteps2W.ofReal (Env.FrozenKillStepsHeld2.consAnon_stack (.inl rfl) hf2F),
+          hinvF₀.upWf.congr (by simp) (fun a ha => hp.mem_iff.mpr ha) (fun p hp' => (hAT p).mp hp')
+            (fun x w hb _ hβ => by
+              rw [Env.bindings_consAnonList, List.mem_append] at hb
+              rcases hb with hleft | hright
+              · obtain ⟨u, _, hu⟩ := List.mem_map.mp hleft
+                cases hu
+              · exact ⟨x, w, by
+                  rw [Env.bindings_consAnonList]
+                  exact List.mem_append_right _ hright, hβ⟩)⟩
         · simpa [Env.consAnonList] using hwfTuple
         · exact hclosedTuple
         · exact Env.BorrowDepAcyclic.tuple_of_stack
@@ -6261,7 +6349,7 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
             (fun _ _ _ _ _ _ h => by cases h) (fun a => hp.mem_iff) hAT
         /- F‴ₕ (round m208A): the stack collapse keeps its subjects (`Env.fksCorr_stack_m208A`). -/
         have hfvaT := Env.FksViewHidUnprot_m112D.stack_m208A hinvF₀.fksViewHidUnprot
-          hinvF₀.hiddenPinned (consAnonList_append _ _ _) (fun e c hc => by
+          hinvF₀.hiddenPinned hinvF₀.hiddenWf (consAnonList_append _ _ _) (fun e c hc => by
               cases e with
               | field i =>
                   simp only [Value.childAt] at hc
@@ -6289,6 +6377,14 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
             | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he)
           (hmb := hinvF₀.outerMbSyn.of_outFramesIff_m367B
             (by rw [Env.outFrames_consAnonList, Env.outFrames_consAnonList]) subset_rfl
+            (fun a => hp.mem_iff) hAT)
+          (hpin2V := hinvF₀.curHiddenPinned2V.consAnonList_swap (fun a => hp.mem_iff) hAT)
+          (hhpin2V := hinvF₀.heldHiddenPinned2V.pack
+            (fun _ _ _ _ _ _ h => by cases h)
+            (fun e c hc => by
+              cases e with
+              | field _ => simp only [Value.childAt] at hc; exact List.mem_of_getElem? hc
+              | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc)
             (fun a => hp.mem_iff) hAT)
           (hks := Env.SimKitKS.of_outFramesB hinvF₀ (by
             rw [Env.outFrames_consAnonList
@@ -6350,7 +6446,16 @@ theorem operand_sim_held_realization_of_namespaceH_m106I
               List.flatMap_append, List.mem_append, List.mem_flatMap, List.mem_reverse] at hq ⊢
             tauto,
           Env.FrozenKillSteps2W.ofReal
-            (Env.FrozenKillStepsHeld2.consAnon_stack (.inr ⟨_, _, _, rfl⟩) hf2F)⟩
+            (Env.FrozenKillStepsHeld2.consAnon_stack (.inr ⟨_, _, _, rfl⟩) hf2F),
+          hinvF₀.upWf.congr (by simp) (fun a ha => hp.mem_iff.mpr ha) (fun p hp' => (hAT p).mp hp')
+            (fun x w hb _ hβ => by
+              rw [Env.bindings_consAnonList, List.mem_append] at hb
+              rcases hb with hleft | hright
+              · obtain ⟨u, _, hu⟩ := List.mem_map.mp hleft
+                cases hu
+              · exact ⟨x, w, by
+                  rw [Env.bindings_consAnonList]
+                  exact List.mem_append_right _ hright, hβ⟩)⟩
         · simpa [Env.consAnonList] using hwfCons
         · exact hclosedAdt
         · exact Env.BorrowDepAcyclic.cons_of_stack

@@ -47,7 +47,8 @@ theorem Env.SimInvariant.outerSubtypeWalk_v2 {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hres3 : ∀ (π' : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w' : Value),
       EnvRead (Ω.update i out) π' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') →
       ¬ (Ω.update i out).VisiblePath π' → (Ω.update i out).OutsideCurFrame π' →
-      α₀ ∉ (Ω.update i out).hidden.toFinset → (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
+      α₀ ∉ (Ω.update i out).hidden.toFinset → a ∉ (Ω.update i out).hidden.toFinset →
+      (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
       Env.RetargetResidual D Δ Γ Ω (Ω.update i out) π' ⟨ℓ, α₀, some a, τ_p_0, τ_p, w'.toBC⟩ →
       HasType D Δ ((Env.hctx Γ (Ω.update i out)).killOpt (some a)) ∅ w' τ_p)
     (hR : Env.RetargetRevealLive D Δ Γ (Ω.update i out)) (hac : root.ACKept out) :

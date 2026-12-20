@@ -970,7 +970,7 @@ theorem Env.update_update_same (Ω : Env) (i : Nat) (v w : Value) :
             cases i with
             | zero => rfl
             | succ i => exact congrArg (EnvElem.binding b old :: ·) (ih i)
-  exact congrArg Env.mk (h Ω.elems i)
+  exact congrArg (fun es => Env.mk es Ω.upConstraints) (h Ω.elems i)
 
 /-- The view of a cyclic mutable loan replacing a mutable loan is below the loan's. -/
 theorem cml_toBC_le {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {vis : Bool} {ℓ : LoanId}

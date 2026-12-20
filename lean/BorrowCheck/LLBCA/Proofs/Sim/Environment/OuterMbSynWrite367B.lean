@@ -27,14 +27,17 @@ theorem Env.OuterMbSyn_m353I.update_m367B {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (h : Env.OuterMbSyn_m353I Γ Ω) (hget : Ω.bindings[i]? = some (b, root))
     (hm : Read root W u) (hw : Write root W x out)
     (hx : Ω.curFrame.bindings.length ≤ i → ∀ Y ℓ α₀ α τ_p_0 τ_p w,
-      Read x Y (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∉ Γ.frozen →
-      α₀ ∉ Env.frz Γ (Ω.update i out) →
-      ¬ out.FoldedSpineAlong (W ++ Y) ∨
-        out.InsideFoldedHidingChainAlong (Ω.update i out) (W ++ Y) α₀)
+      Read x Y (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (α₀ ∉ Γ.frozen → α₀ ∉ Env.frz Γ (Ω.update i out) →
+        ¬ out.FoldedSpineAlong (W ++ Y) ∨
+          out.InsideFoldedHidingChainAlong (Ω.update i out) (W ++ Y) α₀) ∧
+      (∀ a, α = some a → a ∉ Γ.frozen → a ∉ Env.frz Γ (Ω.update i out) →
+        ¬ out.FoldedSpineAlong (W ++ Y) ∨
+          out.InsideFoldedHidingChainAlong (Ω.update i out) (W ++ Y) a))
     (hfz : Env.frz Γ Ω ⊆ Env.frz Γ (Ω.update i out))
     (hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a) :
     Env.OuterMbSyn_m353I Γ (Ω.update i out) := by
-  intro j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr hf hfrz
+  intro j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr
   rw [Env.curFrame_bindings_length_update] at hj
   rw [Env.bindings_update Ω i out hget] at hb
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
@@ -46,13 +49,17 @@ theorem Env.OuterMbSyn_m353I.update_m367B {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     · obtain ⟨Y, rfl⟩ := hWP
       obtain ⟨n, hrn, hn⟩ := Read.split hr
       obtain rfl := Read.det hrn hw.readback
-      exact hx hj Y ℓ α₀ α τ_p_0 τ_p w hn hf hfrz
+      exact hx hj Y ℓ α₀ α τ_p_0 τ_p w hn
     · obtain ⟨w₀, hr₀⟩ := Write.mutBorrow_back_m248B hw hm hr hWP
-      exact Value.synMb_of_chain_m367B (Value.synLanded_write_m354A hw hm hWP
-        (h j x' root P ℓ α₀ α τ_p_0 τ_p w₀ hj hget hr₀ hf (fun hm' => hfrz (hfz hm')))) hC
+      have h' := h j x' root P ℓ α₀ α τ_p_0 τ_p w₀ hj hget hr₀
+      exact ⟨fun hf hfrz => Value.synMb_of_chain_m367B
+          (Value.synLanded_write_m354A hw hm hWP (h'.1 hf (fun hm' => hfrz (hfz hm')))) hC,
+        fun a ha hf hfrz => Value.synMb_of_chain_m367B
+          (Value.synLanded_write_m354A hw hm hWP (h'.2 a ha hf (fun hm' => hfrz (hfz hm')))) hC⟩
   · rw [List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact Value.synMb_of_chain_m367B
-      (h j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr hf (fun hm' => hfrz (hfz hm'))) hC
+    have h' := h j x' r P ℓ α₀ α τ_p_0 τ_p w hj hb hr
+    exact ⟨fun hf hfrz => Value.synMb_of_chain_m367B (h'.1 hf (fun hm' => hfrz (hfz hm'))) hC,
+      fun a ha hf hfrz => Value.synMb_of_chain_m367B (h'.2 a ha hf (fun hm' => hfrz (hfz hm'))) hC⟩
 
 /-- **`outer_mb_syn` across the write of a leaf at a binding of any frame** (twin of
     `Env.OuterNFSyn_m349I.leaf_m354A`): a node no folded spine leaves and which is no mutable
@@ -66,11 +73,13 @@ theorem Env.OuterMbSyn_m353I.leaf_m367B {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hfz : Env.frz Γ Ω ⊆ Env.frz Γ (Ω.update i out))
     (hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a) :
     Env.OuterMbSyn_m353I Γ (Ω.update i out) := by
-  refine h.update_m367B hget hm hw (fun _ Y ℓ α₀ α τ_p_0 τ_p w hr _ _ => ?_) hfz hC
+  refine h.update_m367B hget hm hw (fun _ Y ℓ α₀ α τ_p_0 τ_p w hr => ?_) hfz hC
   cases Y with
   | nil => exact absurd (Read.det (.base rfl rfl) hr) (hxM ℓ α₀ α τ_p_0 τ_p w)
   | cons e T =>
-      exact .inl fun hs => hxS e T ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
+      have hns : ¬ out.FoldedSpineAlong (W ++ e :: T) := fun hs =>
+        hxS e T ((Value.FoldedSpineAlong.append_iff_tuD hw.readback).mp hs).2
+      exact ⟨fun _ _ => .inl hns, fun _ _ _ _ => .inl hns⟩
 
 /-- **`outer_mb_syn` across a `⊥`-wrap** (the write of `⊥(some c)` at a binding of any frame): no
     folded spine enters `⊥`. -/

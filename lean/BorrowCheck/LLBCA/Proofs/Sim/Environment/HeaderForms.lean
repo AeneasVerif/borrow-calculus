@@ -64,10 +64,11 @@ theorem Env.hCP_lift_killSet {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {
 open Classical in
 /-- The killed context's hidden extension is above the hidden extension (`hidden_wf`). -/
 theorem Env.hctx_le_hctx_killSet {Γ : LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    (Alpha : Finset Lifetime) :
+    (Alpha : Finset Lifetime)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ (Γ.kill Alpha).live) :
     BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
   Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-    (fun z hz hl => hhw.not_live z hz (Finset.mem_filter.mp hl).1)
+    (fun z hz hl => hhw.not_live z hz (Finset.mem_filter.mp hl).1) hup_live
 
 /-- `Env.headerTypingB'` (with the Dead-Right outcome, the kill-step form) for a well-formed
     environment. -/
@@ -164,9 +165,10 @@ theorem Env.headerForm_killSet {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {�
     (hh : Ω.BCHeaderAt D π_b β P C)
     (hdead : BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) α)
     (hC : C.HiddenFree Ω) (hP : P.HiddenFree Ω)
-    (hCP : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ C P) :
+    (hCP : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ C P)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∈ (Γ.kill Alpha).live) :
     HasType D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ w τ_p :=
-  Env.headerForm hwf hr hh (Env.hctx_le_hctx_killSet hhw Alpha) hdead
+  Env.headerForm hwf hr hh (Env.hctx_le_hctx_killSet hhw Alpha hup_live) hdead
     (Env.hCP_lift_killSet hhw hC hP hCP)
 
 end BorrowCheck.LLBCA

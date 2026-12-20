@@ -40,18 +40,25 @@ def Value.isMb_m402A : Value → Bool
   | .mutBorrow .. => true
   | _ => false
 
-/-- Proof-only (round m402A): **`x` has no more subjects at its root than `u`** (of either
-    clause). -/
+/-- Proof-only (round m402A): **`x` has no more subjects at its root than `u`** (of landing,
+    reserved-borrow, mutable-borrow initial, or mutable-borrow view kinds). -/
 def Value.SameHead_m402A (x u : Value) : Prop :=
-  (∀ a, x.SubjA_m402A [] a → u.SubjA_m402A [] a) ∧ (∀ a, x.MbAt_m402A [] a → u.MbAt_m402A [] a)
+  (∀ a, x.LandSubjectAt [] a → u.LandSubjectAt [] a) ∧
+    (∀ a, x.RbNeAt_m402A [] a → u.RbNeAt_m402A [] a) ∧
+    (∀ a, x.MbAt_m402A [] a → u.MbAt_m402A [] a) ∧
+    (∀ a, x.MbViewAt_m625A [] a → u.MbViewAt_m625A [] a)
 
 /-- A node that is neither a subject node nor a mutable borrow has no subject at its root. -/
 theorem Value.SameHead_m402A.of_none {x : Value} (u : Value) (hx : x.isSubjA_m402A = false)
     (hm : x.isMb_m402A = false) : Value.SameHead_m402A x u := by
-  refine ⟨fun a h => absurd h (Value.noSubjA_of_m402A hx a), fun a h => ?_⟩
-  obtain ⟨_, _, _, _, _, hr⟩ := h
-  obtain rfl := (Read.det hr (.base rfl rfl)).symm
-  simp [Value.isMb_m402A] at hm
+  refine ⟨fun a h => absurd (.inl h) (Value.noSubjA_of_m402A hx a),
+    fun a h => absurd (.inr h) (Value.noSubjA_of_m402A hx a), fun a h => ?_, fun a h => ?_⟩
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    obtain rfl := (Read.det hr (.base rfl rfl)).symm
+    simp [Value.isMb_m402A] at hm
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    obtain rfl := (Read.det hr (.base rfl rfl)).symm
+    simp [Value.isMb_m402A] at hm
 
 /-- Proof-only (round m402A): **the node facts of a subject kind** used by the End run. -/
 structure Env.SubjNode_m402A (S : Value → PathElems → Lifetime → Prop) : Prop where
@@ -60,10 +67,20 @@ structure Env.SubjNode_m402A (S : Value → PathElems → Lifetime → Prop) : P
     ¬ S x [] a
   head : ∀ {x u : Value} {a : Lifetime}, Value.SameHead_m402A x u → S x [] a → S u [] a
 
+theorem Env.subjNodeLand_m402A : Env.SubjNode_m402A Value.LandSubjectAt where
+  kit := Env.subjKitLand_m402A
+  none hx _ h := Value.noSubjA_of_m402A hx _ (.inl h)
+  head h := h.1 _
+
+theorem Env.subjNodeRb_m402A : Env.SubjNode_m402A Value.RbNeAt_m402A where
+  kit := Env.subjKitRb_m402A
+  none hx _ h := Value.noSubjA_of_m402A hx _ (.inr h)
+  head h := h.2.1 _
+
 theorem Env.subjNodeA_m402A : Env.SubjNode_m402A Value.SubjA_m402A where
   kit := Env.subjKitA_m402A
   none hx _ := Value.noSubjA_of_m402A hx _
-  head h := h.1 _
+  head h := fun hs => hs.imp (h.1 _) (h.2.1 _)
 
 theorem Env.subjNodeMb_m402A : Env.SubjNode_m402A Value.MbAt_m402A where
   kit := Env.subjKitMb_m402A
@@ -71,7 +88,16 @@ theorem Env.subjNodeMb_m402A : Env.SubjNode_m402A Value.MbAt_m402A where
     obtain ⟨_, _, _, _, _, hr⟩ := h
     obtain rfl := (Read.det hr (.base rfl rfl)).symm
     simp [Value.isMb_m402A] at hm
-  head h := h.2 _
+  head h := h.2.2.1 _
+
+/-- The node facts of `Value.MbViewAt_m625A` (the view twin of `Env.subjNodeMb_m402A`). -/
+theorem Env.subjNodeMbView_m625A : Env.SubjNode_m402A Value.MbViewAt_m625A where
+  kit := Env.subjKitMbView_m625A
+  none _ hm h := by
+    obtain ⟨_, _, _, _, _, hr⟩ := h
+    obtain rfl := (Read.det hr (.base rfl rfl)).symm
+    simp [Value.isMb_m402A] at hm
+  head h := h.2.2.2 _
 
 /-! ### The soft slots and the run fact -/
 
@@ -85,7 +111,8 @@ def Env.SoftP_m402A (dy : Lifetime → Prop) (Ω : Env) : Prop :=
 /-- Proof-only (round m402A): **the run fact**: `outer_nf_syn`'s run form at the End's own context
     and the soft-slot companion. -/
 def Env.RunP_m402A (dy : Lifetime → Prop) (Γ : BC.LftCtx) (E Ω : Env) : Prop :=
-  Env.SynRunG_m402A Ω.curFrame.bindings.length Value.SubjA_m402A (· ∉ Γ.frozen) dy E Ω ∧
+  Env.SynRunG_m402A Ω.curFrame.bindings.length Value.SubjA_m402A
+    (fun a => a ∉ Γ.frozen ∧ a ∉ Env.frz Γ E) dy E Ω ∧
     Env.SoftP_m402A dy Ω
 
 /-- Proof-only (round m402A): **the slot at `π` is free** (when it is a named binding outside the
@@ -121,7 +148,10 @@ theorem Env.RunP_m402A.slotAt {dy : Lifetime → Prop} {Γ : BC.LftCtx} {E Ω : 
       have hl' : Ω.lookup π.pos = some root := by simp [Env.lookup, hb]
       rw [hl'] at hl
       cases hl
-      rcases h.1 π.pos x root π.projs a hi hb (Value.SubjA_m402A.of_read hrd hu) hf with h1 | h2
+      have hnfz : a ∉ Env.frz Γ E := fun hm =>
+        hhE (List.mem_toFinset.mp (Env.frz_subset_hidden Γ E hm))
+      rcases h.1 π.pos x root π.projs a hi hb (Value.SubjA_m402A.of_read hrd hu) ⟨hf, hnfz⟩ with
+        h1 | h2
       · exact h1
       · exact ((h2.hiddenIn_m360A hb).elim hh hhE).elim
 
@@ -353,27 +383,31 @@ theorem Env.SoftP_m402A.envSame {dy : Lifetime → Prop} {Ω Ω' : Env} {π : Pa
 
 /-! ### Node-head facts of the End's rewrites -/
 
-/-- A mutable borrow rewritten with the same initial lifetime. -/
-theorem Value.SameHead_m402A.mb {ℓ ℓ' : LoanId} {α₀ : Lifetime} {α α' : Option Lifetime}
+/-- A mutable borrow whose view is reset to `none`, keeping its initial lifetime. -/
+theorem Value.SameHead_m402A.mb {ℓ ℓ' : LoanId} {α₀ : Lifetime} {α' : Option Lifetime}
     {τ0 τ τ0' τ' : BC.Ty} {w w' : Value} :
-    Value.SameHead_m402A (.mutBorrow ℓ α₀ α τ0 τ w) (.mutBorrow ℓ' α₀ α' τ0' τ' w') := by
-  refine ⟨fun a h => absurd h (Value.noSubjA_of_m402A rfl a), fun a h => ?_⟩
-  obtain ⟨_, _, _, _, _, hr⟩ := h
-  cases Read.det hr (.base rfl rfl)
-  exact ⟨ℓ', α', τ0', τ', w', .base rfl rfl⟩
+    Value.SameHead_m402A (.mutBorrow ℓ α₀ none τ0 τ w) (.mutBorrow ℓ' α₀ α' τ0' τ' w') := by
+  refine ⟨fun a h => absurd (.inl h) (Value.noSubjA_of_m402A rfl a),
+    fun a h => absurd (.inr h) (Value.noSubjA_of_m402A rfl a), fun a h => ?_, fun a h => ?_⟩
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    cases Read.det hr (.base rfl rfl)
+    exact ⟨ℓ', α', τ0', τ', w', .base rfl rfl⟩
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    cases Read.det hr (.base rfl rfl)
 
 /-- A reserved borrow rewritten with the same lifetimes. -/
 theorem Value.SameHead_m402A.rb {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β β' : Option Lifetime} {τ_p τ_f_0 τ_f : BC.Ty} {τs : List BC.Ty} :
     Value.SameHead_m402A (.resBorrow res ℓ α₀ α τ_p τs β₀ β' τ_f_0 τ_f)
       (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f) := by
-  refine ⟨fun a h => ?_, fun a h => ?_⟩
-  · rcases h with h | h
-    · exact absurd h (Value.noSubj_of_m360A rfl a)
-    · obtain ⟨_, _, _, _, _, _, _, _, _, he, hne⟩ := h.nil_cases
-      simp only [Value.resBorrow.injEq] at he
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
-      exact .inr ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, .base rfl rfl, hne⟩
+  refine ⟨fun a h => absurd h (Value.noSubj_of_m360A rfl a), fun a h => ?_, fun a h => ?_,
+    fun a h => ?_⟩
+  · obtain ⟨_, _, _, _, _, _, _, _, _, he, hne⟩ := h.nil_cases
+    simp only [Value.resBorrow.injEq] at he
+    obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
+    exact ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, .base rfl rfl, hne⟩
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    cases Read.det hr (.base rfl rfl)
   · obtain ⟨_, _, _, _, _, hr⟩ := h
     cases Read.det hr (.base rfl rfl)
 
@@ -382,14 +416,16 @@ theorem Value.SameHead_m402A.rl {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : L
     {α α' β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     Value.SameHead_m402A (.resLoan res ℓ α₀ α' τ_p v_c vis β₀ β τ_f τs)
       (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) := by
-  refine ⟨fun a h => ?_, fun a h => ?_⟩
-  · rcases h with (hh | hs) | h
-    · exact .inl (.inl (Value.headEq_resLoan_tuD.2.2.1 a hh))
+  refine ⟨fun a h => ?_, fun a h => absurd h (Value.noRbNe_of_m402A rfl a), fun a h => ?_,
+    fun a h => ?_⟩
+  · rcases h with hh | hs
+    · exact .inl (Value.headEq_resLoan_tuD.2.2.1 a hh)
     · obtain ⟨m, hm, hsn⟩ := Value.softLoanAt_iff.mp hs
       obtain rfl := Read.det hm (.base rfl rfl)
-      exact .inl (.inr (Value.softLoanAt_iff.mpr ⟨_, .base rfl rfl,
-        Value.headEq_resLoan_tuD.2.2.2 a hsn⟩))
-    · exact absurd h (Value.noRbNe_of_m402A rfl a)
+      exact .inr (Value.softLoanAt_iff.mpr ⟨_, .base rfl rfl,
+        Value.headEq_resLoan_tuD.2.2.2 a hsn⟩)
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    cases Read.det hr (.base rfl rfl)
   · obtain ⟨_, _, _, _, _, hr⟩ := h
     cases Read.det hr (.base rfl rfl)
 
@@ -455,15 +491,16 @@ theorem Value.SameHead_m402A.crl {vis : Bool} {ℓ : LoanId} {Α_c Α'_c : BC.Lf
     {β₀ β : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty} {v_c : Value} :
     Value.SameHead_m402A (.cyclicResLoan vis ℓ Α'_c β₀ β τ_f τs v_c)
       (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) := by
-  refine ⟨fun a h => ?_, fun a h => ?_⟩
-  · rcases h with h | h
-    · rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
-          ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
-      · cases he
-      · cases he
-      · cases he
-      · exact .inl (.inr (Value.softLoanAt_iff.mpr ⟨_, .base rfl rfl, hsn⟩))
-    · exact absurd h (Value.noRbNe_of_m402A rfl a)
+  refine ⟨fun a h => ?_, fun a h => absurd h (Value.noRbNe_of_m402A rfl a), fun a h => ?_,
+    fun a h => ?_⟩
+  · rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
+        ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
+    · cases he
+    · cases he
+    · cases he
+    · exact .inr (Value.softLoanAt_iff.mpr ⟨_, .base rfl rfl, hsn⟩)
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    cases Read.det hr (.base rfl rfl)
   · obtain ⟨_, _, _, _, _, hr⟩ := h
     cases Read.det hr (.base rfl rfl)
 
@@ -472,17 +509,18 @@ theorem Value.SameHead_m402A.ml_crl {vis vis' : Bool} {ℓ ℓ' : LoanId} {Α_c 
     {β₀ : Lifetime} {β β' : Lifetime} {τ_f τ_f' : BC.Ty} {τs τs' : List BC.Ty} {v_c : Value} :
     Value.SameHead_m402A (.mutLoan vis' ℓ' β₀ β' τ_f' τs')
       (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c) := by
-  refine ⟨fun a h => ?_, fun a h => ?_⟩
-  · rcases h with h | h
-    · rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
-          ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
-      · simp only [Value.mutLoan.injEq] at he
-        obtain ⟨-, -, rfl, -⟩ := he
-        exact .inl (.inr (Value.softLoanAt_iff.mpr ⟨_, .base rfl rfl, rfl⟩))
-      · cases he
-      · cases he
-      · simp [Value.SoftNode] at hsn
-    · exact absurd h (Value.noRbNe_of_m402A rfl a)
+  refine ⟨fun a h => ?_, fun a h => absurd h (Value.noRbNe_of_m402A rfl a), fun a h => ?_,
+    fun a h => ?_⟩
+  · rcases Value.LandSubjectAt.nil_cases h with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩ |
+        ⟨_, _, _, _, _, _, _, _, _, _, he⟩ | hsn
+    · simp only [Value.mutLoan.injEq] at he
+      obtain ⟨-, -, rfl, -⟩ := he
+      exact .inr (Value.softLoanAt_iff.mpr ⟨_, .base rfl rfl, rfl⟩)
+    · cases he
+    · cases he
+    · simp [Value.SoftNode] at hsn
+  · obtain ⟨_, _, _, _, _, hr⟩ := h
+    cases Read.det hr (.base rfl rfl)
   · obtain ⟨_, _, _, _, _, hr⟩ := h
     cases Read.det hr (.base rfl rfl)
 
@@ -934,7 +972,11 @@ theorem Env.SoftP_m402A.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : 
 theorem Env.RunP_m402A.entry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (dy : Lifetime → Prop) (hnf : Env.OuterNFSyn_m349I Γ Ω) (hc : Ω.ClosedCycles)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω ad) : Env.RunP_m402A dy Γ Ω Ω :=
-  ⟨Env.SynRunG_m402A.of_plain dy hnf, Env.SoftP_m402A.entry dy hc hwf⟩
+  ⟨Env.SynRunG_m402A.of_plain dy fun i x root P a hi hb hs hg => by
+      rcases hs with hl | hrb
+      · exact hnf.land hi hb hl hg.1
+      · exact hnf.rbNe hi hb hrb hg.1 hg.2,
+    Env.SoftP_m402A.entry dy hc hwf⟩
 
 /-- `noLifetimeFor` passes to every child (m365C's `Value.noLifetimeFor_child_m365C`, ported). -/
 theorem Value.noLifetimeFor_child_m402A {Γ : BC.LftCtx} {v c : Value} {e : PathElem}

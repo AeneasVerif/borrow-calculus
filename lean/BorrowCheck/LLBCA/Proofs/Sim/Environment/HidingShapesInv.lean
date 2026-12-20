@@ -112,16 +112,18 @@ def Env.OuterLanded_m65D (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
 theorem Env.loansLandedHS_of_outer_m65D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad)
     (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     (ho : Env.OuterLanded_m65D D Γ Ω) : Env.LoansLandedHS_m65D D Γ Ω :=
-  ⟨fun _ _ _ _ _ hb hs _ hh => Env.loansLandedHidden_m62D hwf hhw hb hs hh, ho⟩
+  ⟨fun _ _ _ _ _ hb hs _ hh => Env.loansLandedHidden_m62D hwf hhw hup hb hs hh, ho⟩
 
 /-- No frame below the current one: the restated `loans_landed` is a consequence of
     well-formedness (top-level function bodies). -/
 theorem Env.loansLandedHS_of_noOuter_m65D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad)
     (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     (hno : Ω.bindings.length ≤ Ω.curFrame.bindings.length) : Env.LoansLandedHS_m65D D Γ Ω :=
-  Env.loansLandedHS_of_outer_m65D hwf hhw fun i _ _ _ _ hb _ ho _ => by
+  Env.loansLandedHS_of_outer_m65D hwf hhw hup fun i _ _ _ _ hb _ ho _ => by
     have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hb).1
     omega
 
@@ -228,6 +230,7 @@ theorem Value.PromiseLandedHS_m65D.of_landedHS {Γh : BC.LftCtx} {E : Env} {r w 
 theorem Env.promiseLandedHS_cur_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad)
     (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {S : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     {X : PathElems} {a : Lifetime} (hb : Ω.bindings[i]? = some (.named x, root))
@@ -244,7 +247,7 @@ theorem Env.promiseLandedHS_cur_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     · obtain ⟨π, u, hπ, hn, hs | hh⟩ :=
         Value.landSubject_seesOrHid_m62D hwf.declsWf (hwf.bindingsWf _ hmem) (hhw.2.2.2 _ root hmem)
           hlr hsp harl (BC.Ctx.Le.refl _)
-      · exact .inl (.inr (.inr (.inr (.inr (Env.seesHiddenLanded_m67D (D := D) hhw i x root u _ π a hb hπ hn ha hs)))))
+      · exact .inl (.inr (.inr (.inr (.inr (Env.seesHiddenLanded_m67D (D := D) hhw hup i x root u _ π a hb hπ hn ha hs)))))
       · exact .inr ⟨π, u, hπ, hh⟩
   · exact .inl (Value.PromiseLanded.of_lite_m20 hrS hexp (.inl hsp))
 
@@ -252,7 +255,8 @@ theorem Env.promiseLandedHS_cur_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     well-formedness** (no residue, no hypothesis). -/
 theorem Env.promiseLandedInvHS_cur_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω ad)
-    (hhw : Env.HiddenWf Γ Ω) :
+    (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) :
     ∀ (i : Nat) (x : String) (root : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
       (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
       Ω.bindings[i]? = some (.named x, root) → Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -260,13 +264,14 @@ theorem Env.promiseLandedInvHS_cur_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       root.ExposedMB D S → w.LandSubjectAt X a → a ∈ Ω.hidden →
       Value.PromiseLandedHS_m65D D (Env.hctx Γ Ω) Ω root S w τ_p X a :=
   fun _ _ _ _ _ _ _ _ _ _ _ _ hb hrS _ _ hexp hlX ha =>
-    Env.promiseLandedHS_cur_m67D hwf hhw hb hrS hexp hlX ha
+    Env.promiseLandedHS_cur_m67D hwf hhw hup hb hrS hexp hlX ha
 
 /-- **The restated `promise_landed` from well-formedness and the clause of the frames below**
     (the promise twin of `Env.loansLandedHS_of_outer_m65D`). -/
 theorem Env.promiseLandedInvHS_of_outer_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {ad : Bool} (hwf : Env.WellFormed D Δ Γ Ω ad)
     (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     (ho : ∀ (i : Nat) (x : String) (root : Value) (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
       (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (X : PathElems) (a : Lifetime),
       Ω.bindings[i]? = some (.named x, root) → Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -274,7 +279,7 @@ theorem Env.promiseLandedInvHS_of_outer_m67D {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       w.LandSubjectAt X a → (a ∈ Ω.hidden ∨ a ∉ Γ.frozen) →
       Value.PromiseLanded D Ω root S w τ_p X a) :
     Env.PromiseLandedInvHS_m65D D Γ Ω :=
-  ⟨Env.promiseLandedInvHS_cur_m67D hwf hhw, ho⟩
+  ⟨Env.promiseLandedInvHS_cur_m67D hwf hhw hup, ho⟩
 
 /-! ## REAL, the realization before a call (statement only) -/
 

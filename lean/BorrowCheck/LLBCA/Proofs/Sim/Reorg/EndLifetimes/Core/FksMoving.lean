@@ -28,7 +28,7 @@ variable {D : BC.DeclCtx} {Ξ : BC.LftCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
 def Env.LandedForms (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Ξ : BC.LftCtx) (X : List Lifetime)
     (Ω Ω' : Env) (π : Path) (nv : Value) : Prop :=
   ∀ (S : PathElems) ℓ α₀ a τ_p_0 τ_p w, Read nv S (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
-    ¬ Ω'.VisiblePath (π ++ S) → Ω.OutsideCurFrame π → α₀ ∉ X →
+    ¬ Ω'.VisiblePath (π ++ S) → Ω.OutsideCurFrame π → α₀ ∉ X → a ∉ X →
     (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) → HasType D Δ (Ξ.killOpt (some a)) ∅ w τ_p
 
 /-- Proof-only: `v` holds no mutable borrow with a view. -/

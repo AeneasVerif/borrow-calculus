@@ -38,9 +38,10 @@ namespace BorrowCheck.LLBCA
     (`no_outlive_frozen`), and the covers lower to the killed context. -/
 theorem Env.OuterRevealedCovered.killSet {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (h : Env.OuterRevealedCovered D Δ Γ Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) :
+    (hgroup : BC.NoOutliveFrozen Γ Alpha) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hup : Env.UpWf Γ Ω) (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.OuterRevealedCovered D Δ (Γ.kill Alpha) Ω := by
-  have heq := Env.hctx_killSet_filter (Ω := Ω) hX hgroup
+  have heq := Env.hctx_killSet_filter (Ω := Ω) hX hgroup hup hup_live
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     heq ▸ BC.Ctx.Le.killSet_self _ _
   exact h.of_outFrames (fun p hp => hp) (by rw [hgroup.killSet_frozen])
@@ -71,7 +72,8 @@ theorem Env.OuterRevealedCovered.closingEnd {Δ : TyVarCtx} {Γ : BC.LftCtx}
     `Env.OuterRevealedCovered.closingEnd`. -/
 theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) :
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     (∀ (s : Env) (Ω'_r : BC.Env), ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) s →
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r s → Env.OuterRevealedCovered D Δ (Γ.kill Alpha) s) ∧
@@ -84,6 +86,7 @@ theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.Lft
   classical
   set Ξ := Env.hctx (Γ.kill Alpha) Ω
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
+  have hup : Env.UpWf Γ Ω := by simpa [Env.consAnonList] using hinv.upWf
   have hrun : ∀ s, ReorgEnd.Checked D Δ Ξ (Ω.endHardShrBorrows Ξ) s →
       Env.OuterRevealedCovered D Δ (Γ.kill Alpha) s := by
     intro s hs
@@ -101,7 +104,7 @@ theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.Lft
       simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
     have hle : BC.Ctx.Le (Env.hctx Γ Ω) Ξ :=
       Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-        (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+        (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1) (fun c hc _ => hup_live c hc)
     have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
         BC.LftLe Ξ α (some α₀) := by
       intro ρ ℓ α₀ τ₀ α τ hr
@@ -109,7 +112,7 @@ theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.Lft
       exact hle.lftLe hv.1
     obtain ⟨hb, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup
       (Env.endHardShrBorrows_shr (fun _ h => .dead rfl h) Ω) hF hC (fun _ => Iff.rfl)
-      ((h0.killSet hgroup hhw.not_live).at hcc)
+      ((h0.killSet hgroup hhw.not_live hup hup_live).at hcc)
       hwf.toWellFormed.variantsWf hsb (hfl := hfl)
     obtain ⟨hs', -, -, hhs⟩ := ReorgEnd.Checked.outerRevealedCoveredAt hgroup hs hFb hCb hhb hb
       (hfl := hfl)
@@ -157,7 +160,8 @@ theorem Value.exists_hardInitLfts_of_not_hardHeadLive {Γh : BC.LftCtx} {u : Val
     `Ξh = kill(Γ, Α) ∪ {hidden(s), ∅}` has a hard initial lifetime neither frozen nor hidden. -/
 theorem Env.SimInvariant.outerContentCovered {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) {s : Env}
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) {s : Env}
     (hs : s = Ω ∨ ∃ Ω'_r : BC.Env, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
         (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) s ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r s) :
@@ -167,8 +171,9 @@ theorem Env.SimInvariant.outerContentCovered {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · have h : Env.OuterRevealedCovered D Δ Γ s := by
         simpa only [Env.consAnonList_nil] using hinv.outerRevealedCovered
       have hhw : Env.HiddenWf Γ s := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
-      exact h.killSet hgroup hhw.not_live
-    · exact (hinv.outerRevealed_endLifetimes hgroup).1 s Ω'_r hs hri
+      have hup : Env.UpWf Γ s := by simpa only [Env.consAnonList_nil] using hinv.upWf
+      exact h.killSet hgroup hhw.not_live hup hup_live
+    · exact (hinv.outerRevealed_endLifetimes hgroup hup_live).1 s Ω'_r hs hri
   intro pos x root Q₀ e R y c u hpos hget hvis hy hct hyc hu hfree hmb hhard
   obtain ⟨a, ha, hna⟩ := Value.exists_hardInitLfts_of_not_hardHeadLive hmb hhard
   exact horc x root Q₀ e R y c u (Env.mem_outFrames_of_ge hpos hget) hvis hy hct hyc hu hfree hmb
@@ -180,14 +185,16 @@ theorem Env.SimInvariant.outerContentCovered {Δ : TyVarCtx} {Γ : BC.LftCtx}
     cycle entries (`closed_cycles`), and `Env.OuterContentCovered`. -/
 theorem Env.SimInvariant.phaseOuterFacts_entry {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) : Env.PhaseOuterFacts D Δ Γ Alpha Ω := by
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
+    Env.PhaseOuterFacts D Δ Γ Alpha Ω := by
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
   have hfks : Env.FrozenKillStepsV1 D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.frozenKillSteps.1
-  exact ⟨hfks.outer.killSet hgroup hhw.not_live,
+  exact ⟨hfks.outer.killSet hgroup hhw.not_live hup_live,
     by simpa only [Env.consAnonList_nil] using hinv.core.outerFrozen,
     Env.ClosedCycles.outerCycleFree (by simpa only [Env.consAnonList_nil] using hinv.closedCycles),
-    hinv.outerContentCovered hgroup (.inl rfl)⟩
+    hinv.outerContentCovered hgroup hup_live (.inl rfl)⟩
 
 /-- The outer-frame facts along the runtime phase, after the batch of hard shared borrows:
     `frozen_kill_steps` by `ReorgEnd.frozenKillSteps`, `outer_frozen` and the absence of outer
@@ -212,7 +219,7 @@ theorem Env.SimInvariant.phaseOuterFacts_batch {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (ReorgEnd.tckResidual_of_trace hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hs hri
         Env.slotForms_m44 hG19 _
         (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h))).outer,
-    hof, hcf, hinv.outerContentCovered hgroup (.inr ⟨Ω'_r, hs, hri⟩)⟩
+    hof, hcf, hinv.outerContentCovered hgroup hri₀.upWf.2 (.inr ⟨Ω'_r, hs, hri⟩)⟩
 
 /-- `var_frozen` across the metadata ending that closes the End phase: a frozen payload's
     lifetimes are live in `kill(Γ, Α)` (`NoOutliveFrozen`), so the ending keeps it frozen. -/
@@ -262,6 +269,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
     (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
       (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω'_r)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ Γ Alpha Ω) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
@@ -283,7 +291,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
         Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f ∧ Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω' := by
   set Ξ := Env.hctx (Γ.kill Alpha) Ω with hΞ
   have hreorgInv :=
-    hinv.toReorgInvariantOf hgroup hendable hend
+    hinv.toReorgInvariantOf hgroup hendable hend hup_live
   have hD := hreorgInv.wellFormed.declsWf
   have hdead : ∀ α, ¬ BC.LftLive (Γ.kill Alpha) α →
       BC.LftDead (Γ.kill Alpha) (some α) :=
@@ -417,7 +425,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
       hdeadΞ h₀ hS hm
   exact ⟨Ω',
     Reorg.single (.endLifetimes hgroup
-      (hreorgInv.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl hendingSteps hnoneFin
+      (hreorgInv.endableDying (hinv.phaseOuterFacts_entry hgroup hup_live)) rfl hendingSteps hnoneFin
       hclosedFin hendLift),
     hinv', hdrop', hclosed', hendLift.borrowDepAcyclic hreorgInvFin.borrowDepAcyclic, hhw',
     (hinv.outerFrozenPinned_exit hgroup hendingSteps hnoneFin hendLift).1,
@@ -427,7 +435,7 @@ theorem reorganization_endLifetimes_phase {Δ : TyVarCtx}
       hreorgInvFin Env.slotForms_m44 hG19 hendLift hsrc (fun hm he => ⟨_, _, hm, he⟩) (fun _ h => h),
     fun hmove => Env.OuterCurKillSteps.reorgEnd_exit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω)
       hcheckedSteps hreorgInvFin hendLift hmove,
-    (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hcheckedSteps hreorgInvFin hnoneFin
+    (hinv.outerRevealed_endLifetimes hgroup hup_live).2 Ω_f Ω' _ hcheckedSteps hreorgInvFin hnoneFin
       hclosedFin hendLift,
     hto,
     fun hall hres => hreorgInv.pinnedDeadForms_endExit hinv.pinnedDeadForms hinv.hiddenWf

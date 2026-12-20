@@ -1307,7 +1307,7 @@ theorem Value.EndLifetimes.tcpBack_m58A {Γ : LftCtx} {N : Lifetime → Prop} {E
 theorem Env.TrackedCrossPromise.endLifetimes_m55A {L Φ : Nat → Finset Lifetime} {Γ : LftCtx}
     {Ω Ω' : Env} (h : Env.TrackedCrossPromise D L Φ Ω) (hE : Env.EndLifetimes D Γ Ω Ω')
     (hC : Env.ChainSubTuD Ω Ω') : Env.TrackedCrossPromise D L Φ Ω' :=
-  h.of_bindingsRel_m55A (R := Value.EndLifetimes D (Env.hctx Γ Ω)) (N := fun _ => False) hE.1 hE.2
+  h.of_bindingsRel_m55A (R := Value.EndLifetimes D (Env.hctx Γ Ω)) (N := fun _ => False) hE.1 hE.2.1
     (fun _ _ hR => hR.tcpBack_m58A hC)
     (fun _ _ hf => hf.elim)
 

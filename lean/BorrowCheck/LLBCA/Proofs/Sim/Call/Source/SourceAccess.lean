@@ -27,17 +27,17 @@ theorem instantiate_env_conjugate_wellFormed
 /-- Transport actual source access using only finite declared substitution
     images; the runtime input remains merely layout-related. -/
 theorem source_access_layout
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.LftCtx}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ_bc Γ_l Ξ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {saved : Env}
     {ν₀ : SymbolicId → SymbolicId} {Ω Ω_a : BC.Env}
     {p : BC.Place} {k : BC.Capa} {τ : BC.Ty} {π : BC.Path}
-    (ht : SourceTransport D Δ Γ₀ Γ f_d σ saved)
+    (ht : SourceTransport D Δ Γ₀ Γ_bc Γ_l f_d σ saved)
     (hν₀ : Function.Injective ν₀)
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx)
     (hb : BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbolicIds ν₀ σ Ω))
     (ha : BC.Env.PlaceProj Ξ Ω p k τ π) :
-    ∃ τ_a, BC.Env.PlaceProj (liftContext Γ Ξ σ.applyLft) Ω_a p (substCapa σ k) τ_a π ∧
+    ∃ τ_a, BC.Env.PlaceProj (liftContext Γ_bc Ξ σ.applyLft) Ω_a p (substCapa σ k) τ_a π ∧
       BC.Ty.LayoutEquivalent D τ_a (instantiateValueWithSymbolicIds ν₀ σ τ) := by
   obtain ⟨η, hη⟩ := exists_namespace_permutation hν₀ (sourceCallerSymbolicIds f_d σ saved)
   have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
@@ -49,7 +49,7 @@ theorem source_access_layout
     exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds) f_d.typeVars ∅ s).mpr
       (Or.inr ⟨a, ha, hs⟩)
   have hlive : ∀ α, BC.LftLive Ξ α →
-      BC.LftLive (liftContext Γ Ξ σ.applyLft) (σ.applyLft α) :=
+      BC.LftLive (liftContext Γ_bc Ξ σ.applyLft) (σ.applyLft α) :=
     fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩)
   have h₀ := ha.substSymbolicIds η.symm
   have h₁ := envAccess_subst (ht.morph Ξ hsig) hlive h₀

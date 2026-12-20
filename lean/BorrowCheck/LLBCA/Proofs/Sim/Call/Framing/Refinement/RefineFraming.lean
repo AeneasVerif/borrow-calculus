@@ -35,15 +35,15 @@ theorem physical_frameTransport_of_back
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l) ∧
       ∀ L : Finset Lifetime, Env.RCarryF_m297A D Δ L Γ Ω Γ Ω_l := by
   obtain ⟨hr, hfind, hphysical, -, -, hsub, -, halw, hwfw, -, hmb, hsb, hwrite, hbc, -, hrk, hak,
-    hbot⟩ := hat
+    hbot, hvk⟩ := hat
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hi :=
     hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
-      hbot hak hff hvis
+      hbot hak hff hvk hvis
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
-    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hlft hvk hvis
   have hnoVar : PathElem.var ∉ π_w.projs := by
     cases hr with
     | base hl hread => exact writeRead_no_var (hphysical _ hl)
@@ -58,7 +58,10 @@ theorem physical_frameTransport_of_back
       (fun q hq => (href.anchors_iff hwfΩ.declsWf q).mp hq)
       (fun a ha => by rwa [href.hidden_eq] at ha)
       (Env.hctx_le_of_anchors (fun a ha => by rwa [href.hidden_eq] at ha)
-        fun q hq => (href.anchors_iff hwfΩ.declsWf q).mpr hq)⟩
+        (fun q hq => (href.anchors_iff hwfΩ.declsWf q).mpr hq)
+        (Env.hctx_up_of_sub (by rw [href.upConstraints_eq])
+          (fun x hx => .inl (by rwa [href.hidden_eq]))
+          (fun _ _ hl hnh => ⟨hl, fun hm => hnh (by rwa [href.hidden_eq] at hm)⟩)))⟩
 
 theorem physical_view_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
@@ -76,7 +79,7 @@ theorem physical_view_frameTransport
       (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ Ω Γ Ω_l) ∧
       ∀ L : Finset Lifetime, Env.RCarryF_m297A D Δ L Γ Ω Γ Ω_l := by
   obtain ⟨π, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis, hhdr⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot, hvk⟩, hff, hvis, hhdr⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   simp only [BC.Ty.WellFormedL] at hwfBC
@@ -104,10 +107,10 @@ theorem physical_view_frameTransport
     (hwfw.to_allowDead hwfΩ.declsWf) halw (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
   have hi :=
     hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
-      hbot hak hff hvis
+      hbot hak hff hvk hvis
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
     (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
-    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hlft hvk hvis
   have hnoVar : PathElem.var ∉ π.projs := by
     cases hr with
     | base hl hread => exact writeRead_no_var (hphysical _ hl)
@@ -124,7 +127,10 @@ theorem physical_view_frameTransport
       (fun q hq => (href.anchors_iff hwfΩ.declsWf q).mp hq)
       (fun a ha => by rwa [href.hidden_eq] at ha)
       (Env.hctx_le_of_anchors (fun a ha => by rwa [href.hidden_eq] at ha)
-        fun q hq => (href.anchors_iff hwfΩ.declsWf q).mpr hq)⟩
+        (fun q hq => (href.anchors_iff hwfΩ.declsWf q).mpr hq)
+        (Env.hctx_up_of_sub (by rw [href.upConstraints_eq])
+          (fun x hx => .inl (by rwa [href.hidden_eq]))
+          (fun _ _ hl hnh => ⟨hl, fun hm => hnh (by rwa [href.hidden_eq] at hm)⟩)))⟩
 
 theorem physical_view_framed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {Ω_c : BC.Env}
@@ -198,7 +204,10 @@ theorem finish_target_frameTransport
         (fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mp hq)
         (fun a ha => by rwa [href.hidden_eq] at ha)
         (Env.hctx_le_of_anchors (fun a ha => by rwa [href.hidden_eq] at ha)
-          fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mpr hq))⟩
+          (fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mpr hq)
+          (Env.hctx_up_of_sub (by rw [href.upConstraints_eq])
+            (fun x hx => .inl (by rwa [href.hidden_eq]))
+            (fun _ _ hl hnh => ⟨hl, fun hm => hnh (by rwa [href.hidden_eq] at hm)⟩))))⟩
 
 theorem finish_constructor_frameTransport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
@@ -256,7 +265,10 @@ theorem finish_constructor_frameTransport
         (fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mp hq)
         (fun a ha => by rwa [href.hidden_eq] at ha)
         (Env.hctx_le_of_anchors (fun a ha => by rwa [href.hidden_eq] at ha)
-          fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mpr hq))⟩
+          (fun q hq => (href.anchors_iff hinv₁.core.wellFormedAndLive.declsWf q).mpr hq)
+          (Env.hctx_up_of_sub (by rw [href.upConstraints_eq])
+            (fun x hx => .inl (by rwa [href.hidden_eq]))
+            (fun _ _ hl hnh => ⟨hl, fun hm => hnh (by rwa [href.hidden_eq] at hm)⟩))))⟩
 
 theorem finish_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}

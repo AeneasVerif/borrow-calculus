@@ -26,7 +26,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- O1's gate, tracked against the phase context `Ξ = kill(Γ, Α)^Ω₀`. -/
 def Env.G1Gate_m234I (Γs : BC.LftCtx) (Alpha : Finset Lifetime) (Ω₀ : Env) (α₀ a : Lifetime) : Prop :=
-  α₀ ∉ Ω₀.hidden.toFinset ∧
+  α₀ ∉ Ω₀.hidden.toFinset ∧ a ∉ Ω₀.hidden.toFinset ∧
     (α₀ ∉ (Env.hctx (Γs.kill Alpha) Ω₀).frozen ∨ a ∉ (Env.hctx (Γs.kill Alpha) Ω₀).frozen)
 
 abbrev Env.G1C_m234I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γs : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -43,7 +43,7 @@ theorem Env.G1C_m234I.gbSlice {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀
     (hc : Env.G1C_m234I D Δ Γs Alpha Ω₀ t (π_w ++ S) α₀ α) :
     Env.GBSliceM44 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) s t π_w nv S := by
   obtain ⟨⟨hout, a, rfl, hg⟩, ht, -⟩ := hc
-  exact ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr, hg.2.imp_right fun h => ⟨a, rfl, h⟩⟩
+  exact ⟨hs, ht, hout, ℓ, α₀, some a, τ_p_0, τ_p, w, hr, hg.2.2.imp_right fun h => ⟨a, rfl, h⟩⟩
 
 /-- The frozen sets of the phase start's context and of the phase context agree. -/
 theorem Env.hctx_kill_frozen_m234I {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω₀ : Env}
@@ -71,7 +71,7 @@ theorem Env.G1_visible_false_m234I {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {
   have hf := hOF x root hmem (Finset.mem_union_left _ ha)
   have hf₀ := hOF x root hmem (Finset.mem_union_right _ ha₀)
   rw [← Env.hctx_kill_frozen_m234I (Alpha := Alpha) hgroup] at hf hf₀
-  rcases hg.2 with h | h
+  rcases hg.2.2 with h | h
   · exact h hf₀
   · exact h hf
 
@@ -162,13 +162,14 @@ theorem Env.ClassKillFormsMovingRest.g1_m234I {Γs : BC.LftCtx} {Alpha : Finset 
 /-- O1 at the phase entry, as class kill-forms at G₁ᵗ. -/
 theorem Env.g1_classEntry_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (h : Env.FrozenKillStepsV2 D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (hgroup : BC.NoOutliveFrozen Γ Alpha) :
+    (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     Env.ClassKillForms D Δ (Env.hctx (Γ.kill Alpha) Ω)
       (Env.OuterGateClass (Env.G1Gate_m234I Γ Alpha Ω)) Ω := by
   classical
-  rintro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv ⟨hout, a, rfl, g₁, g₂⟩
-  refine h.outerViewEntry hhw hgroup π_b ℓ α₀ a τ_p_0 τ_p w hr (hnv.resolve_right id) hout
-    (fun hm => g₁ (List.mem_toFinset.mpr hm)) ?_
+  rintro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv ⟨hout, a, rfl, g₁, ga, g₂⟩
+  refine h.outerViewEntry hhw hgroup hup_live π_b ℓ α₀ a τ_p_0 τ_p w hr (hnv.resolve_right id) hout
+    (fun hm => g₁ (List.mem_toFinset.mpr hm)) (fun hm => ga (List.mem_toFinset.mpr hm)) ?_
   rcases g₂ with g | g
   · exact .inr fun hf => g (Env.frozen_subset_hctx _ Ω hf)
   · exact .inl fun hf => g (Env.frozen_subset_hctx _ Ω hf)
@@ -176,6 +177,7 @@ theorem Env.g1_classEntry_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω :
 /-- **O1 at the gate G₁ᵗ along the End run** — no `Env.MovingLanded`, no row. -/
 theorem ReorgEnd.o1Forms_run_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω_b s : Env} (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hsteps : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
     (hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
@@ -193,13 +195,13 @@ theorem ReorgEnd.o1Forms_run_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     simpa only [Env.consAnonList_nil] using h
   have hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
     Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhw.not_live
-      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1)
+      (fun x hx hl => hhw.not_live x hx (Finset.mem_filter.mp hl).1) (fun c hc _ => hup_live c hc)
   have hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) →
       BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := by
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := (Env.g1_classEntry_m234I (Alpha := Alpha) hfks2 hhw hgroup).shrEnvEnd hbatch
+  have hb := (Env.g1_classEntry_m234I (Alpha := Alpha) hfks2 hhw hgroup hup_live).shrEnvEnd hbatch
     hwf.toWellFormed.variantsWf hsb
     fun hw => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_envWrite hw)
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
@@ -210,8 +212,8 @@ theorem ReorgEnd.o1Forms_run_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   exact Env.ClassKillFormsH.trace_m21
     (fun h => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_step h))
     (fun _ _ _ _ _ _ _ _ _ _ _ hc => Env.OuterGateClass.keep hc) hmv hsteps
-    (fun h => ⟨ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h,
-      ReorgEnd.Checked.outerFramesFrozen_m223A hinv hgroup hbatch h⟩) hF hb
+    (fun h => ⟨ReorgEnd.ksReach_run_m45 hinv hgroup hup_live hbatch h,
+      ReorgEnd.Checked.outerFramesFrozen_m223A hinv hgroup hup_live hbatch h⟩) hF hb
 
 
 /-- **M1 of the MB-Keep step without `Env.MovingLanded`**: the kept borrow of an MB-Keep at an
@@ -234,17 +236,23 @@ theorem ReorgEnd.o1_mbKeep_m234I {Γs : BC.LftCtx} {Alpha : Finset Lifetime}
     HasType D Δ (Env.hctx (Γs.kill Alpha) Ω) ∅ v_c τ_p := by
   have htr : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω :=
     (ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hbatch).trans hpre.toReorgEnd
+  have htrf : ReorgEnd D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω₀ Ω_f :=
+    htr.trans hpost.toReorgEnd
+  have hup_live : ∀ c ∈ Ω₀.upConstraints, c.longer ∈ (Γs.kill Alpha).live := fun c hc =>
+    hinvf.upWf.2 c ((ReorgEnd.upConstraints_eq htrf).symm ▸ hc)
   have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) Ω_b x →
       ReorgEnd.Checked D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x Ω →
       Env.StateFactsM21 D Δ (Env.hctx (Γs.kill Alpha) Ω₀) x := fun h₀ hx =>
     ReorgEnd.Checked.stateFactsM44 hinv₀ hbatch h₀ (hx.trans hpost) hinvf
   have hK : Env.hctx (Γs.kill Alpha) Ω = Env.hctx (Γs.kill Alpha) Ω₀ :=
     ReorgEnd.hctx_eq (D := D) (Δ := Δ) htr
+  have hah : a ∉ Ω₀.hidden.toFinset := fun hm =>
+    (hK ▸ hd).not_live ((Env.hctx_live_mem_iff _ _ a).mpr (.inr (List.mem_toFinset.mp hm)))
   have hanf : a ∉ (Env.hctx (Γs.kill Alpha) Ω₀).frozen := fun h =>
     hd.not_live (hK ▸ (Env.hctx (Γs.kill Alpha) Ω₀).frozenLive h)
-  have h := ReorgEnd.o1Forms_run_m234I hinv₀ hgroup hbatch hpre hF hSl
+  have h := ReorgEnd.o1Forms_run_m234I hinv₀ hgroup hup_live hbatch hpre hF hSl
     π ℓ α₀ (some a) τ_p_0 τ_p v_c hr (.inl hnv)
-    ⟨hout, a, rfl, fun hm => hh (List.mem_toFinset.mp hm), .inr hanf⟩
+    ⟨hout, a, rfl, fun hm => hh (List.mem_toFinset.mp hm), hah, .inr hanf⟩
   rw [← hK, BC.LftCtx.kill_eq_of_dead hd] at h
   exact h
 
@@ -257,52 +265,35 @@ theorem ReorgEnd.o1Exit_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_
     (hinvf : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_f) (hSl : Env.SlotFormsM10 D Δ) :
     ∀ (π_b : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω_f π_b (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → ¬ Ω_f.VisiblePath π_b →
-      Ω_f.OutsideCurFrame π_b → α₀ ∉ Ω_f.hidden →
+      Ω_f.OutsideCurFrame π_b → α₀ ∉ Ω_f.hidden → a ∉ Ω_f.hidden →
       (α₀ ∉ (Env.hctx (Γ.kill Alpha) Ω_f).frozen ∨ a ∉ (Env.hctx (Γ.kill Alpha) Ω_f).frozen) →
       HasType D Δ ((Env.hctx (Γ.kill Alpha) Ω_f).killOpt (some a)) ∅ w τ_p := by
   have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
     (ShrEnvEnd.reorgEnd (D := D) (Δ := Δ) hbatch).trans hsteps.toReorgEnd
+  have hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live := fun c hc =>
+    hinvf.upWf.2 c ((ReorgEnd.upConstraints_eq htr).symm ▸ hc)
   have hK : Env.hctx (Γ.kill Alpha) Ω_f = Env.hctx (Γ.kill Alpha) Ω :=
     ReorgEnd.hctx_eq (D := D) (Δ := Δ) htr
   have hF : ∀ {x : Env}, ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b x →
       ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) x Ω_f →
       Env.StateFactsM21 D Δ (Env.hctx (Γ.kill Alpha) Ω) x := fun h₀ hx =>
     ReorgEnd.Checked.stateFactsM44 hinv hbatch h₀ hx hinvf
-  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh htrk
+  intro π_b ℓ α₀ a τ_p_0 τ_p w hr hnv hout hh ha htrk
   rw [hK] at htrk ⊢
-  exact ReorgEnd.o1Forms_run_m234I hinv hgroup hbatch hsteps hF hSl π_b ℓ α₀ (some a) τ_p_0 τ_p w
-    hr (.inl hnv) ⟨hout, a, rfl,
-      fun hm => hh ((ReorgEnd.hidden_iff htr α₀).mpr (List.mem_toFinset.mp hm)), htrk⟩
+  exact ReorgEnd.o1Forms_run_m234I hinv hgroup hup_live hbatch hsteps hF hSl π_b ℓ α₀ (some a)
+    τ_p_0 τ_p w hr (.inl hnv) ⟨hout, a, rfl,
+      fun hm => hh ((ReorgEnd.hidden_iff htr α₀).mpr (List.mem_toFinset.mp hm)),
+      fun hm => ha ((ReorgEnd.hidden_iff htr a).mpr (List.mem_toFinset.mp hm)), htrk⟩
 
 
-/-- **(O) at the unhidden views** (`Env.OuterCurKillSteps` / `Env.FksV2O_m140D` restricted to a
-    view that is not hidden): the class the walk gate selects (`Env.OClass`). -/
+/-- **(O) at the unhidden views** (`Env.OuterCurKillSteps` / `Env.FksV2O_m140D`, which requires
+    `α ∉ Ω.hidden.toFinset` directly): the class the walk gate selects (`Env.OClass`). -/
 def Env.OuterCurKillStepsU_m234I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
     Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∉ Ω.hidden.toFinset ∧
     (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
     HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p
-
-/-- (O) is its unhidden-view part and its hidden-view part. -/
-theorem Env.outerCurKillSteps_iff_m234I {Γ : BC.LftCtx} {Ω : Env} :
-    Env.OuterCurKillSteps D Δ Γ Ω ↔ Env.OuterCurKillStepsU_m234I D Δ Γ Ω ∧
-      ∀ (π_b : Path) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-        EnvRead Ω π_b (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧ ¬ Ω.VisiblePath π_b ∧
-        Ω.OutsideCurFrame π_b ∧ α₀ ∉ Ω.hidden.toFinset ∧ α ∈ Ω.hidden.toFinset ∧
-        (α ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) →
-        HasType D Δ ((Env.hctx Γ Ω).killOpt (some α)) ∅ w τ_p := by
-  classical
-  constructor
-  · intro h
-    exact ⟨fun π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, _, h6⟩ =>
-        h π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, h6⟩,
-      fun π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, _, h6⟩ =>
-        h π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, h6⟩⟩
-  · rintro ⟨hU, hH⟩ π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, h6⟩
-    by_cases hα : α ∈ Ω.hidden.toFinset
-    · exact hH π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, hα, h6⟩
-    · exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨h1, h2, h3, h4, hα, h6⟩
 
 /-- **(O) at the unhidden views at the end of the checked run** — a theorem (no
     `Env.OuterViewMovingKept`): an unhidden view that is not frozen in `kill(Γ, Α)` is not frozen
@@ -317,7 +308,7 @@ theorem ReorgEnd.outerCurKillStepsU_exit_m234I {Γ : BC.LftCtx} {Alpha : Finset 
   classical
   rintro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
   refine ReorgEnd.o1Exit_m234I hinv hgroup hbatch hsteps hinvf hSl π_b ℓ α₀ α τ_p_0 τ_p w hr hnv
-    hout (fun h => hα₀ (List.mem_toFinset.mpr h)) ?_
+    hout (fun h => hα₀ (List.mem_toFinset.mpr h)) (fun h => hα (List.mem_toFinset.mpr h)) ?_
   have key : ∀ x : Lifetime, x ∉ Ω_f.hidden.toFinset → x ∉ (Γ.kill Alpha).frozen →
       x ∉ (Env.hctx (Γ.kill Alpha) Ω_f).frozen := by
     intro x hxh hxf hm

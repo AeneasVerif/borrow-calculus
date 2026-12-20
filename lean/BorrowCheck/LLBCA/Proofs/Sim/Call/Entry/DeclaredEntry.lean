@@ -59,9 +59,9 @@ theorem declaredEnv_allValid {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
 
 private theorem afterCurFrame_push {Ω_c Ω : Env}
     (h : EnvElem.frame ∉ Ω_c.elems) :
-    (Ω_c.pushCallFrame Ω).afterCurFrame = ⟨.frame :: Ω.elems⟩ := by
+    (Ω_c.pushCallFrame Ω).afterCurFrame = ⟨.frame :: Ω.elems, ∅⟩ := by
   cases Ω_c with
-  | mk es =>
+  | mk es U =>
     induction es with
     | nil => rfl
     | cons e es ih =>
@@ -70,12 +70,12 @@ private theorem afterCurFrame_push {Ω_c Ω : Env}
       | binding b v => exact ih (fun hm => h (List.mem_cons_of_mem _ hm))
 
 theorem withCurFrame_pushCallFrame {Ω_c Ω : Env}
-    (h : EnvElem.frame ∉ Ω_c.elems) (bs : List (Binder × Value)) :
+    (h : EnvElem.frame ∉ Ω_c.elems) (hu : Ω_c.upConstraints = ∅) (bs : List (Binder × Value)) :
     (Ω_c.pushCallFrame Ω).withCurFrame bs =
-      (Env.mk (bs.map (fun p => .binding p.1 p.2))).pushCallFrame Ω := by
+      (Env.mk (bs.map (fun p => .binding p.1 p.2)) ∅).pushCallFrame Ω := by
   unfold Env.withCurFrame
   rw [afterCurFrame_push h]
-  rfl
+  simp [Env.pushCallFrame, hu]
 
 /-- Widen the actual arguments to the declared input image while preserving
     the exact caller suffix and the full strict invariant and acyclicity. -/
@@ -85,7 +85,9 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
-    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).ValidLifetimes Γ) :
+    (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).ValidLifetimes Γ)
+    (hup_sig : ∀ c ∈ Ω.upConstraints, ∀ β : Lifetime, BC.LftLe Γ (some c.longer) (some β) →
+      ∀ τ ∈ f_d.inputs.map Prod.snd, β ∉ (τ.subst σ).lifetimes) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
@@ -96,8 +98,18 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame
     hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) hw.declsWf
-  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, _, hs, ?_, hi, ht⟩
-  exact withCurFrame_pushCallFrame (FunDecl.envCall_noFrame f_d σ values) bs
+    (fun c hc β hle x τ hmem => by
+      have hcΩ : c ∈ Ω.upConstraints := by
+        simpa [Env.pushCallFrame, FunDecl.envCall] using hc
+      rw [declaredEnv_eq] at hmem
+      simp only [List.mem_append, List.mem_reverse, List.mem_map, List.mem_singleton,
+        Prod.mk.injEq] at hmem
+      rcases hmem with (⟨q, -, -, rfl⟩ | ⟨q, hq, -, rfl⟩) | ⟨-, rfl⟩
+      · simp [BC.Ty.lifetimes]
+      · exact hup_sig c hcΩ β hle q.2 (List.mem_map.mpr ⟨q, hq, rfl⟩)
+      · simp [BC.Ty.lifetimes])
+  refine ⟨⟨bs.map (fun p => .binding p.1 p.2), ∅⟩, _, hs, ?_, hi, ht⟩
+  exact withCurFrame_pushCallFrame (FunDecl.envCall_noFrame f_d σ values) rfl bs
 
 end BorrowCheck.LLBCA.Call
 

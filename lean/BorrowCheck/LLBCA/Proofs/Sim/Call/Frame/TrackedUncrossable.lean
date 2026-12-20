@@ -131,8 +131,10 @@ theorem Env.KillCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ : BC.
       ((α₀ ∈ L d ∧ α₀ ∉ Φ d) ∨ (a ∈ L d ∧ a ∉ Φ d)) → False)
     (hcrossH : Env.WrapCrossHAt D Δ Ω vs[k] P c τ_b) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
+  have hU : Ω'.upConstraints = Ω.upConstraints := by
+    cases hw with | base _ _ hΩ => subst hΩ; rfl
   have hctx : ∀ Θ : BC.LftCtx, Env.hctx Θ Ω' = Env.hctx Θ Ω := fun Θ =>
-    Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha])
+    Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha]) hU
   exact Env.KillCarry.ofOld
     ⟨Env.KillStepsCarry.outerWrapAt_unc hk hr hw hrc hwP (hctx Ξ).symm hunc,
       Env.RevealCarry.outerWrapAt hD hk hr hw hwfv hP hrc hwP (hctx Ξ.thaw),

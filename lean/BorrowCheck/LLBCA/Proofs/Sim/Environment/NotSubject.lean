@@ -119,13 +119,17 @@ theorem Env.HiddenPinned2.revealLive {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   fun _ _ _ _ _ _ _ hr _ hsub hex hrv =>
     absurd hsub (h.not_subject hr (hrv.pinnable_of_not_exempt hcons hex))
 
-/-- **Above a hidden lifetime, `Γ^Ω` orders only hidden lifetimes** (`hidden_wf`; Lemma H). -/
+/-- **Above a hidden lifetime, `Γ^Ω` orders only hidden lifetimes or lifetimes above an upward
+    hidden constraint target in `Γ`** (`hidden_wf`, `up_wf`; Lemma H). -/
 theorem Env.hctx_hidden_upClosed {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {a b : Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) (some a) (some b)) (ha : a ∈ Ω.hidden) :
-    b ∈ Ω.hidden := by
-  obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden hhw.not_live h a rfl ha
-  cases hy
-  exact hym
+    (hup : Env.UpWf Γ Ω) {a b : Lifetime} (h : BC.LftLe (Env.hctx Γ Ω) (some a) (some b))
+    (ha : a ∈ Ω.hidden) :
+    b ∈ Ω.hidden ∨ ∃ c ∈ Ω.upConstraints, BC.LftLe Γ (some c.longer) (some b) := by
+  rcases Env.hctx_lftLe_hidden hhw.not_live hup h a rfl ha with ⟨y, hy, hym⟩ | ⟨c, hcu, y, hy, hcy⟩
+  · cases hy
+    exact .inl hym
+  · cases hy
+    exact .inr ⟨c, hcu, hcy⟩
 
 /-- A hidden lifetime is hidden by a single binding (`hidden_wf`: no duplicate). -/
 theorem Env.hidden_pos_unique {Ω : Env} (hnd : Ω.hidden.Nodup) {i j : Nat}

@@ -129,13 +129,14 @@ namespace BorrowCheck.LLBCA
     (its header and type arguments) are outside `γs ∪ hidden` (`Env.not_foldHidden_of_outer` /
     `_of_valid` for a fold seen by BC) and its existentials satisfy the conditions of
     `Env.existentialRegion_not_bad` (`Env.unanchored_no_anchor`, `Env.existential_not_chain`). -/
-theorem Env.foldSnapRegion_of_fieldType {γs : List Lifetime} {Ω : Env} {α₀ : Lifetime}
-    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Ty}
-    {ηs : List Lifetime} {k : Nat} {τf : BC.Ty}
-    (hK : ∀ y ∈ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes, ¬ Env.FoldHidden γs Ω y)
+theorem Env.foldSnapRegion_of_fieldType {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
+    {α₀ : Lifetime} {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
+    {τs : List BC.Ty} {ηs : List Lifetime} {k : Nat} {τf : BC.Ty}
+    (hK : ∀ y ∈ (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes,
+      ¬ Env.FoldHiddenUp Γ γs Ω y)
     (hex : ∀ η ∈ ηs, η ∈ Ω.hidden ∧ (∀ z, (z, η) ∉ Ω.anchors) ∧ η ≠ α₀ ∧ η ∉ Ω.chain α₀)
     (hk : (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some τf) {y : Lifetime}
-    (hy : y ∈ τf.lifetimes) : Env.FoldSnapRegion γs Ω α₀ (some y) := by
+    (hy : y ∈ τf.lifetimes) : Env.FoldSnapRegion Γ γs Ω α₀ (some y) := by
   intro y' hy'
   cases hy'
   rcases BC.TypeDecl.mem_fieldTypes_lifetimes hk hy with hα | hγ | ⟨v, hv, hyv⟩
@@ -155,14 +156,19 @@ theorem Env.foldSnapRegion_of_fieldType {γs : List Lifetime} {Ω : Env} {α₀ 
     itself a fold-pass snapshot region (`∅`, outside `γs ∪ hidden`, or an unanchored existential
     not in `α₀`'s chain): `Env.foldPass_not_normBad_of_snapshot` at `x ≤ x`. -/
 theorem Env.foldPass_shrRegion_not_bad {Γ : BC.LftCtx} {γs : List Lifetime} {Ω : Env}
-    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω) {α₀ a : Lifetime}
+    (hh : HideCtx Γ γs) (hhw : Env.HiddenWf (hideBase Γ γs) Ω)
+    (hup : Env.UpWf (hideBase Γ γs) Ω) (hγ_up : ∀ c ∈ Ω.upConstraints, c.longer ∉ γs)
+    {α₀ a : Lifetime}
+    (hα₀_up : ∀ c ∈ Ω.upConstraints,
+      ¬ BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some c.longer) (some α₀))
     (hα₀ : Env.FoldHidden γs Ω α₀) (hnp : ¬ Ω.ProtAfterHide Γ γs α₀)
     (haα : BC.LftLe (Env.hctx (hideBase Γ γs) Ω) (some a) (some α₀)) {β : Option Lifetime}
-    (hβ : Env.FoldSnapRegion γs Ω α₀ β) : ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a β := by
+    (hβ : Env.FoldSnapRegion Γ γs Ω α₀ β) : ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a β := by
   cases β with
   | none => exact BC.NormBad.not_none
   | some x =>
-      exact Env.foldPass_not_normBad_of_snapshot hh hhw hα₀ hnp haα (.reflOld rfl) hβ
+      exact Env.foldPass_not_normBad_of_snapshot hh hhw hup hγ_up hα₀_up hα₀ hnp haα (.reflOld rfl)
+        hβ
 
 end BorrowCheck.LLBCA
 

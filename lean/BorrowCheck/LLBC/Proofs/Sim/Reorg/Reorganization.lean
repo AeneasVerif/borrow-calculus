@@ -1176,6 +1176,17 @@ private theorem unfold_perm {Γ : BC.LftCtx} {Ω : Env} {ηs γs : List Lifetime
     hfresh.not_mem hxγ (Finset.mem_union_right _
       (Finset.mem_sdiff.mpr ⟨hx, by simpa using hxη⟩))))
 
+private theorem envWrite_of_elems_eq {Ω₁ Ω₁' Ω₂ : Env} {π : Path} {v : Value}
+    (he : Ω₁.elems = Ω₁'.elems) (hw : EnvWrite Ω₁ π v Ω₂) :
+    EnvWrite Ω₁' π v (Ω₂.withUp Ω₁'.upConstraints) := by
+  cases hw with
+  | @base root out hl hwr hΩ₂ =>
+      subst hΩ₂
+      have hl' : Ω₁'.lookup π.pos = some root := by
+        simpa only [Env.lookup, Env.bindings, he] using hl
+      refine .base hl' hwr ?_
+      simp only [Env.withUp, Env.update, he]
+
 /-- The data of a reveal at constructor `n` (Reorg-Unfold, Eval-Match), read in `Ω.rename e`
     for the permutation `e` of `unfold_perm`. -/
 private theorem unfold_renamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π : Path}
@@ -1185,7 +1196,7 @@ private theorem unfold_renamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π :
     (hD : D.WellFormed) (hbind : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
     (he : ∀ x ∈ Ω.lifetimesNl, e x = renameMap ηs γs x) :
-    Ω.rename (renameMap ηs γs) = Ω.rename e ∧
+    (Ω.rename (renameMap ηs γs)).elems = (Ω.rename e).elems ∧
       υs.map (Value.rename (renameMap ηs γs)) = υs.map (Value.rename e) ∧
       EnvRead (Ω.rename e) π
         (.adt T n false (some (αs.map (fun α => α.map e), renameBC e θ₀)) (τs.map (renameBC e))
@@ -1196,8 +1207,8 @@ private theorem unfold_renamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π :
       (τs.length = (τs.map (renameBC e)).length) ∧
       ∀ j (hj : j < τs.length),
         BC.Compat D τs[j] ((τs.map (renameBC e))[j]'(by simpa using hj)) := by
-  have hΩ : Ω.rename (renameMap ηs γs) = Ω.rename e :=
-    Env.rename_congr hbind (fun x hx => (he x hx).symm)
+  have hΩ : (Ω.rename (renameMap ηs γs)).elems = (Ω.rename e).elems :=
+    Env.rename_congr_elems hbind (fun x hx => (he x hx).symm)
   have hwv : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).WeakWellFormed D Δ := by
     cases hr with
     | base hlook hread =>
@@ -1205,9 +1216,10 @@ private theorem unfold_renamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π :
         have hmem : (b, r) ∈ Ω.bindings := List.mem_of_getElem? hb
         subst hbr
         exact (hbind _ hmem).read hread
-  have hrρ := EnvRead.rename (renameMap ηs γs) hr
+  have hrρ : EnvRead (Ω.rename e) π _ :=
+    (EnvRead.rename (renameMap ηs γs) hr).same_lookups (fun i => by
+      simp only [Env.lookup, Env.bindings, hΩ])
   have hre := EnvRead.rename e hr
-  rw [hΩ] at hrρ
   have hυ : υs.map (Value.rename (renameMap ηs γs)) = υs.map (Value.rename e) := by
     obtain ⟨pos, P⟩ := π
     have := EnvRead.det hrρ hre
@@ -1405,31 +1417,33 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       subst Ω'
       exact ⟨Ω_l, .refl rfl, hEnv.rename hm hweak.bindingsWf hinj,
         ReorgMemory.rename hm.declsWf hweak.tyVarsWf hweak.bindingsWf hinj⟩
-  | fold hp hf _ _ _ hw _ =>
+  | fold hp hf _ _ _ _ hw _ hΩ _ =>
+      subst hΩ
       have hr := hp.read_at_output
       have hwv := hweak.read hr
       have hwv' := hf.weak hm.declsWf hwv
-      apply value_write_transfer hm hEnv hr hw hwv.toBC_closed hwv'.toBC_closed
-        (BC.Compat.toShape (hf.compat_toBC hm.declsWf hwv))
-      intro w hv
-      exact ⟨w, hf.toLLBC hm.declsWf hwv hv, ValueChange.refl D Ω.loanSet w,
-        Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf hwv'⟩
-  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ hp _ _ _ hfresh hρ _ hw =>
-      subst hρ
+      obtain ⟨Ω'_l, hreorg, hEnv', hm'⟩ := value_write_transfer hm hEnv hr hw hwv.toBC_closed
+        hwv'.toBC_closed (BC.Compat.toShape (hf.compat_toBC hm.declsWf hwv))
+        (fun hv => ⟨_, hf.toLLBC hm.declsWf hwv hv, ValueChange.refl D Ω.loanSet _,
+          Value.MemoryWf.of_weak hm.declsWf hweak.tyVarsWf hwv'⟩)
+      exact ⟨Ω'_l, hreorg, hEnv'.withUp _, hm'.withUp _⟩
+  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ Ω_w U hp _ _ _ hfresh hρ _ _ hw hΩ =>
+      subst hρ hΩ
       have hD := hm.declsWf
       obtain ⟨e, he⟩ := unfold_perm hfresh
       obtain ⟨hΩ, hυ, hr₁, hwv₁, hnew, hlen, hc⟩ :=
         unfold_renamed hD hweak.bindingsWf hp.read_at_output he
-      rw [hΩ, hυ] at hw
+      have hw' := envWrite_of_elems_eq hΩ (hυ ▸ hw)
       have hEnv₁ := hEnv.rename hm hweak.bindingsWf e.injective
       have hm₁ := ReorgMemory.rename hD hweak.tyVarsWf hweak.bindingsWf e.injective
-      apply value_write_transfer hm₁ hEnv₁ hr₁ hw hwv₁.toBC_closed hnew.toBC_closed
-        (BC.Compat.toShape (unfold_compat_toBC hwv₁ hnew hlen hc))
-      intro w hv
-      exact ⟨w, unfold_toLLBC hD hwv₁ hlen hc hv, ValueChange.refl D _ w,
-        Value.MemoryWf.of_weak hD hweak.tyVarsWf hnew⟩
-  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
-      hlenu hlenu' hv₀ hsteps _ _ _ _ _ _ hw _ =>
+      obtain ⟨Ω'_l, hreorg, hEnv', hm'⟩ := value_write_transfer hm₁ hEnv₁ hr₁ hw' hwv₁.toBC_closed
+        hnew.toBC_closed (BC.Compat.toShape (unfold_compat_toBC hwv₁ hnew hlen hc))
+        (fun hv => ⟨_, unfold_toLLBC hD hwv₁ hlen hc hv, ValueChange.refl D _ _,
+          Value.MemoryWf.of_weak hD hweak.tyVarsWf hnew⟩)
+      exact ⟨Ω'_l, hreorg, hEnv'.withUp _, hm'.withUp _⟩
+  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H Ω_w U hp hlenPi hlenγ _ hlenv
+      hlenu hlenu' hv₀ hsteps _ _ _ _ _ _ _ hw _ hΩ _ =>
+      subst hΩ
       have hD := hm.declsWf
       have hΔ := hweak.tyVarsWf
       have hr := hp.read_at_output
@@ -1473,7 +1487,7 @@ theorem direct_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         (by simpa only [Value.toBC, BC.Ty.shape] using hcτ.toShape)
         (fun hv => ⟨_, .botSome rfl hv, ValueChange.refl D _ _,
           Value.MemoryWf.of_weak hD hΔ hnew⟩)
-      exact ⟨Ω'_l, hreorg.trans hreorg', hEnv', hm'⟩
+      exact ⟨Ω'_l, hreorg.trans hreorg', hEnv'.withUp _, hm'.withUp _⟩
   | pinDeadMutBorrow hr hsub hw hΓ =>
       refine ⟨Ω_l, .refl rfl, write_erase_identity hEnv hr hw ?_,
         ReorgMemory.of_weak (hweak.pinDeadMutBorrow hr hw)⟩
@@ -1678,6 +1692,7 @@ theorem Env.ClosedCycles.endDeadShrBorrow {Ω Ω' : Env} {π : Path} {ℓ : Loan
 theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} (he : DirectReorg D Δ Γ Ω Γ' Ω')
     (hs : LLBC.SimInv D Δ Γ Ω) : LLBC.SimInv D Δ Γ' Ω' := by
+  have hkf := Call.DirectReorg.keepsFrozen he
   cases he with
   | freshSymbolic hf hp hq hw hΓ =>
       subst hΓ
@@ -1731,8 +1746,8 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
   | renameHidden hinj hfix _ hΓ hΩ =>
       subst hΓ; subst hΩ
       exact ⟨hs.1.rename hinj hfix hs.2, hs.2.rename hinj⟩
-  | @fold _ _ v v' _ hp hf _ hfr hc hw hΓ =>
-      subst hΓ
+  | @fold _ _ v v' _ Ω_w U hp hf _ hfr hc _ hw _ hΩ hΓ =>
+      subst hΩ hΓ
       have hr := hp.read_at_output
       have hD := hs.1.declsWf
       have hwv := hs.1.read hr
@@ -1756,18 +1771,20 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
           | value hv hv' =>
               subst hv; subst hv'
               exact ⟨rfl, rfl⟩)
-      exact ⟨hweak'.killSet (noOutliveFrozen_of_unconstrained hfr hc),
-        hs.2.envWrite hw (hsafe.2.write_sameShape (.base rfl rfl) (.base rfl rfl) hhead hchildren)
-          hsafe.1⟩
-  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ hp _ _ _ hfresh hρ hΓ hw =>
-      subst hρ; subst hΓ
+      exact ⟨(hweak'.killSet (noOutliveFrozen_of_unconstrained hfr hc)).withUp _,
+        (hs.2.envWrite hw (hsafe.2.write_sameShape (.base rfl rfl) (.base rfl rfl) hhead hchildren)
+          hsafe.1).withUp _⟩
+  | @unfold _ π T _ αs θ₀ τs υs ηs γs ζ φ ρ Ω_w U hp _ _ _ hfresh hρ hU hΓ hw hΩ =>
+      subst hρ hU hΓ hΩ
       have hD := hs.1.declsWf
       obtain ⟨e, he⟩ := unfold_perm hfresh
       obtain ⟨hΩ, hυ, hr₁, hwv₁, hnew, hlen, hc⟩ :=
         unfold_renamed hD hs.1.bindingsWf hp.read_at_output he
-      rw [hΩ, hυ] at hw
-      have hΔ : TyVarCtx.WellFormed D Δ (Γ.extend γs []) :=
-        TyVarCtx.WellFormed.extend_nil_iff_any.mpr hs.1.tyVarsWf
+      have hw' := envWrite_of_elems_eq hΩ (hυ ▸ hw)
+      have hfrz : (extendUp Γ γs _).frozen = Γ.frozen :=
+        Finset.Subset.antisymm (extendUp_frozen_subset _ _ _) hkf.1
+      have hΔ : TyVarCtx.WellFormed D Δ (extendUp Γ γs _) :=
+        hs.1.tyVarsWf.of_keepsFrozen hkf hfrz
       have hweak₁ := hs.1.rename_to e.injective hΔ hs.2
       have hcc₁ := hs.2.rename e.injective
       have hchildren : ∀ el,
@@ -1777,12 +1794,12 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         intro el
         cases el with
         | var | deref | loan | bot | cycle | ifThenElse | field => rfl
-      exact ⟨hw.weak_runtime_metadata hr₁ hweak₁ hnew (unfold_compat_toBC hwv₁ hnew hlen hc)
-          hchildren ⟨rfl, rfl⟩,
-        Env.ClosedCycles.write_sameShape hcc₁ hr₁ hw rfl hchildren⟩
-  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H hp hlenPi hlenγ _ hlenv
-      hlenu hlenu' hv₀ hsteps _ _ _ hfr _ hc hw hΓ =>
-      subst hΓ
+      exact ⟨(hw'.weak_runtime_metadata hr₁ hweak₁ hnew (unfold_compat_toBC hwv₁ hnew hlen hc)
+          hchildren ⟨rfl, rfl⟩).withUp _,
+        (Env.ClosedCycles.write_sameShape hcc₁ hr₁ hw' rfl hchildren).withUp _⟩
+  | @forgetMutBorrow _ π ℓ β₀ β τ_p_0 τ_p v₀ n Pis γss vs us us' H Ω_w U hp hlenPi hlenγ hH hlenv
+      hlenu hlenu' hv₀ hsteps _ _ _ hfr _ hc _ hw hU hΩ hΓ =>
+      subst hH hU hΩ hΓ
       have hD := hs.1.declsWf
       have hΔ := hs.1.tyVarsWf
       have hr := hp.read_at_output
@@ -1826,8 +1843,14 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
             subst c
             exact hcc_n
         | var | deref | loan | ifThenElse | cycle | field => simp [Value.childAt] at hce
-      exact ⟨hweak'.killSet (noOutliveFrozen_of_unconstrained hfr hc),
-        hs.2.envWrite hw hnv hsafe.1⟩
+      have hfrz : ((Γ.kill _).extendConstraints _).frozen = Γ.frozen :=
+        Finset.Subset.antisymm
+          ((extendConstraints_frozen_subset _ _).trans (kill_frozen_subset _ _))
+          hkf.1
+      have hΔ' : TyVarCtx.WellFormed D Δ ((Γ.kill _).extendConstraints _) :=
+        hs.1.tyVarsWf.of_keepsFrozen hkf hfrz
+      exact ⟨(hweak'.recontextualize hΔ').withUp _,
+        (hs.2.envWrite hw hnv hsafe.1).withUp _⟩
   | pinDeadMutBorrow hr hsub hw hΓ =>
       subst hΓ
       exact ⟨hs.1.pinDeadMutBorrow hr hw,
@@ -1838,31 +1861,43 @@ theorem direct_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- A reveal at any constructor `n` (the renaming `{η⃗ ↦ γ⃗}` of all of `Ω` and the write of
     the constructor application, as in Reorg-Unfold and Eval-Match) is an LLBC
-    reorganization under `toLLBC` and keeps the simulation invariant in `Γ ∪ {γ⃗}`. -/
-theorem reveal_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    reorganization under `toLLBC` and keeps the simulation invariant in `extendUp Γ γs U`. -/
+theorem reveal_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω_w : Env}
     {Ω_l : LLBC.Env} {π : Path} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {θ₀ : BC.Ty}
     {τs : List BC.Ty} {υs : List Value} {ηs γs : List Lifetime} {ζ : Option Lifetime}
-    {φ : Bool} (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
+    {φ : Bool} {U : Finset BC.LftConstraint}
+    (hs : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
     (hr : EnvRead Ω π (.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ))
     (hfresh : BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)))
+    (hU : U = (Ω.rename (renameMap ηs γs)).upConstraints.filter (fun c => c.shorter ∈ γs.toFinset))
     (hw : EnvWrite (Ω.rename (renameMap ηs γs)) π
-      (.adt T n true none τs (υs.map (Value.rename (renameMap ηs γs))) [] none false) Ω') :
-    ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
-      LLBC.SimInv D Δ (Γ.extend γs []) Ω' := by
+      (.adt T n true none τs (υs.map (Value.rename (renameMap ηs γs))) [] none false) Ω_w) :
+    ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧
+      EnvToLLBC D Δ (Ω_w.withUp ((Ω.rename (renameMap ηs γs)).upConstraints \ U)) Ω'_l ∧
+      LLBC.SimInv D Δ (extendUp Γ γs U)
+        (Ω_w.withUp ((Ω.rename (renameMap ηs γs)).upConstraints \ U)) := by
   have hD := hs.1.declsWf
   have hm := ReorgMemory.of_simInv hs
   obtain ⟨e, he⟩ := unfold_perm hfresh
   obtain ⟨hΩ, hυ, hr₁, hwv₁, hnew, hlen, hc⟩ := unfold_renamed hD hs.1.bindingsWf hr he
-  rw [hΩ, hυ] at hw
+  have hw' := envWrite_of_elems_eq hΩ (hυ ▸ hw)
   have hEnv₁ := hEnv.rename hm hs.1.bindingsWf e.injective
   have hm₁ := ReorgMemory.rename hD hs.1.tyVarsWf hs.1.bindingsWf e.injective
-  obtain ⟨Ω'_l, hreorg, hEnv', -⟩ := value_write_transfer hm₁ hEnv₁ hr₁ hw hwv₁.toBC_closed
+  obtain ⟨Ω'_l, hreorg, hEnv', -⟩ := value_write_transfer hm₁ hEnv₁ hr₁ hw' hwv₁.toBC_closed
     hnew.toBC_closed (BC.Compat.toShape (unfold_compat_toBC hwv₁ hnew hlen hc))
     (fun hv => ⟨_, unfold_toLLBC hD hwv₁ hlen hc hv, ValueChange.refl D _ _,
       Value.MemoryWf.of_weak hD hs.1.tyVarsWf hnew⟩)
-  have hΔ : TyVarCtx.WellFormed D Δ (Γ.extend γs []) :=
-    TyVarCtx.WellFormed.extend_nil_iff_any.mpr hs.1.tyVarsWf
+  have hfr_live : ∀ γ ∈ γs, γ ∉ Γ.live := fun γ hγ hlive =>
+    hfresh.not_mem hγ (Finset.mem_union_left _ (Finset.mem_union_left _ hlive))
+  have hU_sh : ∀ c ∈ U, c.shorter ∈ γs.toFinset := fun c hc => by
+    rw [hU] at hc
+    exact (Finset.mem_filter.mp hc).2
+  have hk : Call.KeepsFrozen Γ (extendUp Γ γs U) := Call.KeepsFrozen.extendUp hfr_live hU_sh
+  have hfrz : (extendUp Γ γs U).frozen = Γ.frozen :=
+    Finset.Subset.antisymm (extendUp_frozen_subset _ _ _) hk.1
+  have hΔ : TyVarCtx.WellFormed D Δ (extendUp Γ γs U) :=
+    hs.1.tyVarsWf.of_keepsFrozen hk hfrz
   have hweak₁ := hs.1.rename_to e.injective hΔ hs.2
   have hcc₁ := hs.2.rename e.injective
   have hchildren : ∀ el,
@@ -1872,10 +1907,10 @@ theorem reveal_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     intro el
     cases el with
     | var | deref | loan | bot | cycle | ifThenElse | field => rfl
-  exact ⟨Ω'_l, hreorg, hEnv',
-    hw.weak_runtime_metadata hr₁ hweak₁ hnew (unfold_compat_toBC hwv₁ hnew hlen hc)
-      hchildren ⟨rfl, rfl⟩,
-    Env.ClosedCycles.write_sameShape hcc₁ hr₁ hw rfl hchildren⟩
+  exact ⟨Ω'_l, hreorg, hEnv'.withUp _,
+    (hw'.weak_runtime_metadata hr₁ hweak₁ hnew (unfold_compat_toBC hwv₁ hnew hlen hc)
+      hchildren ⟨rfl, rfl⟩).withUp _,
+    (Env.ClosedCycles.write_sameShape hcc₁ hr₁ hw' rfl hchildren).withUp _⟩
 
 private theorem reorg_weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {s t : BC.LftCtx × Env}

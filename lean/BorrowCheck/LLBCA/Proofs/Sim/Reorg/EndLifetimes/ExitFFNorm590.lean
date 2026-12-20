@@ -553,8 +553,11 @@ theorem Env.FrozenKillStepsHeld2.ffNormWrite_m590A {Δ : TyVarCtx} {Γ : BC.LftC
         (¬ Ω.OutsideCurFrame q ∧ Ω.InsideFoldedHidingChain q α₀)) :
     Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω' := by
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hu
   have hM := hf.main
   have hO := hf.outer
   have hnvb : ∀ T : PathElems, ¬ Ω.VisiblePath (π ++ T) := by
@@ -573,7 +576,7 @@ theorem Env.FrozenKillStepsHeld2.ffNormWrite_m590A {Δ : TyVarCtx} {Γ : BC.LftC
     rw [← hlen]
     exact h
   refine .of_parts (fun q ℓ' α₀ α τ0 τp w hx hnv hc hhc => ?_)
-    (fun q ℓ' α₀ a' τ0 τp w ⟨hx, hnv, ho, hh', hfz⟩ => ?_)
+    (fun q ℓ' α₀ a' τ0 τp w ⟨hx, hnv, ho, hh', hha', hfz⟩ => ?_)
   · rcases EnvWrite.ffNorm_mb_back_m590A hh hr hw hx with ⟨e, R', rfl, w₀, hx₀, htr⟩ |
       ⟨hq, w₀, hx₀, hw₀⟩
     · have hc₀ := Env.wrapAt_subject (q' := π ++ (e :: R')) hhid hP' hlen rfl hc
@@ -617,7 +620,8 @@ theorem Env.FrozenKillStepsHeld2.ffNormWrite_m590A {Δ : TyVarCtx} {Γ : BC.LftC
       ⟨hq, w₀, hx₀, hw₀⟩
     · exact absurd (hout' _ ho) hcurπ
     · obtain ⟨hpi, -, -, -⟩ := Env.posKept_of_write hw q hq
-      have hO₀ := hO q ℓ' α₀ a' τ0 τp w₀ ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', hfz⟩
+      have hO₀ := hO q ℓ' α₀ a' τ0 τp w₀
+        ⟨hx₀, hpi hnv, hout' q ho, by rwa [hhid] at hh', by rwa [hhid] at hha', hfz⟩
       rw [hK]
       rcases hw₀ with rfl | ⟨P₂, hπ, hwr⟩
       · exact hO₀
@@ -891,7 +895,9 @@ theorem Env.ExitFFNormStep_m590A.facts {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
         cases hv
         exact Value.FoldedSpineAlong.pinAlong W hQ) hK hh hP',
     fun L Φ _ => Call.Env.KillCarry.of_outFrames_eq hout (fun a h => by rwa [hh] at h)
-      (fun p hp => by rwa [ha]),
+      (fun p hp => by rwa [ha])
+      (Env.hctx_up_of_sub (Finset.Subset.refl _) (fun a ha' => .inl (by rwa [hh]))
+        (fun _ _ hl hnh => ⟨hl, fun h' => hnh (by rwa [hh] at h')⟩)),
     fun L Φ hP3 => hP3.update_cur_m453B hget hi⟩
 
 /-! ## The NUNFOLD half -/
@@ -967,7 +973,7 @@ theorem Env.CrossNonSubj_m230I.write_self_m590A {Γ : BC.LftCtx} {Ω Ω' : Env} 
     {nt : Value} (h : Env.CrossNonSubj_m230I Γ Ω π) (hw : EnvWrite Ω π nt Ω')
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors) :
     Env.CrossNonSubj_m230I Γ Ω' π := by
-  intro q S ℓ β₀ β' σ_0 σ u₀ hπ hS hx hβ hβp
+  intro q S ℓ β₀ β' σ_0 σ u₀ hπ hS hx
   obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hhid hanc
   have hlenπ : π.projs.length = q.projs.length + S.length := by
     rw [hπ, Path.append_projs, List.length_append]
@@ -977,21 +983,24 @@ theorem Env.CrossNonSubj_m230I.write_self_m590A {Γ : BC.LftCtx} {Ω Ω' : Env} 
     simp only [Path.append_projs, List.length_append, List.length_cons] at this
     omega
   obtain ⟨-, hph, -, -⟩ := Env.posKept_of_write hw q hq
-  have hβ₀ : β₀ ∈ Ω.hidden := by rwa [hhid] at hβ
-  have hβ₀p : β₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hβp
-  rcases EnvWrite.read_cases hw hx with ⟨-, hx₀⟩ | ⟨S', rfl, -⟩ | ⟨S', hS', hne, o, ho, hwo⟩
-  · exact Env.InsideFoldedHidingChain.transport (fun η hη => (hch β₀) ▸ hη) hph
-      (h q S ℓ β₀ β' σ_0 σ u₀ hπ hS hx₀ hβ₀ hβ₀p)
-  · exfalso
-    have := congrArg (fun π : Path => π.projs.length) hπ
-    simp only [Path.append_projs, List.length_append] at this
-    omega
-  · cases S' with
-    | nil => exact absurd rfl hne
-    | cons e S'' =>
-        obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwo
-        exact Env.InsideFoldedHidingChain.transport (fun η hη => (hch β₀) ▸ hη) hph
-          (h q S ℓ β₀ β' σ_0 σ w₀ hπ hS ho hβ₀ hβ₀p)
+  have hx₀ : ∃ w₀, EnvRead Ω q (.mutBorrow ℓ β₀ β' σ_0 σ w₀) := by
+    rcases EnvWrite.read_cases hw hx with ⟨-, hx₀⟩ | ⟨S', rfl, -⟩ | ⟨S', hS', hne, o, ho, hwo⟩
+    · exact ⟨u₀, hx₀⟩
+    · exfalso
+      have := congrArg (fun π : Path => π.projs.length) hπ
+      simp only [Path.append_projs, List.length_append] at this
+      omega
+    · cases S' with
+      | nil => exact absurd rfl hne
+      | cons e S'' =>
+          obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwo
+          exact ⟨w₀, ho⟩
+  obtain ⟨w₀, hw₀⟩ := hx₀
+  have h0 := h q S ℓ β₀ β' σ_0 σ w₀ hπ hS hw₀
+  refine ⟨fun hβ hβp => Env.InsideFoldedHidingChain.transport (fun η hη => (hch β₀) ▸ hη) hph
+      (h0.1 (by rwa [hhid] at hβ) (by rwa [hP'] at hβp)),
+    fun a ha hβ hβp => Env.InsideFoldedHidingChain.transport (fun η hη => (hch a) ▸ hη) hph
+      (h0.2 a ha (by rwa [hhid] at hβ) (by rwa [hP'] at hβp))⟩
 
 /-- **The fresh kill-steps of a NUNFOLD** (round m590A): the borrows below the unfolded node are
     the folded node's (same children, `Env.fksFresh_sameChildren_m335A`); a borrow crossed strictly
@@ -1044,7 +1053,7 @@ theorem Env.NestedUnfoldStep_m468A.fksFresh_m590A {Δ : TyVarCtx} {Γ : BC.LftCt
     rw [hh, hP'] at hs
     obtain ⟨hβ, hβp⟩ := Finset.mem_sdiff.mp hs
     exact hnhc (Env.InsideFoldedHidingChain.transport (fun η hη => (hch β₀) ▸ hη) hph
-      (hcf q S ℓ β₀ β' σ_0 σ u₀ hqπ hSne hu₀ (List.mem_toFinset.mp hβ) hβp))
+      ((hcf q S ℓ β₀ β' σ_0 σ u₀ hqπ hSne hu₀).1 (List.mem_toFinset.mp hβ) hβp))
   · exact hcurq ho
 
 /-- **A NUNFOLD lowers the folded ADT nodes** (round m590A; one fold becomes a constructed value,

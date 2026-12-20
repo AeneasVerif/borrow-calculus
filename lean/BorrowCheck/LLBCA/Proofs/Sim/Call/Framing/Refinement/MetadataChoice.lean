@@ -244,7 +244,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.EndLifetimes.shape_m49w3 {D : BC.DeclCtx} {
     induction hf with
     | nil => rfl
     | cons hh _ ih => simp only [List.map_cons, hh.1, ih]
-  exact key h.2
+  exact key h.2.1
 
 /-- The closing drop keeps the shape. -/
 theorem Env.dropDeadHidden_shape_m49w3 (Ω : Env) : Env.Shape_m49w3 Ω Ω.dropDeadHidden :=
@@ -315,7 +315,7 @@ theorem Env.goneAtEnd_m49w3 {D : BC.DeclCtx} {Γk : BC.LftCtx} {Ω_f Ω' : Env}
       exact ⟨Q' ++ Q, m, hru.append hm, hm0⟩
     · exact ⟨Q', _, hru, hn⟩
   obtain ⟨Q, m, hm, hm0⟩ := hQ
-  obtain ⟨⟨b₀, r₀⟩, hsrc, -, hR⟩ := List.Forall₂.exists_of_getElem?_right hmeta.2 hb'
+  obtain ⟨⟨b₀, r₀⟩, hsrc, -, hR⟩ := List.Forall₂.exists_of_getElem?_right hmeta.2.1 hb'
   obtain ⟨m₀, hm₀, hrel⟩ := Value.EndLifetimes.read_back_tu Q hR hm
   have h0 := Value.EndLifetimes.slotHead_back_m359B hrel hm0
   have hnl := Env.noLifetimeFor_read hnone
@@ -517,7 +517,8 @@ theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Ξ Ω) ∅ allowDead)
     (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') (hL : ∀ k, L k ⊆ Ξ.live) :
     Env.KillCarry D Δ L Φ Ξ Ω Ξ Ω' := by
-  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
+  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' :=
+    ⟨(Env.EndLifetimes.iff_hctx.mp hend).1, (Env.EndLifetimes.iff_hctx.mp hend).2.1⟩
   refine Env.KillCarry.ofOld
     ⟨fun k F _ hk => ?_, fun k F _ hk => ?_, fun k F hF hk x v' hm => ?_,
     .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_), fun k F hF hb hA => ?_⟩
@@ -533,7 +534,7 @@ theorem Env.KillCarry.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       intro x v' hm
       obtain ⟨i, hi, hget'⟩ := Env.mem_iterate_outFrames_iff_m167B.mp hm
       rw [← Env.outOffset_of_frames_m167B (k + 1) hend.left] at hi
-      have hr := List.Forall₂.getElem?_rel hend.right i
+      have hr := List.Forall₂.getElem?_rel hend.2.1 i
       rw [hget'] at hr
       generalize hg : Ω.bindings[i]? = a at hr
       cases hr with
@@ -813,7 +814,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.RunNodeCorr_m49w3.endLifetimes_m49w3 {D : B
     (hmeta : Env.EndLifetimes D Γk Ω_f Ω') : Env.RunNodeCorr_m49w3 Ω₀ Ω' A := by
   intro p n hp hr hh
   obtain ⟨b', r', hb', hrd⟩ := hr.binding_m47w3
-  obtain ⟨⟨b₀, r₀⟩, hsrc, -, hR⟩ := List.Forall₂.exists_of_getElem?_right hmeta.2 hb'
+  obtain ⟨⟨b₀, r₀⟩, hsrc, -, hR⟩ := List.Forall₂.exists_of_getElem?_right hmeta.2.1 hb'
   obtain ⟨m₀, hm₀, hrel⟩ := Value.EndLifetimes.read_back_tu p.projs hR hrd
   exact h p m₀ hp (.of_binding_m47w3 hsrc hm₀) (hrel.hidShr_back_m49w3 hh)
 
@@ -1009,7 +1010,8 @@ theorem Env.KillStepsCarryQ.endLifetimes_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Env.hctx Ξ Ω) ∅ allowDead)
     (hnone : Ω.noLifetimeFor Ξ) (hend : Env.EndLifetimes D Ξ Ω Ω') :
     Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd Pd := by
-  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' := Env.EndLifetimes.iff_hctx.mp hend
+  have hrel : Env.EndRel D (Env.hctx Ξ Ω) Ω Ω' :=
+    ⟨(Env.EndLifetimes.iff_hctx.mp hend).1, (Env.EndLifetimes.iff_hctx.mp hend).2.1⟩
   intro k F _ hk
   simp only [Env.EndLifetimes.hctx_eq_of_live (Γ' := Ξ.thaw) hend rfl]
   refine hk.endRel_m40w3 hD (Env.EndRel.iterate_outFrames hrel k)
@@ -1089,7 +1091,8 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
     Env.ExitKit D Δ Γ Ω → Env.MembersUnexposed_m210C D Γ Ω → Env.OuterNFSyn_m349I Γ Ω →
     Env.OuterMbSyn_m353I Γ Ω → Env.RbHiddenEq Ω →
     Env.LoansLandedOuter D Γ Ω → Env.PromiseLandedOuter D Γ Ω →
-    Env.SimKitKS D Δ Γ [] Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
+    Env.SimKitKS D Δ Γ [] Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω → Env.CurHiddenPinned2V Γ Ω →
+    Env.ExitEndable D Δ Γ E Ω →
     (∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) →
     Env.OuterFormsF D Δ (Env.hctx Γ.thaw Ω) F 1 Ω →
     ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
@@ -1109,7 +1112,7 @@ def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F
         Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω →
         Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω →
         Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁) ∧
-      Env.SynStep_m372B Ω Ω₁
+      Env.SynStep_m372B Ω Ω₁ ∧ Ω₁.upConstraints = Ω.upConstraints
 
 /- Round m219A: the former open residue `Env.TrackedUncrossable.endPhase_TODO` ((iii-c): the anchor-chain
    inclusions `∀ k, Env.ChainSubTuD (Env.outFrames^[k] a) (Env.outFrames^[k] b)` across the
@@ -1252,6 +1255,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
     (hendable : Env.EndableOrNoHard D Δ (Γ.kill Alpha)
       (Env.hctx (Γ.kill Alpha) Ω) Ω)
     (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
@@ -1275,8 +1279,10 @@ theorem reorganization_endLifetimes_caller_framed_of
       Env.NCarryR_m262B D Γ.frozen Ω Ω' ∧ (∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) ∧
       (∀ L : Finset Lifetime, L ⊆ Γ.frozen →
         Env.RCarryG_m342 D Δ L Γ Ω (Γ.endLifetimes Alpha) Ω') ∧
-      Env.SynCarry_m372B Γ.frozen Ω Ω' := by
-  have hi := hinv.toReorgInvariantOf hgroup hendable hend
+      Env.SynCarry_m372B Γ.frozen Ω Ω' ∧
+      Ω'.upConstraints = Ω.upConstraints ∧
+      (∀ p ∈ Ω'.anchors, p ∈ Ω.anchors) := by
+  have hi := hinv.toReorgInvariantOf hgroup hendable hend hup_live
   /- round m328B: the slot fact at every state of the End's checked run, read by every run-level
      arrival transport below (before, each arrival read the row's former first part): carried
      along the run from the End's entry (`Env.EndRunSafe_m328B.of_entry_m328B`, G2); round m333B:
@@ -1335,7 +1341,7 @@ theorem reorganization_endLifetimes_caller_framed_of
      `Env.TrackedUncrossable.endPhase_TODO` is deleted, round m219A). -/
   have hpl' : Env.PinnedLinks D Δ (Γ.endLifetimes Alpha) Ω' := hif.pinnedLinks_endLifetimes hmetadata
   have horc' : Env.OuterRevealedCovered D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
-    (hinv.outerRevealed_endLifetimes hgroup).2 Ω_f Ω' _ hchecked hif hnone hclosedf
+    (hinv.outerRevealed_endLifetimes hgroup hup_live).2 Ω_f Ω' _ hchecked hif hnone hclosedf
     hmetadata
   have hac' : Env.AnchorsContained (Γ.endLifetimes Alpha) Ω' :=
     hif.anchorsContained_finish hmetadata
@@ -1345,6 +1351,20 @@ theorem reorganization_endLifetimes_caller_framed_of
       change a ∈ (Γ.kill Alpha).frozen
       rw [hgroup.killSet_frozen]
       exact hf ha)
+  have hup' : Env.UpWf (Γ.endLifetimes Alpha) Ω' := by
+    refine (hif.upWf.1.killSet Alpha hif.upWf.2).congr (le_of_eq hmetadata.2.2)
+      (fun x hx => by rwa [hmetadata.hidden_eq])
+      (fun p hp => (hmetadata.mem_anchors.mp hp).1) ?_
+    intro x v₂ hb₂ β hβ
+    obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hb₂
+    obtain ⟨⟨b₁, v₁⟩, hx, hbeq, hv⟩ :=
+      List.Forall₂.exists_of_getElem?_right (Env.EndLifetimes.iff_hctx.mp hmetadata).2.1
+        (List.getElem?_eq_some_iff.mpr ⟨hi, hget⟩)
+    simp only at hbeq
+    subst hbeq
+    have hm₁ : (BC.Binder.named x, v₁) ∈ Ω_f.bindings := List.mem_of_getElem? hx
+    have hbc := Value.EndLifetimes.toBC hv (Value.noLifetimeFor.hctx_iff_hctx.mp (hnone _ hm₁))
+    exact ⟨x, v₁, hm₁, BC.Ty.EndLifetimes.lifetimes_subset hbc hβ⟩
   have hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden ∧
       Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
     have haa : Env.AnchorsAcyclic Ω' :=
@@ -1354,14 +1374,19 @@ theorem reorganization_endLifetimes_caller_framed_of
         hif Env.slotForms_m44 hG19 hmetadata hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he)
         (fun _ h => h)
     obtain ⟨-, hst, -⟩ := Env.dropDeadHidden_simPreWrap hw'.declsWf hw' hd' hc' hacyc' hhw' hf'
-      hA' hp' hpl' hfks horc' hac' hvf' haa
+      hA' hp' hpl' hfks horc' hac' hvf' haa hup'
     exact ⟨hst.toCore, hst.frozenKillStepsPre.preWrap⟩
   have hΓW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
         (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω'.dropDeadHidden Ω₁ →
       Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden = Env.hctx (Γ.endLifetimes Alpha) Ω₁ := by
     intro Ω₁ hreach
     obtain ⟨-, -, -, -, hh, ha, -⟩ := Env.postWalk_carry hreach hstart.1 hstart.2
-    exact Env.hctx_congr (fun a => by rw [hh]) fun p => by rw [ha]
+    have hupW : Ω₁.upConstraints = Ω'.dropDeadHidden.upConstraints := by
+      clear hh ha
+      induction hreach with
+      | refl => rfl
+      | tail _ hstep ih => exact hstep.upConstraints_eq.trans ih
+    exact Env.hctx_congr (fun a => by rw [hh]) (fun p => by rw [ha]) hupW.symm
   /- round m247A (W2 of `reports/bc3-wI-m234.md`): (O) at the unhidden views at every walk state,
      from the End run's exit (`Cleanup/OuterViewWalk247.lean`) -/
   have hUW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
@@ -1412,14 +1437,17 @@ theorem reorganization_endLifetimes_caller_framed_of
   have htc₀ : Env.TrigCovAll_m620A D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
     ReorgEnd.walkStartTrigAll_m620A hinv hgroup hend hchecked hif hmetadata hto' hstart.1 hshape.1
       hshape.2 hPin hnone
+  have htcV₀ : Env.TrigCovAllV_m625A D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+    ReorgEnd.walkStartTrigAllV_m625A hinv hgroup hend hchecked hif hmetadata hto' hstart.1 hshape.1
+      hshape.2 hPin hnone
   have hkr₀ : Env.ExitKitRest D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
     Env.ExitKitRest.endPhase hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hmetadata
-  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, hwh, hwa, hnl, hkit⟩ :=
+  obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, hwh, hwa, hnl, hpin2VW, hkit⟩ :=
     Env.postPhaseWalk_kit_m625A hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hG19 hPin
       hmetadata hw' hd' hc' hacyc' hhw' hf' hA' hp' hpl' horc' hac' hvf' hgroup
       (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter) hΓW
       hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h)
-      hUW hMbW hSbW hLenW htc₀ hkr₀
+      hUW hMbW hSbW hLenW htc₀ htcV₀ hkr₀ hup'
   have hkw : Env.ExitKit D Δ (Γ.endLifetimes Alpha) Ω_w :=
     (hkit _ ((Env.ExitKitRest.walkStable Δ _).toAt_m139A _) hkr₀).toExitKit
   /- round m139A (`reports/m138D-part-C.md` C2–C3): the walk's kill carry for a family `L`
@@ -1459,10 +1487,11 @@ theorem reorganization_endLifetimes_caller_framed_of
       simpa only [Env.consAnonList_nil] using hinv.hiddenWf.not_live
     have hctx : Env.KillCarry D Δ L Φ' Γ Ω (Γ.kill Alpha) Ω :=
       Env.KillCarry.of_ctxLe (BC.Ctx.Le.killSet_self Γ Alpha) hX
-        fun x hx hl => by
+        (fun x hx hl => by
           cases (BC.Ctx.Le.killSet_self Γ Alpha).2 x (hX x hx) with
           | emptyDead hα_eq => cases hα_eq
-          | dead hα_eq hn => cases hα_eq; exact hn hl
+          | dead hα_eq hn => cases hα_eq; exact hn hl)
+        (fun c hc _ => hup_live c hc)
     /- round m33 (F-a1): the End run carries the landed live-viewed IFNH subjects pending
        (`Env.KillCarryQ`); the walk's landing wrap releases them (`Env.PostWalkStep.walkStepQ_m163B`,
        round m40; proved m163B / m183A) -/
@@ -1680,7 +1709,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     rw [← hK.2.2.1]
     exact ha
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
-    Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup)) rfl
+    Reorg.single (.endLifetimes hgroup (hi.endableDying (hinv.phaseOuterFacts_entry hgroup hup_live)) rfl
       hsteps hnone hclosedf hmetadata)
   /- round m262B: P3-N for every family along the post-phase walk, the anchor pairs kept -/
   have hWN : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω_w ∧
@@ -1737,11 +1766,11 @@ theorem reorganization_endLifetimes_caller_framed_of
       ⟨hstart.1, hstart.2, ReorgEnd.walkStartCovG_m628A _ hinv hgroup hend hchecked hif hmetadata
         hto' hstart.1 hshape.1 hshape.2 hPin hnone⟩
     exact hK.2.2
-  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hv₁, hkc₁, -, hanc₁, htuN₁, hrf₁, hS₁⟩ :=
+  obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hv₁, hkc₁, -, hanc₁, htuN₁, hrf₁, hS₁, hup₁⟩ :=
     hX _ Ω_w hpend
       (hpreW (Env.EndableOrNoHard.endPinPremises hinv hend hchecked hmetadata hw' hhw' hto'
         hR1' hdying))
-      hkw houW hnfW hmbW hrbW hLKW.1 hPLW hLKW.2.1 hLKW.2.2
+      hkw houW hnfW hmbW hrbW hLKW.1 hPLW hLKW.2.1 hLKW.2.2 hpin2VW
       (Env.ExitEndable.of_endableEntryRoots hinv hend (hbc.trans hto'))
       hvout hof
       /- the walk's `Fz`: the hidden lifetimes protected at the entry in the KILLED context
@@ -1821,6 +1850,7 @@ theorem reorganization_endLifetimes_caller_framed_of
     have hleK : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx (Γ.kill Alpha) Ω) :=
       Env.hctx_le_mono (BC.Ctx.Le.killSet_self Γ Alpha) hhwΩ.not_live
         (fun x hx hl => hhwΩ.not_live x hx (Finset.mem_filter.mp hl).1)
+        (fun c hc _ => hup_live c hc)
     have h₁ := ReorgEnd.rFormsG_runExit_m302A hinv hshrN hchecked hif hShΩ hleK hoff₁ h₀
     have h₂ := Env.RFormsG_m297A.endExit_m297A hif hmetadata hoff₂ hoff₃ h₁
     /- the walk -/
@@ -1835,24 +1865,26 @@ theorem reorganization_endLifetimes_caller_framed_of
       (fun X => Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) X ∧
         Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) X ∧
         X.hidden = Ω'.dropDeadHidden.hidden ∧ X.anchors = Ω'.dropDeadHidden.anchors ∧
+        X.upConstraints = Ω'.dropDeadHidden.upConstraints ∧
         Env.TrackedUnexposed D (fun _ => Ssel) (Env.exAt_m342 k Ssel) X ∧
         Env.RFormsG_m297A D Δ k Ssel Ω.hidden.toFinset
           (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) X)
       (fun X X' hs hX => by
-        obtain ⟨hc₀, hf₀, hh₀, ha₀, hu₀, hr₀⟩ := hX
+        obtain ⟨hc₀, hf₀, hh₀, ha₀, hup₀, hu₀, hr₀⟩ := hX
         obtain ⟨-, hc₁, hf₁, -, hh₁, ha₁, -⟩ := hs.carry hc₀ hf₀
         have hK : Env.hctx (Γ.endLifetimes Alpha) X =
             Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
-          Env.hctx_congr (fun x => by rw [hh₀]) fun q => by rw [ha₀]
-        refine ⟨hc₁, hf₁, hh₁.trans hh₀, ha₁.trans ha₀, hs.tuN_m252B _ _ hu₀, ?_⟩
+          Env.hctx_congr (fun x => by rw [hh₀]) (fun q => by rw [ha₀]) hup₀
+        refine ⟨hc₁, hf₁, hh₁.trans hh₀, ha₁.trans ha₀, hs.upConstraints_eq.trans hup₀,
+          hs.tuN_m252B _ _ hu₀, ?_⟩
         exact hr₀.postWalkStep_m297A hc₀ hf₀ hu₀.selUnexposed_m342
-          (fun i root Q α₀ a hi hα => Env.drMemberSel_of_frz_m302A (hSfrz X ha₀) i root Q α₀ a
+          (fun i root Q α₀ a hi _ hα => Env.drMemberSel_of_frz_m302A (hSfrz X ha₀) i root Q α₀ a
             hi hα) hs (by rw [hK]; exact BC.Ctx.Le.refl _))
-      ⟨hstart.1, hstart.2, rfl, rfl, hTUs, h₂⟩
-    obtain ⟨-, -, hhw₀, haw₀, hTUw, hRw⟩ := hW
+      ⟨hstart.1, hstart.2, rfl, rfl, rfl, hTUs, h₂⟩
+    obtain ⟨-, -, hhw₀, haw₀, hupw₀, hTUw, hRw⟩ := hW
     have hKw : Env.hctx (Γ.endLifetimes Alpha) Ω_w =
         Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
-      Env.hctx_congr (fun x => by rw [hhw₀]) fun q => by rw [haw₀]
+      Env.hctx_congr (fun x => by rw [hhw₀]) (fun q => by rw [haw₀]) hupw₀
     /- the exit pass -/
     have hR₁ : Env.RFormsGE_m315B D Δ k Ssel Ω.hidden.toFinset
         (Env.hctx (Γ.endLifetimes Alpha) Ω_w) Ω₁ :=
@@ -1861,7 +1893,7 @@ theorem reorganization_endLifetimes_caller_framed_of
           exact (ReorgEnd.hidden_iff htrN x).mpr (hShΩ x hx))
         hTUw (by rw [hKw]; exact hRw)
     have hK₁ : Env.hctx (Γ.endLifetimes Alpha) Ω₁ = Env.hctx (Γ.endLifetimes Alpha) Ω_w :=
-      Env.hctx_congr (fun x => by rw [hhid₁]) fun q => hanc₁.mem_iff
+      Env.hctx_congr (fun x => by rw [hhid₁]) (fun q => hanc₁.mem_iff) hup₁
     rw [hK₁]
     exact hR₁
   /- round m372B (`reports/bc3-wB-m372.md`, goal 3): **the per-depth carry of the syntactic
@@ -1909,12 +1941,28 @@ theorem reorganization_endLifetimes_caller_framed_of
     · have hN₂ := (Env.NfSynN_m372B.endRun_m402A hinv hgroup hchecked hnone (hcl k Ω rfl) hK).1
       have hN₃ := (hN₂.endLifetimes_m372B hmetadata).dropDeadHidden_m372B
       have hN₄ := hkit (fun X => X.frames = Ω'.dropDeadHidden.frames ∧
-          Env.NfSynN_m372B (Call.Env.outOffset (k + 1) Ω) (fun a => a ∉ F) Ω X)
+          Env.NfSynN_m372B (Call.Env.outOffset (k + 1) Ω) (fun a => a ∉ F)
+            (fun a => a ∉ F ∧ a ∉ Ω.reach F) Ω X)
         (fun X _ hs hX => ⟨hs.frames_m372B.trans hX.1,
           hX.2.postWalkStep_m372B hs (hcl k X (hX.1.trans hfr'))⟩) ⟨rfl, hN₃⟩
-      exact Env.NfSynK_m372B.of_N'_m372B hN₄.2 (hoffw _) hC
+      exact Env.NfSynK_m372B.of_N'_m372B hN₄.2 (hoffw _)
+        (Env.reach_persist_endExit hshrS hchecked hmetadata (hF.trans hfrL) hwa) hC
+  have hUpEq : Ω₁.upConstraints = Ω.upConstraints := by
+    have hwalkU : Ω_w.upConstraints = Ω'.dropDeadHidden.upConstraints :=
+      hkit (fun X => X.upConstraints = Ω'.dropDeadHidden.upConstraints)
+        (fun _ _ hs hX => hs.upConstraints_eq.trans hX) rfl
+    exact hup₁.trans (hwalkU.trans ((Env.upConstraints_dropDeadHidden Ω').trans
+      (hmetadata.2.2.trans (ReorgEnd.upConstraints_eq htrR))))
+  have hAnchSub : ∀ p ∈ Ω₁.anchors, p ∈ Ω.anchors := fun p hp => by
+    have hp₁ : p ∈ Ω'.dropDeadHidden.anchors := by
+      rw [← hWN.2.2.2]
+      exact hanc₁.mem_iff.mp hp
+    rw [Env.anchors_dropDeadHidden] at hp₁
+    obtain ⟨ζ, η⟩ := p
+    exact (ReorgEnd.anchors_iff htrR _).mp (hmetadata.mem_anchors.mp hp₁).1
   refine ⟨Ω₁, (hrun.trans hdrop).trans hpins, hsim, hto₁.trans (hbc.trans hto'), hv₁,
-    (hframe.trans hmetaFrame).trans ?_, fun L hL hΦ hP3 => ?_, ?_, hHid, hRC, hSyn⟩
+    (hframe.trans hmetaFrame).trans ?_, fun L hL hΦ hP3 => ?_, ?_, hHid, hRC, hSyn, hUpEq,
+    hAnchSub⟩
   rotate_right
   · /- round m262B: the N half — P3-N for every family across the End run
        (`Env.TrackedUnexposed.endRun_m229B`), the metadata End, the closing drop, the walk and the

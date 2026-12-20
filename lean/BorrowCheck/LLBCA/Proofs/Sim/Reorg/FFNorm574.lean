@@ -150,9 +150,9 @@ theorem Value.MbFoldBackLeK_m126D.adt_of_tuple_m574B {Δ : TyVarCtx} {Γh : BC.L
         cases R' with
         | nil => cases hR'.det (.base rfl rfl)
         | cons e' R' =>
-            refine ⟨e' :: R', w, Value.read_adt_tuple_m574B.mpr hR', htr, fun ch hin => ?_⟩
+            refine ⟨e' :: R', w, Value.read_adt_tuple_m574B.mpr hR', htr, fun x ch hin => ?_⟩
             obtain ⟨Qf, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ, hrf, hmem⟩ := hin
-            have hin' : (Value.tuple vs).InsideFoldedHidingIn α₀ ch (e' :: R') := by
+            have hin' : (Value.tuple vs).InsideFoldedHidingIn x ch (e' :: R') := by
               cases Qf with
               | nil =>
                   cases hrf.det (.base rfl rfl)
@@ -160,7 +160,7 @@ theorem Value.MbFoldBackLeK_m126D.adt_of_tuple_m574B {Δ : TyVarCtx} {Γh : BC.L
               | cons e₂ Qf =>
                   exact ⟨e₂ :: Qf, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ,
                     Value.read_adt_tuple_m574B.mp hrf, hmem⟩
-            obtain ⟨Qf, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ, hrf, hmem⟩ := hb ch hin'
+            obtain ⟨Qf, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ, hrf, hmem⟩ := hb x ch hin'
             cases Qf with
             | nil => cases hrf.det (.base rfl rfl)
             | cons e₂ Qf =>
@@ -188,7 +188,7 @@ theorem Value.VGE_m123D.riderK_m574B (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : B
     simp only [Value.toBC] at hxw
     have hdown := hvw.viewDown hD (BC.Ty.WellFormed.mutBorrow_iff.mp hxw).2.2.1
     refine ⟨R, w, hrx, fun τ hτ => .trans (BC.Subtype.kill_mono (some a) hdown) hτ,
-      fun ch hin => ?_⟩
+      fun _ _ hin => ?_⟩
     obtain ⟨Q_f, e, S, T, n, αs, τs, υs, ηs, ζ, φ, hR, hrf, hη⟩ := hin
     have hne : ηs ≠ [] := by
       rintro rfl
@@ -442,20 +442,94 @@ theorem Env.FFNormStep_m564.facts_m574B {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {i :
     obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hvis hrK)
     simp [Value.visibleChildAt] at hd
   /- F‴ₕ of the target -/
+  have hp2V₀ : Env.CurHiddenPinned2V Γ₀ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
   have hfva : Env.FksViewHidUnprot_m112D D Δ Γ₀ (Ω.update i out) := by
     have hsrc : Env.FksViewHidUnprot_m112D D Δ Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenPinned2
-    refine hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD hwfRoot) hget
+    refine hsrc.rewriteNV_m375B hp2 hp2V₀ (Value.WellFormed.cons_hidden hD hwfRoot) hcur hget
       (fun a => by rw [hhid]) (fun p => by rw [hancE]) hQ ?_ hrK hwK hrider
     intro R' ℓ α₀ α τ_p_0 τ_p w hr
     cases R' with
     | nil => cases hr.det (.base rfl rfl)
     | cons e S => exact hnvK e S
+  have hpin2V : Env.CurHiddenPinned2V Γ₀ (Ω.update i out) := by
+    have hlen : (Ω.update i out).curFrame.bindings.length = Ω.curFrame.bindings.length := hf.curLen
+    have hrest : ∀ j, j ≠ i → (Ω.update i out).bindings[j]? = Ω.bindings[j]? := fun j hj => by
+      rw [Env.bindings_update Ω i out hget]
+      exact List.getElem?_set_ne (Ne.symm hj)
+    have hrev := Write.reverse_tuD hwK hrK
+    refine hp2V₀.transport ?_ (fun a ha => hhid ▸ ha)
+      (Env.prot_congr rfl hhid.symm hancE.symm).subset
+    rintro ⟨pos, P'⟩ ℓ α₀ a τ_p_0 τ_p w' hr hnotcur ⟨x', root', hb', hal'⟩ ha'
+    have hrd : Read root' P' (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w') := by
+      cases hr with
+      | base hl' hrd =>
+          have hlk : (Ω.update i out).lookup pos = some root' := by simp [Env.lookup, hb']
+          rw [Option.some.inj (hl'.symm.trans hlk)] at hrd
+          exact hrd
+    obtain ⟨⟨b₀, v⟩, hsb, hb₀, -, hsub, -⟩ :=
+      List.Forall₂.exists_of_getElem?_right hb.forall₂ hb'
+    simp only at hb₀
+    subst hb₀
+    have hvl : v.VmlLive (Env.hctx Γ₀ Ω) :=
+      VmlLive.of_allValidLifetimes (hwf.allLive _ (List.mem_of_getElem? hsb))
+    have hc : Ω.chain a = (Ω.update i out).chain a := Env.chain_congr hhid.symm hancE.symm a
+    obtain ⟨P₁, w₁, hrP₁⟩ : ∃ P₁ w₁, Read v P₁ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₁) := by
+      by_cases hpos : pos = i
+      · subst hpos
+        obtain rfl : root = v := by
+          rw [hget] at hsb
+          exact (Prod.mk.inj (Option.some.inj hsb)).2
+        obtain rfl : out = root' := by
+          rw [Env.bindings_update Ω pos out hget,
+            List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hb'
+          exact (Prod.mk.inj (Option.some.inj hb')).2
+        by_cases hpre : Q <+: P'
+        · obtain ⟨R, rfl⟩ := hpre
+          obtain ⟨R', w₁, hrN', -⟩ := hrider.1 R ℓ α₀ a τ_p_0 τ_p w' (Read.down_m18 hwK.readback hrd)
+          exact ⟨Q ++ R', w₁, hrK.append hrN'⟩
+        · obtain ⟨n', hrn', hn'⟩ := Write.read_not_below_tuD hrev hrd hpre
+          rcases hn' with rfl | ⟨Z, -, hZ, hwZ⟩
+          · exact ⟨P', w', hrn'⟩
+          · obtain ⟨w₁, rfl⟩ := Write.mutBorrow_fwd_tuD hwZ hZ
+            exact ⟨P', w₁, hrn'⟩
+      · rw [hrest pos hpos, hsb] at hb'
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+        exact ⟨P', w', hrd⟩
+    obtain ⟨P₂, α₁, τ₁, w₂, hrP₂, hpP₂, hrl⟩ :=
+      (hsub.pinOriginW (fun η => η = a ∨ η ∈ (Ω.update i out).chain a) hvl).2
+        P' ℓ α₀ (some a) τ_p_0 τ_p w' hrd
+        (fun Q₁ e₁ Q₂ u₁ hP hu₁ hblk => hal' Q₁ e₁ Q₂ u₁ hP hu₁ hblk.1)
+    have hkeep := hb.keep_of_resKept hinv.toNoP3 hf.res pos _ v root' hsb hb'
+    have hpin₂ : Ω.PinnablePath a ⟨pos, P₂⟩ := by
+      refine ⟨x', v, hsb, fun Q₁ e₁ Q₂ u₁ hP hu₁ hblk => ?_⟩
+      rw [hc] at hblk
+      by_cases hid : u₁.resLoanId = none
+      · exact hpP₂ Q₁ e₁ Q₂ u₁ hP hu₁ ⟨hblk, hid⟩
+      · obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.mp hid
+        obtain ⟨R₁, e', R₂, u'', hR, hu', hr'⟩ := hrl r ⟨Q₁, e₁, Q₂, u₁, hP, hu₁, hr⟩
+        exact hkeep r Q₁ R₁ u₁ u'' hu₁ (Value.resLoanFlag_of_pinBlocks hr hblk) hu'
+          (Value.resLoanFlag_of_not_pinBlocks hr' (hal' R₁ e' R₂ u'' hR hu'))
+    have hr₁ : EnvRead Ω ⟨pos, P₁⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₁) :=
+      .base (by simp [Env.lookup, hsb]) hrP₁
+    have hr₂ : EnvRead Ω ⟨pos, P₂⟩ (.mutBorrow ℓ α₀ α₁ τ_p_0 τ₁ w₂) :=
+      .base (by simp [Env.lookup, hsb]) hrP₂
+    have hpath := hwf.toWellFormed.borrowUnique hr₁ hr₂ rfl rfl
+    have hPeq : P₁ = P₂ := (congrArg Path.projs hpath).symm
+    subst hPeq
+    have hcur₀ : ¬ Ω.OutsideCurFrame ⟨pos, P₁⟩ := by
+      intro hout
+      apply hnotcur
+      unfold Env.OutsideCurFrame at hout ⊢
+      rwa [hlen]
+    cases EnvRead.det hr₁ hr₂
+    exact ⟨⟨pos, P₁⟩, ℓ, α₀, τ_p_0, τ_p, w₁, hr₁, hcur₀, hpin₂⟩
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
-      (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hfvf := fun _ => by simpa [Env.consAnonList] using hfva) (hpin2V := hpin2V)
   /- the caller-frame facts: the write is below nothing visible above the fold, current frame -/
   have hfr : Call.Env.FoldPassFramed Ω (Ω.update i out) :=
     Call.Env.FoldPassFramed.of_write hget hrK hwK (fun h => absurd h (Nat.not_le.mpr hcur))
@@ -478,9 +552,12 @@ theorem Env.FFNormStep_m564.foldPassStep_m574B {Δ : TyVarCtx} {Γ₀ : BC.LftCt
   have hdvp' := hdv A hdvp
   have h0 : Env.FoldPassStep0 D Δ Γ₀ A Ω Ω' :=
     ⟨hreorg, hinv', htoE, hdvp', hhid, fun q => by rw [hancE], hfr⟩
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := h
+    rfl
   exact ⟨hreorg, hinv', htoE, hdvp', hhid, fun q => by rw [hancE], hfr,
     fun _ _ _ hL _ _ _ =>
-      (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancE])).toX hL,
+      (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancE]) hu).toX hL,
     .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩
 
 end BorrowCheck.LLBCA

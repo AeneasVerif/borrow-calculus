@@ -276,8 +276,10 @@ def Env.ArbCurResidue_m346B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (�
     c.VisibleAlong P₂ ∧
     ∃ (R S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty)
       (u₀ : Value), P₂ = R ++ S ∧ Read c R (.mutBorrow ℓ β₀ β' σ_0 σ u₀) ∧
-      β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
-      ¬ Ω.InsideFoldedHidingChain ⟨π_b.pos, P₁ ++ .loan :: R⟩ β₀ ∧
+      ((β₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨π_b.pos, P₁ ++ .loan :: R⟩ β₀) ∨
+        (∃ a', β' = some a' ∧ a' ∈ Ω.hidden.toFinset \ Env.prot Γ Ω ∧
+          ¬ Ω.InsideFoldedHidingChain ⟨π_b.pos, P₁ ++ .loan :: R⟩ a')) ∧
       Env.ArbContentCF_m423B Γ Ω π_b.pos P₁ c R ∧
       Value.ArbStuck_m346B D Δ.toBC (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) ∅ root P₁) c (.mutBorrow β τ_f τ_p₁) R
@@ -312,14 +314,14 @@ theorem Env.SimInvariantCore.arbCurStep_m346B {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   obtain ⟨c₁, hc₁, hrM⟩ := Read.cons_iff.mp hmr
   simp only [Value.childAt, Option.some.injEq] at hc₁
   subst hc₁
-  obtain ⟨R, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ₀, hchY, hccY⟩ :=
+  obtain ⟨R, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ₀, hccY⟩ :=
     Env.arbOutermostC_m423B hrM hα hch
   have hvR : c.VisibleAlong R := ((Read.visibleAlong_append hrY S).mp (hP₂ ▸ hvis)).1
   rcases hinv.arbWrapOrStuck_m346B hb hcur hrev hrK (Value.VisibleAlong.loanSpine R hvR) hrY
       hccY with h | h
   · exact .inl h
   · exact .inr ⟨x, root, P₁, P₂, a, τ_p₁, β, τ_f, c, hb, rfl, hrev, hrK, hvis,
-      R, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ₀, hchY, hccY, h⟩
+      R, S, ℓ', β₀, β', σ_0, σ, u₀, hP₂, hrY, hβ₀, hccY, h⟩
 
 end BorrowCheck.LLBCA
 

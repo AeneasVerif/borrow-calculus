@@ -302,18 +302,18 @@ theorem Env.ArlMBImg.wf_p {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {img : BC.Ty}
     `Value.alphaAt` reaches along a visible path of `v`. A visible shared loan inserts its region,
     which is in the BC view; a filter below an initial lifetime keeps only lifetimes below a
     member of the index. -/
-theorem Value.alphaAt_visible_notMem {Γ : BC.LftCtx} {H : Finset Lifetime}
-    (hup : ∀ γ δ, γ ∈ H → BC.LftLe Γ (some γ) δ → ∃ z, δ = some z ∧ z ∈ H) :
+theorem Value.alphaAt_visible_notMem {Γ : BC.LftCtx} {H : Lifetime → Prop}
+    (hup : ∀ γ δ, H γ → BC.LftLe Γ (some γ) δ → ∃ z, δ = some z ∧ H z) :
     ∀ (Q : PathElems) (Α : BC.LftSet) (v : Value), v.VisibleAlong Q →
-      (∀ a ∈ v.toBC.lifetimes, a ∉ H) → (∀ γ, some γ ∈ Α → γ ∉ H) →
-      ∀ γ, some γ ∈ Value.alphaAt Γ Α v Q → γ ∉ H
+      (∀ a ∈ v.toBC.lifetimes, ¬ H a) → (∀ γ, some γ ∈ Α → ¬ H γ) →
+      ∀ γ, some γ ∈ Value.alphaAt Γ Α v Q → ¬ H γ
   | [], Α, _, _, _, hΑ => by
       simpa only [Value.alphaAt] using hΑ
   | e :: Q, Α, v, hv, hlt, hΑ => by
       obtain ⟨c, hc, hvc⟩ := Value.visibleAlong_cons.mp hv
-      have hltc : ∀ a ∈ c.toBC.lifetimes, a ∉ H := fun a ha =>
+      have hltc : ∀ a ∈ c.toBC.lifetimes, ¬ H a := fun a ha =>
         hlt a (Value.toBC_lifetimes_visibleChildAt hc ha)
-      have hfilt : ∀ (α₀ : Lifetime) γ, some γ ∈ BC.LftSet.filterLe Γ (some α₀) Α → γ ∉ H := by
+      have hfilt : ∀ (α₀ : Lifetime) γ, some γ ∈ BC.LftSet.filterLe Γ (some α₀) Α → ¬ H γ := by
         intro α₀ γ hγ hγH
         obtain ⟨-, -, δ, hδ, hγδ⟩ := BC.LftSet.mem_filterLe.mp hγ
         obtain ⟨z, rfl, hz⟩ := hup γ δ hγH hγδ
@@ -367,30 +367,58 @@ theorem Value.alphaAt_visible_notMem {Γ : BC.LftCtx} {H : Finset Lifetime}
           exact ih Α _ hvc hltc hΑ
       next => cases hc
 
-/-- **The index at a visible path of a named binding has no hidden lifetime** (`hidden_wf`: the
-    binding's BC view has none, and in `Γ^Ω` the upper bounds of a hidden lifetime are hidden). -/
-theorem Env.alphaAt_visible_notHidden {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {p : Nat} {x : String} {root : Value} {Q : PathElems}
-    (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q) :
-    ∀ γ, some γ ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q → γ ∉ Ω.hidden.toFinset := by
-  refine Value.alphaAt_visible_notMem ?_ Q ∅ root hvis ?_ (by simp)
-  · intro γ δ hγ hle
-    rcases Env.hctx_lftLe_hidden_up hhw.2.1 hle γ rfl (List.mem_toFinset.mp hγ) with
-      h | ⟨z, hz, hzh, -⟩
-    · exact ⟨γ, h, hγ⟩
-    · exact ⟨z, hz, List.mem_toFinset.mpr hzh⟩
-  · intro a ha hah
-    have h0 := hhw.2.2.1 x root (List.mem_of_getElem? hget)
-    have : a ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes := Finset.mem_inter.mpr ⟨hah, ha⟩
-    rw [h0] at this
-    exact Finset.notMem_empty a this
+/-- A lifetime is neither hidden nor above any upward hidden constraint target in `Γ`. -/
+def Env.NotHiddenOrUp (Γ : BC.LftCtx) (Ω : Env) (γ : Lifetime) : Prop :=
+  γ ∉ Ω.hidden.toFinset ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some γ)
 
-/-- **The filter below a hidden, unprotected lifetime of a hidden-free index is dead**: a live
+theorem Env.not_notHiddenOrUp_up {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {γ : Lifetime} {δ : Option Lifetime}
+    (hγ : ¬ Env.NotHiddenOrUp Γ Ω γ) (hle : BC.LftLe (Env.hctx Γ Ω) (some γ) δ) :
+    ∃ z, δ = some z ∧ ¬ Env.NotHiddenOrUp Γ Ω z := by
+  by_cases hγh : γ ∈ Ω.hidden
+  · rcases Env.hctx_lftLe_hidden hhw.not_live hup hle γ rfl hγh with
+      ⟨z, hz, hzh⟩ | ⟨c, hcu, z, hz, hcz⟩
+    · exact ⟨z, hz, fun h => h.1 (List.mem_toFinset.mpr hzh)⟩
+    · exact ⟨z, hz, fun h => h.2 c hcu hcz⟩
+  · have hcup : ∃ c ∈ Ω.upConstraints, BC.LftLe Γ (some c.longer) (some γ) := by
+      by_contra h
+      push Not at h
+      exact hγ ⟨fun hm => hγh (List.mem_toFinset.mp hm), h⟩
+    obtain ⟨c, hcu, hcγ⟩ := hcup
+    have hll : c.longer ∈ Γ.live := (hup.1 c hcu).2
+    have hcδ : BC.LftLe (Env.hctx Γ Ω) (some c.longer) δ :=
+      (Env.lftLe_hctx_of_live hcγ c.longer rfl hll).trans hle
+    rcases Env.hctx_lftLe_reflect hhw.not_live hup hcδ c.longer rfl hll with
+      ⟨z, hz, hzh⟩ | hcΓ
+    · exact ⟨z, hz, fun h => h.1 (List.mem_toFinset.mpr hzh)⟩
+    · obtain ⟨z, hz, -⟩ := hcΓ.live_right c.longer rfl hll
+      rw [hz] at hcΓ
+      exact ⟨z, hz, fun h => h.2 c hcu hcΓ⟩
+
+/-- **The index at a visible path of a named binding has no hidden or upward-reachable lifetime**
+    (`hidden_wf` + `up_wf`: the binding's BC view has none, and the complement of `NotHiddenOrUp`
+    is upward-closed in `Γ^Ω`). -/
+theorem Env.alphaAt_visible_notHidden {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω) {p : Nat} {x : String} {root : Value} {Q : PathElems}
+    (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q) :
+    ∀ γ, some γ ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q → Env.NotHiddenOrUp Γ Ω γ := by
+  have h := Value.alphaAt_visible_notMem (H := fun γ => ¬ Env.NotHiddenOrUp Γ Ω γ)
+    (fun _ _ hγ hle => Env.not_notHiddenOrUp_up hhw hup hγ hle) Q ∅ root hvis
+    (fun a ha => not_not.mpr ⟨fun hah => by
+      have h0 := hhw.2.2.1 x root (List.mem_of_getElem? hget)
+      have : a ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes := Finset.mem_inter.mpr ⟨hah, ha⟩
+      rw [h0] at this
+      exact Finset.notMem_empty a this,
+      fun c hcu hca => hup.2.1 c hcu a hca x root (List.mem_of_getElem? hget) ha⟩)
+    (by simp)
+  exact fun γ hγ => not_not.mp (h γ hγ)
+
+/-- **The filter below a hidden, unprotected lifetime of a `NotHiddenOrUp` index is dead**: a live
     member `γ ≤ α` of `Γ` would protect `α` (`Env.prot_of_liveLe`), and a hidden one has only
-    hidden upper bounds, none of which is in the index. -/
+    `¬ NotHiddenOrUp` upper bounds, none of which is in the index. -/
 theorem Env.filterLe_hiddenUnprot_dead {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {α : Lifetime} (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) {Α : BC.LftSet}
-    (hΑ : ∀ γ, some γ ∈ Α → γ ∉ Ω.hidden.toFinset) :
+    (hup : Env.UpWf Γ Ω) {α : Lifetime} (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω)
+    {Α : BC.LftSet} (hΑ : ∀ γ, some γ ∈ Α → Env.NotHiddenOrUp Γ Ω γ) :
     ∀ γ ∈ BC.LftSet.filterLe (Env.hctx Γ Ω) (some α) Α, BC.LftDead (Env.hctx Γ Ω) γ := by
   intro γ hγ
   exfalso
@@ -398,28 +426,24 @@ theorem Env.filterLe_hiddenUnprot_dead {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hi
   obtain ⟨g, rfl, hg⟩ := BC.LftLiveOpt.iff_exists.mp hl
   rcases (Env.hctx_live_mem_iff Γ Ω g).mp hg with hgl | hgh
   · exact hαp (Env.prot_of_liveLe hhw hgl hα hle)
-  · rcases Env.hctx_lftLe_hidden_up hhw.2.1 hγδ g rfl hgh with h | ⟨z, rfl, hzh, -⟩
-    · subst h
-      exact hΑ g hδ (List.mem_toFinset.mpr hgh)
-    · exact hΑ z hδ (List.mem_toFinset.mpr hzh)
+  · obtain ⟨z, rfl, hz⟩ := Env.not_notHiddenOrUp_up hhw hup
+      (fun h => h.1 (List.mem_toFinset.mpr hgh)) hγδ
+    exact hz (hΑ z hδ)
 
-/-- **An index below the index of a visible path of a named binding is hidden-free**
-    (`Env.alphaAt_visible_notHidden`; in `Γ^Ω` the upper bounds of a hidden lifetime are
-    hidden). -/
+/-- **An index below the index of a visible path of a named binding is `NotHiddenOrUp`**
+    (`Env.alphaAt_visible_notHidden`; the complement is upward-closed in `Γ^Ω`). -/
 theorem Env.hiddenFree_of_le_alphaAt {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {p : Nat} {x : String} {root : Value} {Q : PathElems}
+    (hup : Env.UpWf Γ Ω) {p : Nat} {x : String} {root : Value} {Q : PathElems}
     (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
     {A : BC.LftSet}
     (hA : ∀ γ ∈ A, ∃ δ ∈ Value.alphaAt (Env.hctx Γ Ω) ∅ root Q, BC.LftLe (Env.hctx Γ Ω) γ δ) :
-    ∀ η, some η ∈ A → η ∉ Ω.hidden.toFinset := by
-  intro η hη hηh
+    ∀ η, some η ∈ A → Env.NotHiddenOrUp Γ Ω η := by
+  intro η hη
+  by_contra hηn
   obtain ⟨δ, hδ, hle⟩ := hA _ hη
-  rcases Env.hctx_lftLe_hidden_up hhw.2.1 hle η rfl (List.mem_toFinset.mp hηh) with
-    h | ⟨z, hz, hzh, -⟩
-  · subst h
-    exact Env.alphaAt_visible_notHidden hhw hget hvis η hδ hηh
-  · subst hz
-    exact Env.alphaAt_visible_notHidden hhw hget hvis z hδ (List.mem_toFinset.mpr hzh)
+  obtain ⟨z, hz, hzn⟩ := Env.not_notHiddenOrUp_up hhw hup hηn hle
+  subst hz
+  exact hzn (Env.alphaAt_visible_notHidden hhw hup hget hvis z hδ)
 
 /-- **A region of a visible activated reserved loan's future type below a hidden unprotected
     lifetime is dead** (R24.3 for loans): it is not hidden (`Env.activated_region_visible`), so a
@@ -607,7 +631,8 @@ open Classical in
     hence `Γ`-live, and `&α mut ≤ &b mut` gives `b ≤ α`, which protects `α`
     (`Env.prot_of_liveLe`). -/
 theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {p : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
     {β : Option Lifetime} {τ_f : BC.Ty} {γ : Option Lifetime} {v : Value} {R : PathElems}
     {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -622,7 +647,7 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
       Env.ArlTopOK τ_f ∧
       (Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β) ∧
       BC.SubtypeTF D Δ.toBC Γ' Α' (.mutBorrow (some α) τ_p w.toBC) (.mutBorrow b τ'_p τ'_c) ∧
-      (Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset) ∧
+      (Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → Env.NotHiddenOrUp Γ Ω η) ∧
       BC.LftDead Γ' b ∧
       BC.SubtypeTF D Δ.toBC Γ' (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v.toBC τ_f ∧
       ((Γ' = Env.hctx Γ Ω ∧ BC.LftLe (Env.hctx Γ Ω) γ β) ∨
@@ -700,15 +725,9 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     · cases β with
       | none => exact hz
       | some β₀ => exact (Finset.mem_filter.mp hz).1
-  have hfree : Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset := by
-    rintro rfl η hη hηh
-    obtain ⟨δ, hδ, hle⟩ := hΑ' _ hη
-    rcases Env.hctx_lftLe_hidden_up hhw.2.1 hle η rfl (List.mem_toFinset.mp hηh) with
-      h | ⟨z, hz, hzh, -⟩
-    · subst h
-      exact Env.alphaAt_visible_notHidden hhw hget hvis η hδ hηh
-    · subst hz
-      exact Env.alphaAt_visible_notHidden hhw hget hvis z hδ (List.mem_toFinset.mpr hzh)
+  have hfree : Γ' = Env.hctx Γ Ω → ∀ η, some η ∈ Α' → Env.NotHiddenOrUp Γ Ω η := by
+    rintro rfl η hη
+    exact Env.hiddenFree_of_le_alphaAt hhw hup hget hvis hΑ' η hη
   refine .inr (.inl ⟨b, τ'_p, τ'_c, t, Γ', Α', ht, himg, hτ, hΓ',
     by simp only [BC.LftVar.monadLift_eq_ofOpt] at hst ⊢; exact hst, hfree, ?_, hsub, hrchk⟩)
   cases b with
@@ -747,7 +766,8 @@ theorem Env.arlImage_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     m3: or `M` is related to its image only by Subtype-MutableBorrow-Dead-Right (the WRAP-DR data,
     `HasType.full_of_endable_deadRegion`'s second outcome). -/
 theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {p : Nat} {x : String}
     {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
     {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} {R : BC.PathElems} {α : Lifetime}
     {τ_p : BC.Ty} {w : Value} {b : Option Lifetime} {τ'_p τ'_c : BC.Ty} {Α' : BC.LftSet}
@@ -757,7 +777,7 @@ theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (hst : BC.Ty.StructAt τ_f R (.mutBorrow b τ'_p τ'_c))
     (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' (.mutBorrow (some α) τ_p w.toBC)
       (.mutBorrow b τ'_p τ'_c))
-    (hfree : ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset)
+    (hfree : ∀ η, some η ∈ Α' → Env.NotHiddenOrUp Γ Ω η)
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) (hb : BC.LftDead (Env.hctx Γ Ω) b) :
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨
       (BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false (.mutBorrow (some α) τ_p w.toBC) ∧
@@ -782,8 +802,8 @@ theorem Env.arlDeadFull_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     rw [hdis] at hm
     exact Finset.notMem_empty z hm
   have hih := BC.Ty.Endable.hctx_of_not_mem (Ω := Ω) hD hi hX hiwf.toL (hiwf.closed _)
-  exact HasType.full_of_endable_deadRegion hsub (Env.filterLe_hiddenUnprot_dead hhw hα hαp hfree)
-    hih hb
+  exact HasType.full_of_endable_deadRegion hsub
+    (Env.filterLe_hiddenUnprot_dead hhw hup hα hαp hfree) hih hb
 
 /-- **The dead clause of a mutable-borrow image from `endable`**: at a dead region `b`, BC's
     `endable` of `&b mut (τ'_p | τ'_c)` (its `mutBorrow` clause) or of the reserved-borrow type

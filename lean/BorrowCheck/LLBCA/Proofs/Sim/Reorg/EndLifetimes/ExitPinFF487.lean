@@ -27,7 +27,8 @@ theorem Env.FoldedFieldsAtEmpty.pinStable_m487A {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have hAn : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors :=
     hw.anchors_iff_of_folds hr (by simp [Value.folds])
-  exact h.pinDeadMutBorrow_m487A hr hw (Env.hctx_congr (fun a => by rw [hhid]) hAn)
+  exact h.pinDeadMutBorrow_m487A hr hw
+    (Env.hctx_congr (fun a => by rw [hhid]) hAn (by cases hw with | base _ _ he => rw [he]; rfl))
 
 end BorrowCheck.LLBCA
 

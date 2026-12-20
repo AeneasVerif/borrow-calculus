@@ -54,8 +54,18 @@ theorem Env.RealStepClass_m75D.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   | wrapV h => exact Env.FoldWrapVStepM.keepsEC_m77B hI h hfva
   | wrapEC h => exact h.keepsEC_m77B hI hfva
   | rewriteK h hxr hanc hkept _ => exact h.keepsEC_m75D hI hxr hanc hkept hfva
-  | rewriteAt h hanc hkept _ => exact h.keepsEC hI hanc hkept hfva
-  | toBCRewrite h hanc hkept _ => exact h.keepsEC hI hanc hkept hfva
+  | rewriteAt h hanc hkept hmb =>
+      exact h.keepsEC hI hanc hkept
+        (fun R ℓ α₀ a τ_p_0 τ_p w' hr => by
+          obtain ⟨R', w, hR', -⟩ := hmb.1 R ℓ α₀ a τ_p_0 τ_p w' hr
+          exact ⟨R', w, hR'⟩)
+        hfva
+  | toBCRewrite h hanc hkept hmb =>
+      exact h.keepsEC hI hanc hkept
+        (fun R ℓ α₀ a τ_p_0 τ_p w' hr => by
+          obtain ⟨R', w, hR', -⟩ := hmb.1 R ℓ α₀ a τ_p_0 τ_p w' hr
+          exact ⟨R', w, hR'⟩)
+        hfva
 
 /-- **F‴ₕ across every step of the restricted classes, with no residue** (round m119D): the
     wrap and same-children classes by their own shape, the two rewrite classes by the rider

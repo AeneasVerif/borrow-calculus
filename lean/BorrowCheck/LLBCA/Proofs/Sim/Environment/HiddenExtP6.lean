@@ -543,11 +543,13 @@ theorem Env.hctx_tight_live {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω : 
 /-- **The `Ctx.Le` replacing `rw [hctxH]`**: the tight image of `Γ^Ω` weakens
     `σ(Γ)^σ(Ω)`. -/
 theorem Env.hctx_tight_le {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω : Env}
-    (hc : LftSubstCompat σ (Env.hctx Γ Ω)) (hcΓ : LftSubstCompat σ Γ) :
+    (hc : LftSubstCompat σ (Env.hctx Γ Ω)) (hcΓ : LftSubstCompat σ Γ)
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      σ c.longer ∉ (Ω.substLifetimes σ).hidden) :
     BC.Ctx.Le (@BC.LftCtx.substLifetimesTight σ (Env.hctx Γ Ω) hc)
       (Env.hctx (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ)) := by
   rw [hc.tight_eq, hcΓ.tight_eq]
-  exact Env.hctx_substLifetimes_le σ Γ Ω
+  exact Env.hctx_substLifetimes_le σ Γ Ω hnh
 
 /-- The frozen lifetimes of the tight image of `Γ^Ω` are frozen in `σ(Γ)^σ(Ω)`. -/
 theorem Env.hctx_tight_frozen {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω : Env}
@@ -573,10 +575,13 @@ theorem Env.hctx_tight_frozen {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {Ω 
     and the hidden lifetimes stay live. -/
 theorem Value.WellFormed.hctx_tight {D : BC.DeclCtx} {Δ : TyVarCtx} {σ : Lifetime → Lifetime}
     {Γ : BC.LftCtx} {Ω : Env} (hD : D.WellFormed) (hc : LftSubstCompat σ (Env.hctx Γ Ω))
-    (hcΓ : LftSubstCompat σ Γ) {Α : BC.LftSet} {ad : Bool} {v : Value}
+    (hcΓ : LftSubstCompat σ Γ)
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      σ c.longer ∉ (Ω.substLifetimes σ).hidden)
+    {Α : BC.LftSet} {ad : Bool} {v : Value}
     (h : v.WellFormed D Δ (@BC.LftCtx.substLifetimesTight σ (Env.hctx Γ Ω) hc) Α ad) :
     v.WellFormed D Δ (Env.hctx (BC.LftCtx.substLifetimesTight σ Γ) (Ω.substLifetimes σ)) Α ad :=
-  h.mono hD (Env.hctx_tight_le hc hcΓ) (Env.hctx_tight_frozen hc hcΓ)
+  h.mono hD (Env.hctx_tight_le hc hcΓ hnh) (Env.hctx_tight_frozen hc hcΓ)
     (fun _ α hd => by
       cases hd with
       | emptyDead hdeq => cases hdeq; exact .emptyDead rfl

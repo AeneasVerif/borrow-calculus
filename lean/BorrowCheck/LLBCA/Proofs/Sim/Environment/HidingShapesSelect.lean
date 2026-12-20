@@ -172,7 +172,7 @@ theorem Env.callRealizeEC_of_cover_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ 
       obtain ⟨hr, hs', hrel'⟩ := hkeep.transGen_m70D hst hI.1.1
       exact ⟨Ω', hr, ⟨⟨hs', hI.1.2.trans hrel'⟩, hh'⟩, hl⟩)
     Ω₁ ⟨⟨hinv₁, hrel₁⟩, hh₁⟩
-  obtain ⟨hto, hhid, hanc, hout⟩ := hrel
+  obtain ⟨hto, hhid, hanc, hout, -⟩ := hrel
   exact ⟨Ω', hr₁.trans hr₂, hinv', hh, hp, hto, hhid, hanc, hout,
     fun _ _ hP3 => hP3.of_outFrames_eq hout
       (Env.ChainSubTuD.of_perm (fun a => by rw [hhid]) fun q => by rw [hanc]),
@@ -393,7 +393,8 @@ theorem SpineTo_m62D.seesOrDrop_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     would land the subject. So **every unrealized hidden subject is dropped by the field typing of
     some fold on its path**: the inverse of m61's closure starts there. -/
 theorem Env.unrealized_foldDrop_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
-    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) {i : Nat} {x : String}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {i : Nat} {x : String}
     {root : Value} {P : PathElems} {a : Lifetime}
     (hb : Ω.bindings[i]? = some (.named x, root)) (hsub : root.LandSubjectAt P a)
     (ha : a ∈ Ω.hidden) (hnl : ¬ root.LandedAt D Ω P a) :
@@ -411,7 +412,7 @@ theorem Env.unrealized_foldDrop_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   rcases hπ.seesOrDrop_m70D hwf.declsWf hn (hwf.bindingsWf _ hmem) hah (BC.Ctx.Le.refl _) with
     hs | hdrop
   · exact absurd (.inr (.inr (.inr
-      (Env.seesHiddenLanded_m67D (D := D) hhw i x root u P π a hb hπ hn ha hs)))) hnl
+      (Env.seesHiddenLanded_m67D (D := D) hhw hup i x root u P π a hb hπ hn ha hs)))) hnl
   · exact hdrop
 
 /-! ## Task 2/3: the instance rows, their steps, and the assembly -/
@@ -555,8 +556,8 @@ theorem Env.realCover_of_dropSelect_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂
       by_contra hla
       exact hno ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩
   obtain ⟨i, x, root, P, a, hb, hl, hi, ha, hla⟩ := hex
-  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_foldDrop_m70D hs.1.toWellFormed hs.2.1 hb hl ha
-    hla
+  obtain ⟨hsp, u, hun, hdrop⟩ := Env.unrealized_foldDrop_m70D hs.1.toWellFormed hs.2.1
+    hs.2.2.2.2.2.2.2 hb hl ha hla
   obtain ⟨j, hj, hrow⟩ := hsel Ω hI hrel hn i x root P a u hb hi hl ha hla hun hsp hdrop
   exact hrow.step hs hj
 

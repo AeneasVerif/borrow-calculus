@@ -40,7 +40,8 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       v'.toBC.lifetimes ∪ v'.initLfts ⊆ (Env.hctx Γ Ω).frozen) ∧
     v'.hidden = v.hidden ∧ v'.AnchorsHidden ∧
     (∀ x, b = .named x → Ω.hidden.toFinset ∩ v'.toBC.lifetimes = ∅) ∧
-    (∀ {P : PathElems} {name : String} {w : Value}, Read v' P (.var name w) → w.Frozen Γ)
+    (∀ {P : PathElems} {name : String} {w : Value}, Read v' P (.var name w) → w.Frozen Γ) ∧
+    v'.toBC.lifetimes ⊆ v.toBC.lifetimes
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.
     Initial-view refinement instead uses unrestricted physical `Read`/`Write`. -/
@@ -76,7 +77,7 @@ inductive DirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       CheckBinding D Δ Γ Ω i v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       i < Ω.curFrame.bindings.length →
-      v.FoldFieldsKept v' →
+      v.FoldFieldsKept v' ∧ v.ViewKept (Env.hctx Γ Ω) v' →
       DirectRefine D Δ Γ Ω Ω'
   | initial : ∀ {i : Nat} {v v' : Value} {Pi : PathElems}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Ty}

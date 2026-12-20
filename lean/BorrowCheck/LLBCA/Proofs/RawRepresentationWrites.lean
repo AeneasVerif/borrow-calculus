@@ -261,7 +261,7 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem EnvEqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) : EnvEqModComp D Ω Ω := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems with
       | nil => exact .empty rfl rfl
       | cons e elems ih =>
@@ -280,7 +280,7 @@ theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
     (hl : Ω.lookup i = some v) (hr : EqModComp D v w) :
     EnvEqModComp D Ω (Ω.update i w) := by
   cases Ω with
-  | mk elems =>
+  | mk elems U =>
       induction elems generalizing i with
       | nil => simp [Env.lookup, Env.bindings] at hl
       | cons e elems ih =>
@@ -289,7 +289,7 @@ theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
               exact .frame rfl (ih hw hl) rfl
           | binding b u =>
               have hu := hw (b, u) (by simp [Env.bindings])
-              have htail : ∀ p ∈ (Env.mk elems).bindings, p.2.WeakWellFormed D Δ := by
+              have htail : ∀ p ∈ (Env.mk elems U).bindings, p.2.WeakWellFormed D Δ := by
                 intro p hp
                 exact hw p (by simpa [Env.bindings] using Or.inr hp)
               cases i with
@@ -308,8 +308,8 @@ theorem EnvSubtype.update_lookup_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   obtain ⟨⟨b, v₀⟩, hget, he⟩ := Option.map_eq_some_iff.mp hl
   dsimp at he
   subst v₀
-  exact EnvSubtypeAux.update Ω.elems Ω.loanSet i b v w hget hsub
-    (fun _ hp => Env.loanSet_subset_of_mem_bindings hp)
+  exact ⟨EnvSubtypeAux.update Ω.elems Ω.loanSet i b v w hget hsub
+    (fun _ hp => Env.loanSet_subset_of_mem_bindings hp), rfl⟩
 
 end BorrowCheck.LLBCA
 

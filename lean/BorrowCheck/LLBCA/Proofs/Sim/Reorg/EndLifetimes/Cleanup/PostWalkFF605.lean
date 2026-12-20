@@ -255,7 +255,10 @@ theorem trigCov_m605B (hs : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω')
     (h : Env.TrigCov_m466B D Δ Γ Ω) : Env.TrigCov_m466B D Δ Γ Ω' := by
   intro π x' root' ℓ α₀ α τ_p_0 τ_p w' hs' hifr'
   obtain ⟨x, root, w, hs₀, hifr, hg, hR⟩ := hs.subjBack_m605B hhid hanc hs' hifr'
-  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hhid hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨_, _, _, rfl⟩ := hs.update
+    rfl
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr hhid hanc hu
   rcases h π x root ℓ α₀ α τ_p_0 τ_p w hs₀ hifr with hR₀ | ⟨hgv, hrv⟩
   · exact .inl (hR hR₀)
   · rw [hK]

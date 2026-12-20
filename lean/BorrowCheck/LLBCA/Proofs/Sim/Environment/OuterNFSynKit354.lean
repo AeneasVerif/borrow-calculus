@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.ProtWP2
+public import BorrowCheck.LLBCA.Proofs.FrzMono
 
 @[expose] public section
 
@@ -30,11 +31,17 @@ theorem Env.OuterNFSyn_m349I.of_outerMap {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω)
     (hs : ∀ j, Ω'.curFrame.bindings.length ≤ j →
       ∃ j', Ω.curFrame.bindings.length ≤ j' ∧ Ω'.bindings[j]? = Ω.bindings[j']?)
-    (hf : Γ.frozen ⊆ Γ'.frozen) (hch : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) :
+    (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
+    (hch : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) :
     Env.OuterNFSyn_m349I Γ' Ω' := by
-  intro i x root P a hi hb hsub hfr
+  intro i x root P a hi hb hsub
   obtain ⟨j', hj', hbj⟩ := hs i hi
-  rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hsub (fun hm => hfr (hf hm)) with h1 |
+  have hsub' : (root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+      (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) := by
+    rcases hsub with ⟨hl, hfr⟩ | ⟨hr, hfr, hfrz⟩
+    · exact .inl ⟨hl, fun hm => hfr (hf hm)⟩
+    · exact .inr ⟨hr, fun hm => hfr (hf hm), fun hm => hfrz (hfz hm)⟩
+  rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hsub' with h1 |
       ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h1
   · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩
@@ -45,10 +52,11 @@ theorem Env.OuterNFSyn_m349I.of_outerMap {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
 /-- **`outer_nf_syn` across a step keeping the bindings of the frames below the current one**. -/
 theorem Env.OuterNFSyn_m349I.of_outFrames_m354A {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω) (hout : Ω'.outFrames.bindings = Ω.outFrames.bindings)
-    (hf : Γ.frozen ⊆ Γ'.frozen) (hch : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) :
+    (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
+    (hch : ∀ a, Env.chain Ω a ⊆ Env.chain Ω' a) :
     Env.OuterNFSyn_m349I Γ' Ω' := by
   refine h.of_outerMap (fun j hj => ⟨j - Ω'.curFrame.bindings.length + Ω.curFrame.bindings.length,
-    Nat.le_add_left _ _, ?_⟩) hf hch
+    Nat.le_add_left _ _, ?_⟩) hf hfz hch
   rw [Env.bindings_outer_m354A Ω' hj, Env.bindings_outer_m354A Ω (Nat.le_add_left _ _), hout,
     Nat.add_sub_cancel]
 
@@ -69,13 +77,17 @@ theorem Env.OuterNFSyn_m349I.of_outFramesIff_m354A {Γ Γ' : BC.LftCtx} {Ω Ω' 
     (h : Env.OuterNFSyn_m349I Γ Ω) (hout : Ω'.outFrames = Ω.outFrames)
     (hf : Γ.frozen ⊆ Γ'.frozen) (hH : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden)
     (hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) : Env.OuterNFSyn_m349I Γ' Ω' :=
-  h.of_outFrames_m354A (by rw [hout]) hf (Env.chain_sub_of_iff_m354A hH hA)
+  h.of_outFrames_m354A (by rw [hout]) hf
+    (Env.frz_mono_of_anchors hf fun p hp => (hA p).mpr hp)
+    (Env.chain_sub_of_iff_m354A hH hA)
 
 /-- **`outer_nf_syn` after pushing an anonymous value** (a held value: the outer frames, the hidden
     lifetimes and the anchor pairs below it are kept). -/
 theorem Env.OuterNFSyn_m349I.consAnon_m354A {Γ : BC.LftCtx} {E : Env} {u : Value}
     (h : Env.OuterNFSyn_m349I Γ E) : Env.OuterNFSyn_m349I Γ (Env.consAnon u E) :=
   h.of_outFrames_m354A (Env.outFrames_bindings_consAnon u E) subset_rfl
+    (Env.frz_mono_of_anchors subset_rfl fun p hp => by
+      rw [Env.anchors_consAnon]; exact List.mem_append_right _ hp)
     (Env.chain_sub_m354A (fun x hx => by rw [Env.hidden_consAnon]; exact List.mem_append_right _ hx)
       (fun p hp => by rw [Env.anchors_consAnon]; exact List.mem_append_right _ hp))
 
@@ -95,6 +107,9 @@ theorem Env.OuterNFSyn_m349I.popAnon_m354A {Γ : BC.LftCtx} {E : Env} {u : Value
     (h : Env.OuterNFSyn_m349I Γ (Env.consAnon u E)) (hu : u.hidden = []) :
     Env.OuterNFSyn_m349I Γ E :=
   h.of_outFrames_m354A (Env.outFrames_bindings_consAnon u E).symm subset_rfl
+    (Env.frz_mono_of_anchors subset_rfl fun p hp => by
+      rw [Env.anchors_consAnon, Value.anchorList_eq_nil_of_hidden hu, List.nil_append] at hp
+      exact hp)
     (Env.chain_sub_m354A
       (fun x hx => by rw [Env.hidden_consAnon, hu, List.nil_append] at hx; exact hx)
       (fun p hp => by
@@ -114,10 +129,10 @@ theorem Env.OuterNFSyn_m349I.of_noLoans_m354A {Γ : BC.LftCtx} {Ω : Env}
     (hnrb : ∀ π res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f,
       ¬ EnvRead Ω π (.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f)) :
     Env.OuterNFSyn_m349I Γ Ω := by
-  intro i x root P a _ hb hsub _
+  intro i x root P a _ hb hsub
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hb]
   exfalso
-  rcases hsub with hsub | ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hn, -⟩
+  rcases hsub with ⟨hsub, -⟩ | ⟨⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, hn, -⟩, -⟩
   swap
   · exact hnrb ⟨i, P⟩ res ℓ a α τ_p τs β₀ β τ_f_0 τ_f (.base hl hn)
   rcases hsub with (((⟨vis, ℓ, α, τ_f, τs, hn⟩ | ⟨α, v, τ_f, τs, hn⟩) |
@@ -134,7 +149,7 @@ theorem Env.OuterNFSyn_m349I.of_noLoans_m354A {Γ : BC.LftCtx} {Ω : Env}
     clause speaks only of outer bindings. The auto-param of `Env.SimInvariant.Base.toSimB`. -/
 theorem Env.OuterNFSyn_m349I.of_noOuter_m393I {Γ : BC.LftCtx} {Ω : Env}
     (hno : Ω.bindings.length ≤ Ω.curFrame.bindings.length) : Env.OuterNFSyn_m349I Γ Ω := by
-  intro i x root P a hi hb _ _
+  intro i x root P a hi hb _
   have := (List.getElem?_eq_some_iff.mp hb).1
   omega
 
@@ -148,12 +163,17 @@ theorem Env.OuterNFSyn_m349I.of_outerMapHid_m354A {Γ Γ' : BC.LftCtx} {Ω Ω' :
     (h : Env.OuterNFSyn_m349I Γ Ω)
     (hsm : ∀ j, Ω'.curFrame.bindings.length ≤ j →
       ∃ j', Ω.curFrame.bindings.length ≤ j' ∧ Ω'.bindings[j]? = Ω.bindings[j']?)
-    (hf : Γ.frozen ⊆ Γ'.frozen)
+    (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
     (hch : ∀ a η, η ∈ Env.chain Ω a → η ∈ Ω'.hidden → η ∈ Env.chain Ω' a) :
     Env.OuterNFSyn_m349I Γ' Ω' := by
-  intro i x root P a hi hb hs hfr
+  intro i x root P a hi hb hs
   obtain ⟨j', hj', hbj⟩ := hsm i hi
-  rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hs (fun hm => hfr (hf hm)) with
+  have hs' : (root.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+      (root.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) := by
+    rcases hs with ⟨hl, hfr⟩ | ⟨hr, hfr, hfrz⟩
+    · exact .inl ⟨hl, fun hm => hfr (hf hm)⟩
+    · exact .inr ⟨hr, fun hm => hfr (hf hm), fun hm => hfrz (hfz hm)⟩
+  rcases h j' x root P a hj' (by rw [← hbj]; exact hb) hs' with
     h1 | ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, hη⟩
   · exact .inl h1
   · refine .inr ⟨Q, e, S, Tau, n, αs, τs, υs, ηs, ζ, φ, hP, hr, ?_⟩
@@ -168,20 +188,20 @@ theorem Env.OuterNFSyn_m349I.of_outerHid_m354A {Γ Γ' : BC.LftCtx} {Ω Ω' : En
     (h : Env.OuterNFSyn_m349I Γ Ω)
     (hcur : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hout : ∀ j, Ω.curFrame.bindings.length ≤ j → Ω'.bindings[j]? = Ω.bindings[j]?)
-    (hf : Γ.frozen ⊆ Γ'.frozen)
+    (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
     (hch : ∀ a η, η ∈ Env.chain Ω a → η ∈ Ω'.hidden → η ∈ Env.chain Ω' a) :
     Env.OuterNFSyn_m349I Γ' Ω' :=
   h.of_outerMapHid_m354A (fun j hj => ⟨j, by rw [← hcur]; exact hj, hout j (by rw [← hcur]; exact hj)⟩)
-    hf hch
+    hf hfz hch
 
 /-- `Env.OuterNFSyn_m349I.of_outerMapHid_m354A` with the outer frames kept. -/
 theorem Env.OuterNFSyn_m349I.of_outFramesHid_m354A {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.OuterNFSyn_m349I Γ Ω) (hout : Ω'.outFrames.bindings = Ω.outFrames.bindings)
-    (hf : Γ.frozen ⊆ Γ'.frozen)
+    (hf : Γ.frozen ⊆ Γ'.frozen) (hfz : Env.frz Γ Ω ⊆ Env.frz Γ' Ω')
     (hch : ∀ a η, η ∈ Env.chain Ω a → η ∈ Ω'.hidden → η ∈ Env.chain Ω' a) :
     Env.OuterNFSyn_m349I Γ' Ω' := by
   refine h.of_outerMapHid_m354A (fun j hj => ⟨j - Ω'.curFrame.bindings.length +
-    Ω.curFrame.bindings.length, Nat.le_add_left _ _, ?_⟩) hf hch
+    Ω.curFrame.bindings.length, Nat.le_add_left _ _, ?_⟩) hf hfz hch
   rw [Env.bindings_outer_m354A Ω' hj, Env.bindings_outer_m354A Ω (Nat.le_add_left _ _), hout,
     Nat.add_sub_cancel]
 
@@ -202,6 +222,7 @@ theorem Env.SimInvariant.outerNFSyn_outerSame_m354A {D : BC.DeclCtx} {Δ : TyVar
   rw [Env.consAnonList_nil]
   exact hinv.outerNFSyn_nil_m354A.of_outerMap
     (fun j hj => ⟨j, by rw [← hcur]; exact hj, hout j (by rw [← hcur]; exact hj)⟩) subset_rfl
+    (Env.frz_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
     (Env.chain_sub_of_iff_m354A hH hA)
 
 /-- **`outer_nf_syn` at a target with the source's outer frames, hidden lifetimes and anchor pairs**
@@ -213,7 +234,9 @@ theorem Env.SimInvariant.outerNFSyn_outFramesB_m354A {D : BC.DeclCtx} {Δ : TyVa
     (hH : ∀ a, a ∈ (Env.consAnonList held' Ω').hidden ↔ a ∈ (Env.consAnonList held Ω).hidden)
     (hA : ∀ p, p ∈ (Env.consAnonList held' Ω').anchors ↔ p ∈ (Env.consAnonList held Ω).anchors) :
     Env.OuterNFSyn_m349I Γ (Env.consAnonList held' Ω') :=
-  hinv.outerNFSyn.of_outFrames_m354A hoF subset_rfl (Env.chain_sub_of_iff_m354A hH hA)
+  hinv.outerNFSyn.of_outFrames_m354A hoF subset_rfl
+    (Env.frz_mono_of_anchors subset_rfl fun p hp => (hA p).mpr hp)
+    (Env.chain_sub_of_iff_m354A hH hA)
 
 end BorrowCheck.LLBCA
 

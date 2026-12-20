@@ -73,11 +73,12 @@ theorem Env.anchorTri_m431B {Γ : BC.LftCtx} {Ω : Env}
       · exact absurd hx hi
       · exact absurd hi hxp
     · push Not at hb
-      exact ⟨b', rfl, hb.1, Env.hctx_lftLe_hidden_chain hhw hle hb.1⟩
+      exact ⟨b', rfl, hb.1, Env.hctx_lftLe_hidden_chain hhw hle hb.1 hx hxp⟩
 
-/-- Proof-only (round m431B): **an index naming no hidden lifetime.** -/
-def Env.HidFreeIdx_m431B (Ω : Env) (Α : BC.LftSet) : Prop :=
-  ∀ g, some g ∈ Α → g ∉ Ω.hidden
+/-- Proof-only (round m431B): **an index naming no hidden lifetime or upward-constraint upper
+    bound.** -/
+def Env.HidFreeIdx_m431B (Γ : BC.LftCtx) (Ω : Env) (Α : BC.LftSet) : Prop :=
+  ∀ g, some g ∈ Α → g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)
 
 /-- The view of a crossed borrow with a hidden unprotected initial lifetime: empty, or hidden and
     unprotected (`Env.WellFormedAndLive.view_unprot_m107B`). -/
@@ -106,47 +107,62 @@ theorem Env.anchorDead_m431B {Γ : BC.LftCtx} {Ω : Env}
     · exact hd
     · exact absurd hb (hγ b rfl)
 
-/-- **The filter of a hidden-free index is hidden-free** (a hidden lifetime is below hidden ones
-    only, `Env.hctx_lftLe_hidden_up`). -/
+/-- **The filter of a hidden-free index is hidden-free** (`Env.hctx_lftLe_hidden_up` and
+    `Env.hctx_lftLe_reflect`). -/
 theorem Env.HidFreeIdx_m431B.filterLe {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {Α : BC.LftSet}
-    (h : Env.HidFreeIdx_m431B Ω Α) (α : Option Lifetime) :
-    Env.HidFreeIdx_m431B Ω (BC.LftSet.filterLe (Env.hctx Γ Ω) α Α) := by
-  intro g hg hgh
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω) {Α : BC.LftSet}
+    (h : Env.HidFreeIdx_m431B Γ Ω Α) (α : Option Lifetime) :
+    Env.HidFreeIdx_m431B Γ Ω (BC.LftSet.filterLe (Env.hctx Γ Ω) α Α) := by
+  have hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live := fun x hx hl => by
+    have hm : x ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hx, Finset.mem_union_left _ hl⟩
+    rw [hhw] at hm
+    exact Finset.notMem_empty x hm
+  intro g hg
   cases α with
   | none => simp [BC.LftSet.filterLe] at hg
   | some a =>
       simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter, Option.some.injEq] at hg
       obtain ⟨γ, ⟨-, -, b, hb, hγb⟩, rfl⟩ := hg
-      rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hgh with he | ⟨z, hz, hzh, -⟩
-      · cases he
-        exact h γ hb hgh
-      · cases hz
-        exact h _ hb hzh
+      refine ⟨fun hgh => ?_, fun c hcu hcγ => ?_⟩
+      · rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hgh with
+            he | ⟨z, hz, hzh, -⟩ | ⟨c, hcu, -, hcl, hcb⟩
+        · cases he
+          exact (h γ hb).1 hgh
+        · cases hz
+          exact (h b hb).1 hzh
+        · rcases Env.hctx_lftLe_reflect hX hup hcb c.longer rfl hcl with ⟨y, hy, hyh⟩ | hleΓ
+          · cases hy
+            exact (h b hb).1 hyh
+          · exact (h b hb).2 c hcu hleΓ
+      · have hγl : γ ∈ Γ.live := hcγ.live (hup.1 c hcu).2
+        rcases Env.hctx_lftLe_reflect hX hup hγb γ rfl hγl with ⟨y, hy, hyh⟩ | hleΓ
+        · cases hy
+          exact (h b hb).1 hyh
+        · exact (h b hb).2 c hcu (hcγ.trans hleΓ)
 
 /-- **IDX: the filter below an unprotected view of a hidden-free index is empty** (round m431B;
-    m421C's C6, m422I cp. 4): a live `γ ≤ view` is hidden (`Env.anchorTri_m431B`), and a hidden
-    lifetime is below hidden ones only. -/
+    m421C's C6, m422I cp. 4): a live `γ ≤ view` is hidden (`Env.anchorTri_m431B`), contradicting
+    `Env.HidFreeIdx_m431B.filterLe`. -/
 theorem Env.filterLe_empty_m431B {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {Α : BC.LftSet}
-    (h : Env.HidFreeIdx_m431B Ω Α) {α : Option Lifetime} (hv : Env.ViewUnprot_m431B Γ Ω α) :
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω) {Α : BC.LftSet}
+    (h : Env.HidFreeIdx_m431B Γ Ω Α) {α : Option Lifetime} (hv : Env.ViewUnprot_m431B Γ Ω α) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) α Α = ∅ := by
+  have hf := h.filterLe hhw hup α
   rcases hv with rfl | ⟨a, rfl, ha, hap⟩
   · rfl
   · ext g
-    simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter, Finset.notMem_empty,
-      iff_false, not_exists, not_and]
-    intro γ ⟨hγ, hle, b, hb, hγb⟩ _
+    simp only [Finset.notMem_empty, iff_false]
+    intro hg
+    have hg' := hg
+    simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter] at hg'
+    obtain ⟨γ, ⟨hγ, hle, -⟩, rfl⟩ := hg'
     rcases Env.anchorTri_m431B hhw hle ha hap with hd | ⟨γ', he, hγh, -⟩
     · cases hd with
       | dead he' hn => cases he'; exact hn hγ
       | emptyDead he' => cases he'
     · obtain rfl : γ = γ' := Option.some.inj he
-      rcases Env.hctx_lftLe_hidden_up hhw hγb γ rfl hγh with he | ⟨z, hz, hzh, -⟩
-      · cases he
-        exact h _ hb hγh
-      · cases hz
-        exact h _ hb hzh
+      exact (hf γ hg).1 hγh
 
 section XF
 variable {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -302,15 +318,17 @@ theorem target_lifetimes_m431B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α Α' : BC.
     hidden lifetime (a filter of a hidden-free index is hidden-free; a visible shared loan inserts
     a lifetime of the target). -/
 theorem hidFree_m431B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty}
-    {P : PathElems} (h : Value.DrCongrL_m301B D Δ (Env.hctx Γ Ω) Α v τ P Α' u)
-    (hΑ : Env.HidFreeIdx_m431B Ω Α) (hτ : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden) :
-    Env.HidFreeIdx_m431B Ω Α' := by
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω) {Α Α' : BC.LftSet}
+    {v : Value} {τ u : BC.Ty} {P : PathElems}
+    (h : Value.DrCongrL_m301B D Δ (Env.hctx Γ Ω) Α v τ P Α' u)
+    (hΑ : Env.HidFreeIdx_m431B Γ Ω Α)
+    (hτ : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) :
+    Env.HidFreeIdx_m431B Γ Ω Α' := by
   induction h with
   | nil => exact hΑ
   | box _ ih => exact ih hΑ fun g hg => hτ g (by simpa [BC.Ty.lifetimes] using hg)
   | @mutBorrow Α _ _ _ α _ _ _ _ _ _ _ _ _ _ _ _ ih =>
-      exact ih (hΑ.filterLe hhw α) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
+      exact ih (hΑ.filterLe hhw hup α) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
   | tuple _ hτi _ _ _ ih =>
       refine ih hΑ fun g hg => hτ g ?_
       simp only [BC.Ty.lifetimes]
@@ -330,7 +348,7 @@ theorem hidFree_m431B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       · exact hΑ g hg
   | fmlDead _ _ ih => exact ih hΑ hτ
   | @resLoan Α _ _ _ _ α _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih =>
-      exact ih (hΑ.filterLe hhw α) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
+      exact ih (hΑ.filterLe hhw hup α) fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
   | iteThen _ _ ih => exact ih hΑ fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
   | iteElse _ _ ih => exact ih hΑ fun g hg => hτ g (by simp [BC.Ty.lifetimes, hg])
 
@@ -472,8 +490,9 @@ theorem lifetimes_sub {Α Α' : BC.LftSet} {u u' : BC.Ty}
       tauto
 
 theorem hidFree {Ω : Env} {Γ₀ : BC.LftCtx} {Α Α' : BC.LftSet} {u u' : BC.Ty}
-    (h : BC.Ty.PeelR_m431B D Δ (Env.hctx Γ₀ Ω) Α u Α' u') (hΑ : Env.HidFreeIdx_m431B Ω Α)
-    (hu : ∀ g ∈ u.lifetimes, g ∉ Ω.hidden) : Env.HidFreeIdx_m431B Ω Α' := by
+    (h : BC.Ty.PeelR_m431B D Δ (Env.hctx Γ₀ Ω) Α u Α' u') (hΑ : Env.HidFreeIdx_m431B Γ₀ Ω Α)
+    (hu : ∀ g ∈ u.lifetimes, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ₀ (some c.longer) (some g)) :
+    Env.HidFreeIdx_m431B Γ₀ Ω Α' := by
   induction h with
   | nil => exact hΑ
   | mutLoan _ ih => exact ih hΑ fun g hg => hu g (by simp [BC.Ty.lifetimes, hg])
@@ -875,18 +894,21 @@ theorem target_lifetimes {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : Pa
   | joint hc _ _ hj _ ih => exact ih.trans (hj.lifetimes_sub.trans hc.target_lifetimes_m431B)
 
 theorem hidFree {Ω : Env} {Γ₀ : BC.LftCtx} (hhw : Ω.hidden.toFinset ∩ Γ₀.lifetimes = ∅)
-    {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
-    (h : Value.LockX_m431B D Δ (Env.hctx Γ₀ Ω) Α v τ P Α' u) (hΑ : Env.HidFreeIdx_m431B Ω Α)
-    (hτ : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden) : Env.HidFreeIdx_m431B Ω Α' := by
+    (hup : Env.UpWf Γ₀ Ω) {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty} {P : PathElems}
+    (h : Value.LockX_m431B D Δ (Env.hctx Γ₀ Ω) Α v τ P Α' u) (hΑ : Env.HidFreeIdx_m431B Γ₀ Ω Α)
+    (hτ : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ₀ (some c.longer) (some g)) :
+    Env.HidFreeIdx_m431B Γ₀ Ω Α' := by
   induction h with
-  | seg hc => exact hc.hidFree_m431B hhw hΑ hτ
+  | seg hc => exact hc.hidFree_m431B hhw hup hΑ hτ
   | peel hc _ hpe _ ih =>
-      have hu₁ : ∀ g ∈ _, g ∉ Ω.hidden := fun g hg => hτ g (hc.target_lifetimes_m431B hg)
-      exact ih (hpe.hidFree (hc.hidFree_m431B hhw hΑ hτ) hu₁)
+      have hu₁ : ∀ g ∈ _, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ₀ (some c.longer) (some g) :=
+        fun g hg => hτ g (hc.target_lifetimes_m431B hg)
+      exact ih (hpe.hidFree (hc.hidFree_m431B hhw hup hΑ hτ) hu₁)
         fun g hg => hu₁ g (hpe.lifetimes_sub hg)
   | joint hc _ _ hj _ ih =>
-      have hu₁ : ∀ g ∈ _, g ∉ Ω.hidden := fun g hg => hτ g (hc.target_lifetimes_m431B hg)
-      exact ih (hc.hidFree_m431B hhw hΑ hτ) fun g hg => hu₁ g (hj.lifetimes_sub hg)
+      have hu₁ : ∀ g ∈ _, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ₀ (some c.longer) (some g) :=
+        fun g hg => hτ g (hc.target_lifetimes_m431B hg)
+      exact ih (hc.hidFree_m431B hhw hup hΑ hτ) fun g hg => hu₁ g (hj.lifetimes_sub hg)
 
 theorem gpath {ok : Option Lifetime → Prop} {Α Α' : BC.LftSet} {v : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.LockX_m431B D Δ Γ Α v τ P Α' u) :
@@ -1194,15 +1216,22 @@ def Env.ArbContentXF_m431B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     (P₁ : PathElems) (c c' : Value) (R : PathElems) : Prop :=
   ∀ (R' S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β' : Option Lifetime) (σ_0 σ : BC.Ty)
     (u₀ u₀' : Value), R = R' ++ S → S ≠ [] → Read c R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀) →
-    Read c' R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀') → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
-    ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀ →
+    Read c' R' (.mutBorrow ℓ β₀ β' σ_0 σ u₀') →
+    ((β₀ ∈ Ω.hidden ∧ β₀ ∉ Env.prot Γ Ω ∧
+        ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ β₀) ∨
+      (∃ a, β' = some a ∧ a ∈ Ω.hidden ∧ a ∉ Env.prot Γ Ω ∧
+        ¬ Ω.InsideFoldedHidingChain ⟨p, P₁ ++ .loan :: R'⟩ a)) →
     ∀ G : BC.LftCtx, BC.Ctx.Le (Env.hctx Γ Ω) G → HasType D Δ G ∅ u₀ σ → HasType D Δ G ∅ u₀' σ
 
 /-- The content-level condition of round m423B gives the crossing fact (vacuously). -/
 theorem Env.ArbContentXF_m431B.of_cf {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {p : Nat}
     {P₁ : PathElems} {c c' : Value} {R : PathElems} (h : Env.ArbContentCF_m423B Γ Ω p P₁ c R) :
-    Env.ArbContentXF_m431B D Δ Γ Ω p P₁ c c' R :=
-  fun R' S ℓ β₀ β' σ_0 σ u₀ _ hR hS hr _ hh hp hch => absurd (h R' S ℓ β₀ β' σ_0 σ u₀ hR hS hr hh hp) hch
+    Env.ArbContentXF_m431B D Δ Γ Ω p P₁ c c' R := by
+  intro R' S ℓ β₀ β' σ_0 σ u₀ _ hR hS hr _ hdisj
+  have hc := h R' S ℓ β₀ β' σ_0 σ u₀ hR hS hr
+  rcases hdisj with ⟨hh, hp, hch⟩ | ⟨a, rfl, hh, hp, hch⟩
+  · exact absurd (hc.1 hh hp) hch
+  · exact absurd (hc.2 a rfl hh hp) hch
 
 /-- **The crossing fact of a wrap in an activated content, from the content-level one** (round
     m431B; `Env.CrossFactW_m419I.of_arb_m423B` with `Env.ArbContentXF_m431B` in place of
@@ -1218,7 +1247,7 @@ theorem Env.CrossFactW_m419I.of_arbX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     Env.CrossFactW_m419I D Δ Γ Ω (Ω.update p out) ⟨p, P₁ ++ .loan :: R⟩ := by
   have hl : Ω.lookup p = some root := by simp [Env.lookup, hget]
   have hlo : (Ω.update p out).lookup p = some out := Env.lookup_update_self hl
-  intro q S ℓ β₀ β' σ_0 σ u₀ u₀' hπ hS hr hr' hh hp hch G hG ht
+  intro q S ℓ β₀ β' σ_0 σ u₀ u₀' hπ hS hr hr' hdisj G hG ht
   obtain ⟨qp, qs⟩ := q
   have hqp : p = qp := congrArg Path.pos hπ
   have hqs : P₁ ++ .loan :: R = qs ++ S := congrArg Path.projs hπ
@@ -1284,7 +1313,7 @@ theorem Env.CrossFactW_m419I.of_arbX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         obtain ⟨c₂, hc₂, hr₂⟩ := Read.cons_iff.mp hmr'
         simp only [Value.childAt, Option.some.injEq] at hc₂
         subst hc₂
-        exact hxf R' S ℓ β₀ β' σ_0 σ u₀ u₀' hRR hS hr₁ hr₂ hh hp hch G hG ht
+        exact hxf R' S ℓ β₀ β' σ_0 σ u₀ u₀' hRR hS hr₁ hr₂ hdisj G hG ht
 
 /-- **R-XF: the content-level crossing fact from the lockstep and DEAD-GOOD** (round m431B;
     m419I cp. 4, corrected by m421C C5–C6 and m422I cp. 3–4). The content `c` of the activated
@@ -1299,18 +1328,20 @@ theorem Env.CrossFactW_m419I.of_arbX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     rewritten content is below `c''` at the filtered index, which is EMPTY (IDX,
     `Env.filterLe_empty_m431B`). -/
 theorem Env.ArbContentXF_m431B.of_lockstep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat} {x : String}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {p : Nat} {x : String}
     {root : Value} {P₁ : PathElems} {a : Option Lifetime} {τ_p₁ : BC.Ty} {β : Option Lifetime}
     {τ_f : BC.Ty} {c : Value} (hget : Ω.bindings[p]? = some (.named x, root))
     (hrK : Read root P₁ (.activatedResBorrow a τ_p₁ β τ_f c)) {Α Α' : BC.LftSet} {τ u : BC.Ty}
     {R : PathElems}
     (hcong : Value.LockX_m431B D Δ.toBC (Env.hctx Γ Ω) Α c τ R Α' u)
     (hg : BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω) τ)
-    (hτ : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden) (hΑ : Env.HidFreeIdx_m431B Ω Α) {nd c' : Value}
+    (hτ : ∀ g ∈ τ.lifetimes, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g))
+    (hΑ : Env.HidFreeIdx_m431B Γ Ω Α) {nd c' : Value}
     (hw : Write c R nd c') (hs : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' nd.toBC u) :
     Env.ArbContentXF_m431B D Δ Γ Ω p P₁ c c' R := by
   have hl : Ω.lookup p = some root := by simp [Env.lookup, hget]
-  intro R' S ℓ β₀ β' σ_0 σ u₀ u₀' hR hS hr hr' hh hp _ G hG _
+  intro R' S ℓ β₀ β' σ_0 σ u₀ u₀' hR hS hr hr' hdisj G hG _
   subst hR
   have hlsS : (Value.mutBorrow ℓ β₀ β' σ_0 σ u₀).LoanSpineAlong false S :=
     Value.LoanSpineAlong.read_suffix R' (hcong.loanSpine false) hr
@@ -1332,16 +1363,20 @@ theorem Env.ArbContentXF_m431B.of_lockstep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       have hrc' := hwc.readback
       cases Read.det hrc' hr'
       have hreb := hin.rebuild hwch hs
-      have hu₁ : ∀ g ∈ u₁.lifetimes, g ∉ Ω.hidden := fun g hg' => hτ g (hL.target_lifetimes hg')
-      have hΑ₂ := hpe.hidFree (hL.hidFree hhw.2.1 hΑ hτ) hu₁
+      have hu₁ : ∀ g ∈ u₁.lifetimes, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g) :=
+        fun g hg' => hτ g (hL.target_lifetimes hg')
+      have hΑ₂ := hpe.hidFree (hL.hidFree hhw.2.1 hup hΑ hτ) hu₁
       have hEX : EnvRead Ω ⟨p, P₁ ++ .loan :: R'⟩ (.mutBorrow ℓ β₀ β' σ_0 σ u₀) :=
         .base hl (hrK.append (Read.cons_iff.mpr ⟨c, rfl, hr⟩))
-      have hv := Env.viewUnprot_m431B hwf hhw hEX hh hp
-      rw [Env.filterLe_empty_m431B hhw.2.1 hΑ₂ hv] at hreb
+      have hv : Env.ViewUnprot_m431B Γ Ω β' := by
+        rcases hdisj with ⟨hh, hp, -⟩ | ⟨a', rfl, hh, hp, -⟩
+        · exact Env.viewUnprot_m431B hwf hhw hEX hh hp
+        · exact .inr ⟨a', rfl, hh, hp⟩
+      rw [Env.filterLe_empty_m431B hhw.2.1 hup hΑ₂ hv] at hreb
       have hγ : ∀ g, γ = some g → g ∉ Ω.hidden := by
         rintro g rfl
-        exact hu₁ g (hpe.lifetimes_sub (by
-          simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
+        exact (hu₁ g (hpe.lifetimes_sub (by
+          simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))).1
       have hd := Env.anchorDead_m431B hhw.2.1 hv hge hγ
       have hcl := hL.deadClause hpe hg hd
       exact crossFact_deadGood_m431B hp' hcl hreb G hG
@@ -1510,8 +1545,9 @@ def Env.ArbCurResidueX_m431B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     c.VisibleAlong P₂ ∧
     ((¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
         ¬ Env.TrigGVis_m471B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) root P₁) ∨
-      (∃ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∈ Ω.hidden) ∨
-      ¬ Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω) ∅ root P₁) ∨
+      (¬ ∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden ∧
+          ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Γ.endLifetimes Alpha) (some c.longer) (some g)) ∨
+      ¬ Env.HidFreeIdx_m431B (Γ.endLifetimes Alpha) Ω (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω) ∅ root P₁) ∨
       ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
         Read c P₂ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         Value.ArbStuckX_m431B D Δ.toBC (Env.hctx (Γ.endLifetimes Alpha) Ω)
@@ -1610,8 +1646,9 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   subst hc₁
   have hres : ∀ (h : (¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
         ¬ Env.TrigGVis_m471B D Δ (Env.hctx Γ' Ω) root P₁) ∨
-      (∃ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∈ Ω.hidden) ∨
-      ¬ Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁) ∨
+      (¬ ∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden ∧
+          ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ' (some c.longer) (some g)) ∨
+      ¬ Env.HidFreeIdx_m431B Γ' Ω (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁) ∨
       Value.ArbStuckX_m431B D Δ.toBC (Env.hctx Γ' Ω)
           (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁) c
           (.mutBorrow β τ_f τ_p₁) P₂ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)),
@@ -1630,13 +1667,14 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   by_cases hgv : Env.TrigGVis_m471B D Δ (Env.hctx Γ' Ω) root P₁
   swap
   · exact hres (.inl ⟨fun hE => hgv (.of_root_m491A (hdg.root_m409B hwf hhw hb hcur hE) P₁), hgv⟩)
-  by_cases hτ : ∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden
+  by_cases hτ : ∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden ∧
+      ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ' (some c.longer) (some g)
   swap
-  · push Not at hτ
-    exact hres (.inr (.inl hτ))
-  by_cases hΑ : Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁)
+  · exact hres (.inr (.inl hτ))
+  by_cases hΑ : Env.HidFreeIdx_m431B Γ' Ω (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁)
   swap
   · exact hres (.inr (.inr (.inl hΑ)))
+  have hup : Env.UpWf Γ' Ω := hinv.upWf
   have hg := hgv.arbStored_m491A hD hrev hrK (hwf.bindingsWf _ hmem) (hhw.2.2.2 _ _ hmem)
     (Env.hiddenLive_of_lookup_hctx hl _)
   have hQ := Value.RevealableAlong.foldedSpine_m140D P₁ hrev
@@ -1653,7 +1691,7 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.mutBorrow β τ_f τ_p₁) R Α' u →
       ∀ nd c', Write c R nd c' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ' Ω) Α' nd.toBC u →
         Env.ArbContentXF_m431B D Δ Γ' Ω pos P₁ c c' R :=
-    fun hcong _ _ hw hs => Env.ArbContentXF_m431B.of_lockstep hwf hhw hb hrK hcong hg hτ hΑ hw hs
+    fun hcong _ _ hw hs => Env.ArbContentXF_m431B.of_lockstep hwf hhw hup hb hrK hcong hg hτ hΑ hw hs
   have hR : c.LoanSpineAlong false P₂ := Value.VisibleAlong.loanSpine P₂ hvis
   have hwfF : ∀ Q S y, P₂ = Q ++ S → Read c Q y → y.toBC.WellFormed D Δ.toBC := by
     intro Q S y hQS hy
@@ -1685,12 +1723,12 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Finset.mem_sdiff.mp hα).2
       have hγ : ∀ g, γ = some g → g ∉ Ω.hidden := by
         rintro g rfl
-        exact hτ g (hcong.target_lifetimes (by
-          simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))
+        exact (hτ g (hcong.target_lifetimes (by
+          simp [BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?]))).1
       have hdγ := Env.anchorDead_m431B hhw.2.1 hv hge hγ
       have hcl := hcong.deadClause .nil hg hdγ
-      have hΑ' := hcong.hidFree hhw.2.1 hΑ hτ
-      rw [Env.filterLe_empty_m431B hhw.2.1 hΑ' hv] at hc
+      have hΑ' := hcong.hidFree hhw.2.1 hup hΑ hτ
+      rw [Env.filterLe_empty_m431B hhw.2.1 hup hΑ' hv] at hc
       exact hnt (BC.Subtype.trans (BC.Subtype.trans hc hcl) hp)
     · exact hok (.inr ⟨γ, P, C, rfl, hd, by simpa only [Value.toBC] using hf,
         by simpa only [Value.toBC] using hcomp⟩)
@@ -1728,22 +1766,23 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     starting index do not (a filter keeps hidden-freeness; a visible shared loan inserts a lifetime
     of the view). -/
 theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) :
+    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (hup : Env.UpWf Γ Ω) :
     ∀ (P : PathElems) {v : Value} {Α : BC.LftSet}, v.VisibleAlong P →
-      Env.HidFreeIdx_m431B Ω Α → (∀ g ∈ v.toBC.lifetimes, g ∉ Ω.hidden) →
-      Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx Γ Ω) Α v P)
+      Env.HidFreeIdx_m431B Γ Ω Α →
+      (∀ g ∈ v.toBC.lifetimes, g ∉ Ω.hidden ∧ ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some c.longer) (some g)) →
+      Env.HidFreeIdx_m431B Γ Ω (Value.alphaAt (Env.hctx Γ Ω) Α v P)
   | [], _, _, _, hΑ, _ => by simpa only [Value.alphaAt] using hΑ
   | e :: P, v, Α, hv, hΑ, hl => by
       obtain ⟨c, hc, hcv⟩ := Value.visibleAlong_cons.mp hv
-      have hlc : ∀ g ∈ c.toBC.lifetimes, g ∉ Ω.hidden := fun g hg =>
-        hl g (Value.toBC_lifetimes_visibleChildAt hc hg)
+      have hlc : ∀ g ∈ c.toBC.lifetimes, g ∉ Ω.hidden ∧ ∀ cu ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some cu.longer) (some g) :=
+        fun g hg => hl g (Value.toBC_lifetimes_visibleChildAt hc hg)
       cases v with
       | tuple vs =>
           cases e with
           | field i =>
               simp only [Value.visibleChildAt] at hc
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+              exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
           | _ => simp [Value.visibleChildAt] at hc
       | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
           cases e with
@@ -1751,7 +1790,7 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               simp only [Value.visibleChildAt, Option.some.injEq] at hc
               subst hc
               simp only [Value.alphaAt]
-              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv (hΑ.filterLe hhw _) hlc
+              exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv (hΑ.filterLe hhw hup _) hlc
           | _ => simp [Value.visibleChildAt] at hc
       | fakeMutLoan α w =>
           cases e with
@@ -1759,7 +1798,7 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               simp only [Value.visibleChildAt, Option.some.injEq] at hc
               subst hc
               simp only [Value.alphaAt]
-              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+              exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
           | _ => simp [Value.visibleChildAt] at hc
       | shrLoan vis ℓ α w =>
           cases e with
@@ -1768,9 +1807,9 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               subst hc
               simp only [Value.alphaAt]
               cases vis with
-              | false => exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+              | false => exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
               | true =>
-                  refine Value.alphaAt_hidFree_visible_m431B hhw P hcv ?_ hlc
+                  refine Value.alphaAt_hidFree_visible_m431B hhw hup P hcv ?_ hlc
                   intro g hg
                   rcases Finset.mem_insert.mp (by simpa using hg) with he | hg
                   · subst he
@@ -1786,7 +1825,7 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
                   simp only [Value.visibleChildAt, Option.some.injEq] at hc
                   subst hc
                   simp only [Value.alphaAt]
-                  exact Value.alphaAt_hidFree_visible_m431B hhw P hcv (hΑ.filterLe hhw _) hlc
+                  exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv (hΑ.filterLe hhw hup _) hlc
               | _ => simp [Value.visibleChildAt] at hc
           | false => cases e with | _ => simp [Value.visibleChildAt] at hc
       | box w =>
@@ -1795,7 +1834,7 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               simp only [Value.visibleChildAt, Option.some.injEq] at hc
               subst hc
               simp only [Value.alphaAt]
-              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+              exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
           | _ => simp [Value.visibleChildAt] at hc
       | adt T n cons αs? τs vs ηs ζ φ =>
           cases cons with
@@ -1804,7 +1843,7 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               | field i =>
                   simp only [Value.visibleChildAt] at hc
                   simp only [Value.alphaAt, hc]
-                  exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+                  exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
               | _ => simp [Value.visibleChildAt] at hc
           | false => cases e with | _ => simp [Value.visibleChildAt] at hc
       | variants T n τs vs V =>
@@ -1813,7 +1852,7 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               obtain ⟨-, hci⟩ : n < V.length ∧ vs[i]? = some c := by
                 simpa [Value.visibleChildAt] using hc
               simp only [Value.alphaAt, hci]
-              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+              exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
           | _ => simp [Value.visibleChildAt] at hc
       | ifThenElse s b w τ_i_0 τ =>
           cases e with
@@ -1821,27 +1860,32 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
               simp only [Value.visibleChildAt, Option.some.injEq] at hc
               subst hc
               simp only [Value.alphaAt]
-              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+              exact Value.alphaAt_hidFree_visible_m431B hhw hup P hcv hΑ hlc
           | _ => simp [Value.visibleChildAt] at hc
       | _ => cases e with | _ => simp [Value.visibleChildAt] at hc
 
 /-- **At a BC-visible activated reserved borrow, neither HDR nor IDX** (round m431B; m422I cp. 4):
-    its stored typing and the index at it name no hidden lifetime — both are part of the BC view of
-    the root, which names none (`hidden_wf`). -/
+    its stored typing and the index at it name no hidden lifetime or upward upper bound — both are
+    part of the BC view of the root (`hidden_wf` and `up_wf`). -/
 theorem Env.arbVisible_noHdrIdx_m431B {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     {x : String} {root : Value} (hmem : (BC.Binder.named x, root) ∈ Ω.bindings)
     {P₁ : PathElems} (hvis : root.VisibleAlong P₁) {a : Option Lifetime} {τ_p₁ : BC.Ty}
     {β : Option Lifetime} {τ_f : BC.Ty} {c : Value}
     (hrK : Read root P₁ (.activatedResBorrow a τ_p₁ β τ_f c)) :
-    (∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden) ∧
-      Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx Γ Ω) ∅ root P₁) := by
-  have hroot : ∀ g ∈ root.toBC.lifetimes, g ∉ Ω.hidden := fun g hg hgh => by
+    (∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden ∧
+        ∀ cu ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some cu.longer) (some g)) ∧
+      Env.HidFreeIdx_m431B Γ Ω (Value.alphaAt (Env.hctx Γ Ω) ∅ root P₁) := by
+  have hroot : ∀ g ∈ root.toBC.lifetimes, g ∉ Ω.hidden ∧
+      ∀ cu ∈ Ω.upConstraints, ¬ BC.LftLe Γ (some cu.longer) (some g) := by
+    intro g hg
+    refine ⟨fun hgh => ?_, fun cu hcu hle => hup.2.1 cu hcu g hle x root hmem hg⟩
     have hm : g ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
       Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hgh, hg⟩
     rw [hhw.2.2.1 x root hmem] at hm
     simp at hm
   refine ⟨fun g hg => hroot g (Read.toBC_lifetimes_subset hrK hvis ?_),
-    Value.alphaAt_hidFree_visible_m431B hhw.2.1 P₁ hvis (fun _ h => by simp at h) hroot⟩
+    Value.alphaAt_hidFree_visible_m431B hhw.2.1 hup P₁ hvis (fun _ h => by simp at h) hroot⟩
   simp only [BC.Ty.lifetimes, Finset.mem_union] at hg
   simp only [Value.toBC, BC.Ty.lifetimes, Finset.mem_union]
   tauto

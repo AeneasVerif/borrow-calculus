@@ -55,9 +55,12 @@ theorem Env.PinnedLinksAt.toPinnedLinks_of_hctx_eq {D : BC.DeclCtx} {Δ : TyVarC
 
 open Classical in
 /-- From a lifetime of `Γ^Ω`, being ordered below a visible member of `Α` in `Γ^Ω` is being a
-    lifetime of `Γ` ordered below a member of `Α` in `Γ`. -/
+    lifetime of `Γ` ordered below a member of `Α` in `Γ` (when `up_wf(Γ, Ω)` holds and no upward
+    target is killed by `Α`). -/
 theorem Env.hctx_killed_iff {Γ : LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
-    {Alpha : Finset Lifetime} {x : Lifetime} (hx : x ∈ (Env.hctx Γ Ω).live) :
+    (hup : Env.UpWf Γ Ω) {Alpha : Finset Lifetime}
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live)
+    {x : Lifetime} (hx : x ∈ (Env.hctx Γ Ω).live) :
     (∃ γ ∈ Alpha.filter (· ∉ Ω.hidden), BC.LftLe (Env.hctx Γ Ω) (some x) (some γ)) ↔
       x ∈ Γ.live ∧ ∃ γ ∈ Alpha, BC.LftLe Γ (some x) (some γ) := by
   constructor
@@ -65,24 +68,30 @@ theorem Env.hctx_killed_iff {Γ : LftCtx} {Ω : Env} (hX : ∀ x ∈ Ω.hidden, 
     obtain ⟨hγA, hγh⟩ := Finset.mem_filter.mp hγ
     rw [Env.hctx_live, Finset.mem_union, List.mem_toFinset] at hx
     rcases hx with hx | hx
-    · rcases Env.hctx_lftLe_reflect hX hle x rfl hx with ⟨y, hy, hym⟩ | h
+    · rcases Env.hctx_lftLe_reflect hX hup hle x rfl hx with ⟨y, hy, hym⟩ | h
       · cases hy
         exact absurd hym hγh
       · exact ⟨hx, γ, hγA, h⟩
-    · obtain ⟨y, hy, hym⟩ := Env.hctx_lftLe_hidden hX hle x rfl hx
-      cases hy
-      exact absurd hym hγh
+    · rcases Env.hctx_lftLe_hidden hX hup hle x rfl hx with ⟨y, hy, hym⟩ | ⟨c, hcu, y, hy, hcy⟩
+      · cases hy
+        exact absurd hym hγh
+      · cases hy
+        exact absurd ⟨γ, hγA, hcy⟩ (Finset.mem_filter.mp (hup_live c hcu)).2
   · rintro ⟨hx, γ, hγ, hle⟩
     exact ⟨γ, Finset.mem_filter.mpr ⟨hγ, fun hm => hX γ hm (hle.live hx)⟩,
       Env.lftLe_hctx_of_live hle x rfl hx⟩
 
 open Classical in
 /-- **I7 twin.** Killing the visible members of `Α` in `Γ^Ω` is `kill(Γ, Α)^Ω` when the hidden
-    lifetimes are not live in `Γ` and no frozen lifetime of `Γ` dies. -/
+    lifetimes are not live in `Γ`, no frozen lifetime of `Γ` dies, `up_wf(Γ, Ω)` holds, and no
+    upward target is killed by `Α`. -/
 theorem Env.hctx_killSet_filter {Γ : LftCtx} {Ω : Env} {Alpha : Finset Lifetime}
-    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hfro : BC.NoOutliveFrozen Γ Alpha) :
+    (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hfro : BC.NoOutliveFrozen Γ Alpha)
+    (hup : Env.UpWf Γ Ω)
+    (hup_live : ∀ c ∈ Ω.upConstraints, c.longer ∈ (Γ.kill Alpha).live) :
     (Env.hctx Γ Ω).kill (Alpha.filter (· ∉ Ω.hidden)) = Env.hctx (Γ.kill Alpha) Ω := by
-  have hK := fun {x} (hx : x ∈ (Env.hctx Γ Ω).live) => Env.hctx_killed_iff (Alpha := Alpha) hX hx
+  have hK := fun {x} (hx : x ∈ (Env.hctx Γ Ω).live) =>
+    Env.hctx_killed_iff (Alpha := Alpha) hX hup hup_live hx
   have hfroK : (Γ.kill Alpha).frozen = Γ.frozen := by
     ext a
     exact ⟨fun h => (Finset.mem_filter.mp h).1,
@@ -125,7 +134,8 @@ theorem Env.hctx_killSet_filter {Γ : LftCtx} {Ω : Env} {Alpha : Finset Lifetim
         c.shorter ∈ (Env.hctx Γ Ω).live ∧ c.longer ∈ (Env.hctx Γ Ω).live :=
       fun h => (Env.hctx Γ Ω).liveValid c h
     have hmem : c ∈ (Env.hctx Γ Ω).constraints ↔ c ∈ Γ.constraints ∨
-        ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) :=
+        ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) ∨
+        (c ∈ Ω.upConstraints ∧ c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧ c.longer ∉ Ω.hidden) :=
       Env.mem_hctx_constraints
     constructor
     · rintro ⟨hc, hn⟩
@@ -134,34 +144,39 @@ theorem Env.hctx_killSet_filter {Γ : LftCtx} {Ω : Env} {Alpha : Finset Lifetim
         fun h => hn (((hK hls).mpr h).elim fun γ ⟨hγ, h⟩ => ⟨γ, hγ, .inl h⟩)
       have hnl : ¬ (c.longer ∈ Γ.live ∧ ∃ γ ∈ Alpha, BC.LftLe Γ (some c.longer) (some γ)) :=
         fun h => hn (((hK hll).mpr h).elim fun γ ⟨hγ, h⟩ => ⟨γ, hγ, .inr h⟩)
-      rcases hc with hc | ⟨ha, hs⟩
+      rcases hc with hc | ⟨ha, hs⟩ | ⟨hcu, hsh, _, hnh⟩
       · obtain ⟨hs, hl⟩ := Γ.liveValid c hc
         refine .inl (Finset.mem_filter.mpr ⟨hc, ?_⟩)
         rintro ⟨γ, hγ, h | h⟩
         · exact hns ⟨hs, γ, hγ, h⟩
         · exact hnl ⟨hl, γ, hγ, h⟩
-      · refine .inr ⟨ha, ?_⟩
+      · refine .inr (.inl ⟨ha, ?_⟩)
         rcases hs with hs | hs
         · exact .inl (Finset.mem_filter.mpr ⟨hs, fun h => hns ⟨hs, h⟩⟩)
         · exact .inr hs
+      · exact .inr (.inr ⟨hcu, hsh, hup_live c hcu, hnh⟩)
     · intro h
       have hc' : c ∈ Γ.constraints ∨
-          ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) := by
-        rcases h with h | ⟨ha, hs⟩
+          ((c.shorter, c.longer) ∈ Ω.anchors ∧ (c.shorter ∈ Γ.live ∨ c.shorter ∈ Ω.hidden)) ∨
+          (c ∈ Ω.upConstraints ∧ c.shorter ∈ Ω.hidden ∧ c.longer ∈ Γ.live ∧ c.longer ∉ Ω.hidden) := by
+        rcases h with h | ⟨ha, hs⟩ | ⟨hcu, hsh, hll, hnh⟩
         · exact .inl (Finset.mem_filter.mp h).1
-        · exact .inr ⟨ha, hs.imp (fun h => (Finset.mem_filter.mp h).1) id⟩
+        · exact .inr (.inl ⟨ha, hs.imp (fun h => (Finset.mem_filter.mp h).1) id⟩)
+        · exact .inr (.inr ⟨hcu, hsh, (Finset.mem_filter.mp hll).1, hnh⟩)
       refine ⟨hc', ?_⟩
       obtain ⟨hls, hll⟩ := hlv (hmem.mpr hc')
       rintro ⟨γ, hγ, hle | hle⟩
       · obtain ⟨hs, γ', hγ', h'⟩ := (hK hls).mp ⟨γ, hγ, hle⟩
-        rcases h with h | ⟨-, hs' | hs'⟩
+        rcases h with h | ⟨-, hs' | hs'⟩ | ⟨-, hsh, -⟩
         · exact (Finset.mem_filter.mp h).2 ⟨γ', hγ', .inl h'⟩
         · exact (Finset.mem_filter.mp hs').2 ⟨γ', hγ', h'⟩
         · exact hX _ hs' hs
+        · exact hX _ hsh hs
       · obtain ⟨hl, γ', hγ', h'⟩ := (hK hll).mp ⟨γ, hγ, hle⟩
-        rcases h with h | ⟨ha, -⟩
+        rcases h with h | ⟨ha, -⟩ | ⟨hcu, -⟩
         · exact (Finset.mem_filter.mp h).2 ⟨γ', hγ', .inr h'⟩
         · exact hX _ (Env.mem_hidden_of_mem_anchors ha) hl
+        · exact (Finset.mem_filter.mp (hup_live c hcu)).2 ⟨γ', hγ', h'⟩
 
 /-- `noLifetimeFor` only reads the live lifetimes (twin: `Iff.rfl`). -/
 theorem Value.noLifetimeFor.hctx_iff_hctx {Γ : LftCtx} {Ω : Env} {v : Value} :
@@ -173,7 +188,8 @@ theorem Value.noLifetimeFor.hctx_iff_hctx {Γ : LftCtx} {Ω : Env} {v : Value} :
 theorem Env.EndLifetimes.iff_hctx {D : BC.DeclCtx} {Γ : LftCtx} {Ω Ω' : Env} :
     Env.EndLifetimes D Γ Ω Ω' ↔ Ω.frames = Ω'.frames ∧
       List.Forall₂ (fun p p' => p.1 = p'.1 ∧
-        Value.EndLifetimes D (Env.hctx Γ Ω) p.2 p'.2) Ω.bindings Ω'.bindings := by
+        Value.EndLifetimes D (Env.hctx Γ Ω) p.2 p'.2) Ω.bindings Ω'.bindings ∧
+      Ω'.upConstraints = Ω.upConstraints := by
   exact Iff.rfl
 
 /-- `AnchorsDead` only reads the dead lifetimes (twin: `Iff.rfl`). -/

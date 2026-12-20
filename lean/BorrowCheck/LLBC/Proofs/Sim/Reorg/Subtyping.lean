@@ -1831,14 +1831,14 @@ theorem envSubtypeAux_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | empty hΩ hΛ =>
       intro Λ Ω'_r hm hweak hs before hc
       subst hΩ; subst hΛ
-      obtain ⟨es⟩ := Ω'_r
+      obtain ⟨es, U'⟩ := Ω'_r
       cases es with
-      | nil => exact ⟨LLBC.Env.empty, .empty rfl rfl, .refl rfl, hm⟩
+      | nil => exact ⟨LLBC.Env.empty, .empty rfl rfl, .refl rfl, hm.withUp U'⟩
       | cons e es => simp [EnvSubtypeAux] at hs
   | @frame Ω_r Ω_tail Ω_l Ω_tail_l hΩ hΛ hr ih =>
       intro Λ Ω'_r hm hweak hs before hc
       subst hΩ; subst hΛ
-      obtain ⟨es⟩ := Ω'_r
+      obtain ⟨es, U'⟩ := Ω'_r
       cases es with
       | nil => simp [EnvSubtypeAux, Env.pushFrame] at hs
       | cons e es =>
@@ -1852,13 +1852,13 @@ theorem envSubtypeAux_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hc₀ : Covers Λ ⟨(before ++ [LLBC.EnvElem.frame]) ++ Ω_tail_l.elems⟩ := by
                 simpa only [LLBC.Env.pushFrame, List.append_assoc, List.cons_append, List.nil_append] using hc
               obtain ⟨Ω'_tail_l, hrel, heval, hmem⟩ :=
-                ih (Ω'_r := ⟨es⟩) hm₀ hw₀ hs (before ++ [.frame]) hc₀
+                ih (Ω'_r := ⟨es, U'⟩) hm₀ hw₀ hs (before ++ [.frame]) hc₀
               refine ⟨Ω'_tail_l.pushFrame, .frame rfl rfl hrel, ?_, hmem.pushFrame⟩
               simpa only [LLBC.Env.pushFrame, List.append_assoc, List.cons_append, List.nil_append] using heval
   | @binding Ω_r Ω_tail Ω_l Ω_tail_l b v w hΩ hΛ hv hr ih =>
       intro Λ Ω'_r hm hweak hs before hc
       subst hΩ; subst hΛ
-      obtain ⟨es⟩ := Ω'_r
+      obtain ⟨es, U'⟩ := Ω'_r
       cases es with
       | nil => simp [EnvSubtypeAux] at hs
       | cons e es =>
@@ -1884,7 +1884,7 @@ theorem envSubtypeAux_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 simpa only [C, EnvContext.plug, ValueContext.plug, List.append_assoc,
                   List.cons_append, List.nil_append] using C.cover_after hallowed hrel
               obtain ⟨Ω'_tail_l, hrestRel, hrestEval, hrestMem⟩ :=
-                ih (Ω'_r := ⟨es⟩) hm.tail hwTail hrest (before ++ [.binding b w']) hcover
+                ih (Ω'_r := ⟨es, U'⟩) hm.tail hwTail hrest (before ++ [.binding b w']) hcover
               refine ⟨Ω'_tail_l.cons b w', .binding rfl rfl hrel hrestRel, ?_, hrestMem.cons b hmem⟩
               have hfirst' : LLBC.Reorg D ⟨before ++ (Ω_tail_l.cons b w).elems⟩
                   ⟨(before ++ [LLBC.EnvElem.binding b w']) ++ Ω_tail_l.elems⟩ := by
@@ -1905,7 +1905,7 @@ theorem envSubtype_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hc : Covers Ω_r.loanSet Ω_l := by
     intro ℓ hℓ
     simpa only [Env.loanSet, List.mem_toFinset, hr.loans_eq] using hℓ
-  obtain ⟨Ω'_l, hrel, heval, hmem⟩ := envSubtypeAux_transfer hr (by types_closed) hm hweak hs [] hc
+  obtain ⟨Ω'_l, hrel, heval, hmem⟩ := envSubtypeAux_transfer hr (by types_closed) hm hweak hs.1 [] hc
   exact ⟨Ω'_l, heval, hrel, hmem⟩
 
 end BorrowCheck.LLBCA.SubtypingSimulation

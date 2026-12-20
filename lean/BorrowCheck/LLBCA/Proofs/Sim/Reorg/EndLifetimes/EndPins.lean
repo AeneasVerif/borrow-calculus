@@ -157,8 +157,10 @@ theorem Env.EndPinPremises.pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp [Value.anchorList, Value.folds]
     rw [he] at h
     exact fun q => ((List.perm_append_right_iff _).mp h).mem_iff
+  have hU : Ω'.upConstraints = Ω.upConstraints := by
+    cases hw with | base _ _ hΩ => subst hΩ; rfl
   have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    id (Env.hctx_congr (fun a => by rw [hhid]) hanc)
+    id (Env.hctx_congr (fun a => by rw [hhid]) hanc hU)
   have hprot : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl hanc
   intro ρ ℓ' a₀ p₀ p w hx hvisρ hcurρ ha hnp
   rw [hhid] at ha
@@ -422,6 +424,7 @@ structure Env.EndKit_m196C (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
   promiseLandedOuter : Env.PromiseLandedOuter D Γ Ω
   simKitKS : Env.SimKitKS D Δ Γ [] Ω
   fksViewHidUnprot : Env.FksViewHidUnprot_m112D D Δ Γ Ω
+  curHiddenPinned2V : Env.CurHiddenPinned2V Γ Ω
 
 /-- The full invariant gives the End kit (the entry of an End run, m196C). -/
 theorem Env.SimInvariant.endKit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -429,7 +432,8 @@ theorem Env.SimInvariant.endKit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   ⟨by simpa only [Env.consAnonList_nil] using h.loansLandedOuter,
     by simpa only [Env.consAnonList_nil] using h.promiseLandedOuter,
     ⟨h.outerProtKillForms, h.fksViewKillProt, h.outerProtKillFormsH⟩,
-    by simpa only [Env.consAnonList_nil] using h.fksViewHidUnprot⟩
+    by simpa only [Env.consAnonList_nil] using h.fksViewHidUnprot,
+    by simpa only [Env.consAnonList_nil] using h.curHiddenPinned2V⟩
 
 /-- **The End kit from the row `Env.SimKitOpen.bridge`** (formerly also `Env.SimKitOpen.fksVA`,
     deleted in round m309A; round m200B,
@@ -455,10 +459,11 @@ theorem Env.SimInvariant.endKit_m196C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     dropped). -/
 theorem Env.SimInvariantPending.endKit_bridge_m200B {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hlo : Env.LoansLandedOuter D Γ Ω) (hplo : Env.PromiseLandedOuter D Γ Ω)
-    (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
+    (hks : Env.SimKitKS D Δ Γ [] Ω) (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hpin2V : Env.CurHiddenPinned2V Γ Ω) :
     Env.EndKit_m196C D Δ Γ Ω :=
   ⟨hlo, by simpa only [Env.consAnonList_nil] using hplo, hks,
-    by simpa only [Env.consAnonList_nil] using hfv⟩
+    by simpa only [Env.consAnonList_nil] using hfv, hpin2V⟩
 
 /-- **`sim_inv` once P-NP's pins are done, with L7.2 on its real body** (lemma 23): at
     the exit of the pins, from L7.2 up to the pending exit pins, the stored half of the invariant
@@ -482,7 +487,8 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
     (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω))
-    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω)) :
+    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω))
+    (hpin2V : Env.CurHiddenPinned2V Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω := by
   have hL72 := hp2.hiddenPinned2_exit hinv.varFrozen hinv.hiddenWf hdead hlive
   refine ⟨hinv.core, hinv.closedCycles, hinv.borrowDepAcyclic, hinv.hiddenWf,
@@ -493,7 +499,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit {D : BC.DeclCtx} {Δ : TyVar
     hkh.outerProtForms,
     hinv.frozenKillSteps2.toH, Env.HeldHiddenWf.nil _, hplo, hlo,
     hks.outerProtKillForms, hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou, hnf, hmb, hrb⟩
+    hfva, hou, hnf, hmb, hrb, hinv.upWf, hpin2V, Env.HeldHiddenPinned2V.nil _ _⟩
   intro π ℓ α₀ τ_p_0 τ_p v_c hr hvis hcur hα₀
   obtain ⟨x, root, hget, hva⟩ := hvis
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hget]
@@ -533,6 +539,7 @@ theorem Env.SimInvariantPending.toSimInvariant_exit_m196C {D : BC.DeclCtx} {Δ :
     (by simpa only [Env.consAnonList_nil] using hnf)
     (by simpa only [Env.consAnonList_nil] using hmb)
     (by simpa only [Env.consAnonList_nil] using hrb)
+    (by simpa only [Env.consAnonList_nil] using hkit.curHiddenPinned2V)
 
 /-! ### Protection from a live lower bound (design v17 R16.1) -/
 
@@ -564,17 +571,19 @@ theorem Env.liveLe_hidden_cases {Γ : BC.LftCtx} {Ω : Env} {a : Option Lifetime
         · exact .inr (.inl hp)
         · cases hζ
           rcases Finset.mem_union.mp hc with hc | hc
-          · exact absurd hζh (hnh _ (Finset.mem_union_left _ (Γ.liveValid _ hc).2))
-          · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
-            obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
-            have hanc : (c₁, c₂) ∈ Ω.anchors := by
-              have := (List.mem_filter.mp hp).1
-              cases hpe
-              exact this
-            have hst : Env.AnchorStep Ω c₁ c₂ := ⟨hanc, hζh⟩
-            rcases hs with hs | hs
-            · exact .inr (.inl (Env.mem_reach.mpr ⟨c₁, hs, Relation.TransGen.head' hst hr⟩))
-            · exact .inr (.inr ⟨c₁, rfl, hs, .head hst hr⟩)
+          · rcases Finset.mem_union.mp hc with hc | hc
+            · exact absurd hζh (hnh _ (Finset.mem_union_left _ (Γ.liveValid _ hc).2))
+            · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
+              obtain ⟨⟨p, hp, hpe⟩, hs⟩ := hc
+              have hanc : (c₁, c₂) ∈ Ω.anchors := by
+                have := (List.mem_filter.mp hp).1
+                cases hpe
+                exact this
+              have hst : Env.AnchorStep Ω c₁ c₂ := ⟨hanc, hζh⟩
+              rcases hs with hs | hs
+              · exact .inr (.inl (Env.mem_reach.mpr ⟨c₁, hs, Relation.TransGen.head' hst hr⟩))
+              · exact .inr (.inr ⟨c₁, rfl, hs, .head hst hr⟩)
+          · exact absurd hζh (Env.mem_hctxUp.mp hc).2.2.2
     | trans _ _ ih₁ ih₂ => exact fun hb => ih₁ (ih₂ hb)
     | deadLe hd => exact fun _ => .inl hd
   exact key hle (.inr (.inr ⟨η, rfl, hη, .refl⟩))
@@ -622,58 +631,41 @@ theorem Env.prot_of_protLe {Γ : BC.LftCtx} {Ω : Env} {α η : Lifetime} (hhw :
     is a run of anchor pairs whose shorter ends are hidden: backward chain steps
     (`Env.ChainStep`). -/
 theorem Env.hidden_le_chain {Γ : BC.LftCtx} {Ω : Env} {x α₀ : Lifetime} (hhw : Env.HiddenWf Γ Ω)
-    (hx : x ∈ Ω.hidden) (hle : BC.LftLe (Env.hctx Γ Ω) (some x) (some α₀)) :
+    (hx : x ∈ Ω.hidden) (hα₀ : α₀ ∈ Ω.hidden) (hnp : α₀ ∉ Env.prot Γ Ω)
+    (hle : BC.LftLe (Env.hctx Γ Ω) (some x) (some α₀)) :
     x = α₀ ∨ x ∈ Ω.chain α₀ := by
-  have hnh : ∀ ζ ∈ Γ.lifetimes, ζ ∉ Ω.hidden := fun ζ hζ hh => by
-    have h' : ζ ∈ Ω.hidden.toFinset ∩ Γ.lifetimes :=
-      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hh, hζ⟩
-    rw [hhw.2.1] at h'
-    simp at h'
-  have key : ∀ {a b : Option Lifetime}, BC.LftLe (Env.hctx Γ Ω) a b →
-      ∀ ζ, a = some ζ → ζ ∈ Ω.hidden →
-        ∃ η, b = some η ∧ η ∈ Ω.hidden ∧ Relation.ReflTransGen (Env.ChainStep Ω) ζ η := by
-    intro a b h
-    induction h with
-    | refl he =>
-        intro ζ hζ hζh
-        exact ⟨ζ, he ▸ hζ, hζh, .refl⟩
-    | @assum c₁ c₂ hc =>
-        intro ζ hζ hζh
-        cases hζ
-        rcases Finset.mem_union.mp hc with hc | hc
-        · exact absurd hζh (hnh _ (Finset.mem_union_left _ (Γ.liveValid _ hc).1))
-        · simp only [Env.hctxAnchors, Finset.mem_filter, List.mem_toFinset, List.mem_map] at hc
-          obtain ⟨⟨p, hp, hpe⟩, -⟩ := hc
-          have hanc : (c₁, c₂) ∈ Ω.anchors := by
-            have := (List.mem_filter.mp hp).1
-            cases hpe
-            exact this
-          exact ⟨c₂, rfl, Env.mem_hidden_of_mem_anchors hanc, .single ⟨hanc, hζh⟩⟩
-    | trans _ _ ih₁ ih₂ =>
-        intro ζ hζ hζh
-        obtain ⟨η, hη, hηh, hr⟩ := ih₁ ζ hζ hζh
-        obtain ⟨θ, hθ, hθh, hr'⟩ := ih₂ η hη hηh
-        exact ⟨θ, hθ, hθh, hr.trans hr'⟩
-    | deadLe hd =>
-        intro ζ hζ hζh
-        subst hζ
-        cases hd with
-        | dead he hn =>
-            cases he
-            exact absurd ((Env.hctx_live_mem_iff Γ Ω ζ).mpr (.inr hζh)) hn
-        | emptyDead he => cases he
-  obtain ⟨η, hη, -, hr⟩ := key hle x rfl hx
-  cases hη
-  rcases Relation.ReflTransGen.cases_head hr with h | ⟨c, hc, hcr⟩
-  · exact .inl h
-  · exact .inr (Env.mem_chain.mpr (Relation.TransGen.head' hc hcr))
+  rcases Env.liveLe_hidden_cases hhw hα₀ hle with hd | hp | ⟨ζ, hζ, -, hr⟩
+  · cases hd with
+    | emptyDead he => cases he
+    | dead he hn =>
+        cases he
+        exact absurd ((Env.hctx_live_mem_iff Γ Ω x).mpr (.inr hx)) hn
+  · exact absurd hp hnp
+  · cases hζ
+    have hch : ∀ {u v : Lifetime}, Relation.ReflTransGen (Env.AnchorStep Ω) u v → u ∈ Ω.hidden →
+        Relation.ReflTransGen (Env.ChainStep Ω) u v := by
+      intro u v h
+      induction h with
+      | refl => intro _; exact .refl
+      | @tail b' _ _ hst ih =>
+          intro hu
+          have ih' := ih hu
+          have hmid : b' ∈ Ω.hidden := by
+            rcases Relation.ReflTransGen.cases_tail ih' with rfl | ⟨_, _, hlast⟩
+            · exact hu
+            · exact Env.mem_hidden_of_mem_anchors hlast.1
+          exact ih'.tail ⟨hst.1, hmid⟩
+    rcases Relation.ReflTransGen.cases_head (hch hr hx) with h | ⟨c, hc, hcr⟩
+    · exact .inl h
+    · exact .inr (Env.mem_chain.mpr (Relation.TransGen.head' hc hcr))
 
 /-- **A fold hiding a hidden lower bound of `α₀` blocks pinning for `α₀`** (design v17 R16.5,
     consequence of `Env.hidden_le_chain`): R16.1's caveat "and `α₀` is in its chain" is automatic.
     A path entering a folded value that hides some `x` with `Γ^Ω ⊢ x ≤ α₀` is not pinnable for
     `α₀`. -/
 theorem Value.PinnableAlong.not_hiding_le {Γ : BC.LftCtx} {Ω : Env} {α₀ x : Lifetime}
-    (hhw : Env.HiddenWf Γ Ω) {root : Value} {P P₁ P₂ : PathElems} {e : PathElem}
+    (hhw : Env.HiddenWf Γ Ω) (hα₀ : α₀ ∈ Ω.hidden) (hnp : α₀ ∉ Env.prot Γ Ω)
+    {root : Value} {P P₁ P₂ : PathElems} {e : PathElem}
     (hpin : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) P) (hP : P = P₁ ++ e :: P₂)
     {T : String} {n : Nat} {cons : Bool} {h : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
@@ -681,7 +673,7 @@ theorem Value.PinnableAlong.not_hiding_le {Γ : BC.LftCtx} {Ω : Env} {α₀ x :
     (hle : BC.LftLe (Env.hctx Γ Ω) (some x) (some α₀)) : False := by
   apply hpin P₁ e P₂ _ hP hr
   simp only [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
-  exact ⟨x, hxη, Env.hidden_le_chain hhw hx hle⟩
+  exact ⟨x, hxη, Env.hidden_le_chain hhw hx hα₀ hnp hle⟩
 
 /-- The hidden, unprotected views of `exitLivePinned_cur` (design v17 R16.1 (★)): every unpinned
     live mutable borrow of the current frame at a pin path of a named binding with a hidden

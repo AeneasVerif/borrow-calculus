@@ -340,6 +340,170 @@ theorem Env.HiddenPinned2.assign {Γ : BC.LftCtx} {Ω₁ : Env} {i : Nat} {root 
   exact h.writeHeld (hheld v_rv (List.mem_singleton_self _))
     (EnvWrite.base (π := ⟨i, P⟩) hl hw rfl) hh ha
 
+/-! ### View-pinnability twins (`Value.Pinned2VIn`, `Env.HeldHiddenPinned2V`, `Env.CurHiddenPinned2V`) -/
+
+def Value.Pinned2VIn (Γ : BC.LftCtx) (E : Env) (v : Value) : Prop :=
+  ∀ (P : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    Read v P (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+    v.PinnableAlong (fun η => η = a ∨ η ∈ E.chain a) P → a ∈ E.hidden → a ∈ Env.prot Γ E
+
+theorem Env.heldHiddenPinned2V_iff {Γ : BC.LftCtx} {held : List Value} {Ω : Env} :
+    Env.HeldHiddenPinned2V Γ held Ω ↔ ∀ v ∈ held, Value.Pinned2VIn Γ (Env.consAnonList held Ω) v :=
+  Iff.rfl
+
+theorem Value.Pinned2VIn.congr {Γ : BC.LftCtx} {E E' : Env} {v : Value} (h : v.Pinned2VIn Γ E)
+    (hh : ∀ a, a ∈ E'.hidden ↔ a ∈ E.hidden) (ha : ∀ p, p ∈ E'.anchors ↔ p ∈ E.anchors) :
+    v.Pinned2VIn Γ E' := by
+  intro P ℓ α₀ a τ_p_0 τ_p w hr hpin hα
+  rw [Env.prot_congr_perm (Ω := E') (Ω' := E) rfl ha]
+  rw [Env.chain_congr_perm (Ω := E') (Ω' := E) hh ha] at hpin
+  exact h P ℓ α₀ a τ_p_0 τ_p w hr hpin ((hh a).mp hα)
+
+theorem Value.Pinned2VIn.of_noMB {Γ : BC.LftCtx} {E : Env} {v : Value}
+    (h : ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (τ_p_0 τ_p : BC.Ty) (w : Value), ¬ Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) :
+    v.Pinned2VIn Γ E :=
+  fun P ℓ α₀ a τ_p_0 τ_p w hr => (h P ℓ α₀ (some a) τ_p_0 τ_p w hr).elim
+
+theorem Value.Pinned2VIn.of_children {Γ : BC.LftCtx} {E : Env} {v : Value}
+    (hroot : ∀ ℓ α₀ α τ_p_0 τ_p w, v ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hch : ∀ e c, v.childAt e = some c → c.Pinned2VIn Γ E) : v.Pinned2VIn Γ E := by
+  intro P ℓ α₀ a τ_p_0 τ_p w hr hpin hα
+  cases P with
+  | nil => exact (hroot _ _ _ _ _ _ (Read.det (.base rfl rfl) hr)).elim
+  | cons e P =>
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      exact hch e c hc P ℓ α₀ a τ_p_0 τ_p w hrc (hpin.cons_inv hc) hα
+
+theorem Value.Pinned2VIn.mutBorrow {Γ : BC.LftCtx} {E : Env} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
+    (hα : ∀ a, α = some a → a ∉ E.hidden) (hc : v_c.Pinned2VIn Γ E) :
+    (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).Pinned2VIn Γ E := by
+  intro P ℓ' α₀' a' τ₀' τ' w hr hpin ha'
+  cases P with
+  | nil =>
+      cases Read.det (.base rfl rfl) hr
+      exact (hα a' rfl ha').elim
+  | cons e P =>
+      obtain ⟨c, hce, hrc⟩ := Read.cons_iff.mp hr
+      cases e with
+      | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hce
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hce
+          subst hce
+          exact hc P ℓ' α₀' a' τ₀' τ' w hrc (hpin.cons_inv rfl) ha'
+
+theorem Env.pinned2VIn_moveOut {Γ : BC.LftCtx} {E E₂ : Env} {π : Path} {v nt : Value}
+    (hp2V : Env.CurHiddenPinned2V Γ E) (hr : EnvRead E π v) (hvis : E.VisiblePath π)
+    (hcur : ¬ E.OutsideCurFrame π)
+    (hcl : ∀ x root, E.bindings[π.pos]? = some (.named x, root) → root.UnfoldedClean)
+    (hh : ∀ a, a ∈ (Env.consAnon nt E₂).hidden ↔ a ∈ E.hidden)
+    (ha : ∀ p, p ∈ (Env.consAnon nt E₂).anchors ↔ p ∈ E.anchors) :
+    v.Pinned2VIn Γ (Env.consAnon nt E₂) := by
+  refine Value.Pinned2VIn.congr (E := E) ?_ hh ha
+  intro P ℓ α₀ a τ_p_0 τ_p w hrv hpin ha'
+  obtain ⟨x, root, hget, hva⟩ := hvis
+  obtain ⟨hl, hrd⟩ := hr
+  have hl' : E.lookup π.pos = some root := by simp [Env.lookup, hget]
+  rw [Option.some.inj (hl.symm.trans hl')] at hrd
+  exact hp2V ⟨π.pos, π.projs ++ P⟩ ℓ α₀ a τ_p_0 τ_p w (.base hl' (Read.append hrd hrv))
+    hcur ⟨x, root, hget, (hva.pinnableAlong (hcl x root hget)).append hrd hpin⟩ ha'
+
+theorem Env.HeldHiddenPinned2V.pack {Γ : BC.LftCtx} {held vals : List Value} {Ω : Env}
+    {w : Value} (h : Env.HeldHiddenPinned2V Γ (vals.reverse ++ held) Ω)
+    (hroot : ∀ ℓ α₀ α τ_p_0 τ_p u, w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p u)
+    (hch : ∀ e c, w.childAt e = some c → c ∈ vals)
+    (hh : ∀ a, a ∈ (Env.consAnonList (w :: held) Ω).hidden ↔
+      a ∈ (Env.consAnonList (vals.reverse ++ held) Ω).hidden)
+    (ha : ∀ p, p ∈ (Env.consAnonList (w :: held) Ω).anchors ↔
+      p ∈ (Env.consAnonList (vals.reverse ++ held) Ω).anchors) :
+    Env.HeldHiddenPinned2V Γ (w :: held) Ω := by
+  intro u hu
+  rcases List.mem_cons.mp hu with rfl | hu'
+  · refine Value.Pinned2VIn.of_children hroot fun e c hc => ?_
+    exact Value.Pinned2VIn.congr
+      (h c (List.mem_append_left _ (List.mem_reverse.mpr (hch e c hc)))) hh ha
+  · exact Value.Pinned2VIn.congr (h u (List.mem_append_right _ hu')) hh ha
+
+theorem Env.CurHiddenPinned2V.writeHeld {Γ : BC.LftCtx} {X Ω'' : Env} {π : Path} {nt v : Value}
+    (h : Env.CurHiddenPinned2V Γ (Env.consAnon nt X)) (hnt : nt.Pinned2VIn Γ (Env.consAnon nt X))
+    (hw : EnvWrite X π nt Ω'')
+    (hh : ∀ a, a ∈ (Env.consAnon v Ω'').hidden ↔ a ∈ (Env.consAnon nt X).hidden)
+    (ha : ∀ p, p ∈ (Env.consAnon v Ω'').anchors ↔ p ∈ (Env.consAnon nt X).anchors) :
+    Env.CurHiddenPinned2V Γ (Env.consAnon v Ω'') := by
+  obtain ⟨a, Q⟩ := π
+  rintro ⟨pos, P⟩ ℓ α₀ b τ_p_0 τ_p w hrE hcur ⟨x, root, hb, hal⟩ hbH
+  rw [Env.prot_congr_perm (Ω := Env.consAnon v Ω'') (Ω' := Env.consAnon nt X) rfl ha]
+  rw [Env.chain_congr_perm (Ω := Env.consAnon v Ω'') (Ω' := Env.consAnon nt X) hh ha] at hal
+  have hbH' := (hh b).mp hbH
+  cases pos with
+  | zero => simp at hb
+  | succ k =>
+  simp only [Env.bindings_consAnon, List.getElem?_cons_succ] at hb
+  have hcurS : ¬ (Env.consAnon nt X).OutsideCurFrame ⟨k + 1, P⟩ := by
+    intro hout
+    apply hcur
+    unfold Env.OutsideCurFrame at hout ⊢
+    simp only [Env.curFrame_consAnon, Env.bindings_consAnon, List.length_cons,
+      hw.curFrame_bindings_length] at hout ⊢
+    exact hout
+  have hlk : Ω''.lookup k = some root := by simp [Env.lookup, hb]
+  have hrd : Read root P (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := by
+    obtain ⟨hl, hrd⟩ := hrE
+    have hlk' : (Env.consAnon v Ω'').lookup (k + 1) = some root := by simp [Env.lookup, hb]
+    rw [Option.some.inj (hl.symm.trans hlk')] at hrd
+    exact hrd
+  have hr'' : EnvRead Ω'' ⟨k, P⟩ (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := .base hlk hrd
+  obtain ⟨root₀, hb₀⟩ := hw.named_getElem? hb
+  have hl₀ : X.lookup k = some root₀ := by simp [Env.lookup, hb₀]
+  have hbS : (Env.consAnon nt X).bindings[k + 1]? = some (.named x, root₀) := by simpa using hb₀
+  have hlS : (Env.consAnon nt X).lookup (k + 1) = some root₀ := by simp [Env.lookup, hb₀]
+  rcases EnvWrite.read_cases hw hr'' with ⟨hd, hr₀⟩ | ⟨S, hS, hrS⟩ | ⟨S', hS', hne, old', hold, hW⟩
+  · have hrd₀ : Read root₀ P (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w) := by
+      obtain ⟨hl', hrd₀⟩ := hr₀
+      rw [Option.some.inj (hl'.symm.trans hl₀)] at hrd₀
+      exact hrd₀
+    refine h ⟨k + 1, P⟩ ℓ α₀ b τ_p_0 τ_p w (.base hlS hrd₀) hcurS ⟨x, root₀, hbS, ?_⟩ hbH'
+    refine hw.pinnableAlong_off hlk hl₀ ?_ hrd hal
+    intro S hk hP
+    subst hk hP
+    exact hd.1 ⟨rfl, ⟨S, rfl⟩⟩
+  · obtain ⟨hk, hP⟩ := Path.mk_eq_append.mp hS
+    subst hk hP
+    have hnt' : Read root Q nt := by
+      obtain ⟨hl', hrd''⟩ := EnvWrite.read_written hw
+      rw [hlk] at hl'
+      cases hl'
+      exact hrd''
+    exact hnt S ℓ α₀ b τ_p_0 τ_p w hrS (Value.PinnableAlong.drop hal hnt') hbH'
+  · obtain ⟨e, S'', rfl⟩ := List.exists_cons_of_ne_nil hne
+    obtain ⟨w₁, rfl⟩ := (Write.head_cons hW).2 _ _ _ _ _ _ rfl
+    have hrd₀ : Read root₀ P (.mutBorrow ℓ α₀ (some b) τ_p_0 τ_p w₁) := by
+      obtain ⟨hl', hrd₀⟩ := hold
+      rw [Option.some.inj (hl'.symm.trans hl₀)] at hrd₀
+      exact hrd₀
+    refine h ⟨k + 1, P⟩ ℓ α₀ b τ_p_0 τ_p w₁ (.base hlS hrd₀) hcurS ⟨x, root₀, hbS, ?_⟩ hbH'
+    refine hw.pinnableAlong_off hlk hl₀ ?_ hrd hal
+    intro S hk hP
+    obtain ⟨-, h2⟩ := Path.mk_eq_append.mp hS'
+    have := congrArg List.length h2
+    have hP' : P = Q ++ S := hP
+    rw [hP'] at this
+    simp at this
+
+theorem Env.CurHiddenPinned2V.assign {Γ : BC.LftCtx} {Ω₁ : Env} {i : Nat} {root out v_rv v_dest : Value}
+    {P : PathElems} (h : Env.CurHiddenPinned2V Γ (Env.consAnon v_rv Ω₁))
+    (hheld : Env.HeldHiddenPinned2V Γ [v_rv] Ω₁) (hl : Ω₁.lookup i = some root) (hr : Read root P v_dest)
+    (hw : Write root P v_rv out) :
+    Env.CurHiddenPinned2V Γ (Env.consAnon v_dest (Ω₁.update i out)) := by
+  have hperm : (Env.consAnon v_dest (Ω₁.update i out)).folds.Perm
+      (Env.consAnon v_rv Ω₁).folds := by
+    rw [Env.folds_consAnon, Env.folds_consAnon]
+    exact Env.folds_swap_perm hl hr hw
+  obtain ⟨hh, ha⟩ := Env.hidden_anchors_iff_of_folds_perm hperm
+  exact h.writeHeld (hheld v_rv (List.mem_singleton_self _))
+    (EnvWrite.base (π := ⟨i, P⟩) hl hw rfl) hh ha
+
 end BorrowCheck.LLBCA
 
 end

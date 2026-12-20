@@ -227,9 +227,102 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenPinned2
-    exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hh]) (fun p => by rw [ha]) hsp hnvR hrAll hwAll
-      (hdw.mbFoldBack_m185B.toK_m126D _)
+    refine hsrc.rewriteNV_guard_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hget (fun a => by rw [hh]) (fun p => by rw [ha]) hsp
+      (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvR R') hrAll hwAll
+      (hdw.mbFoldBack_m185B.toK_m126D _) ?_
+    intro S e T' ℓ α₀ a τ_p_0 τ_p w w' hP₁ hrS hrS' hnvS' hne hah hnp hifhc
+    rcases List.append_eq_append_iff.mp hP₁ with ⟨R, hR, hR'⟩ | ⟨R, hR, hR'⟩
+    · cases R with
+      | nil =>
+          rw [List.append_nil] at hR
+          subst hR
+          cases Read.det hrS hrK
+          simp [Value.actStored] at hs
+      | cons e₁ R₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hR'
+          obtain ⟨rfl, hPR⟩ := hR'
+          subst hR
+          obtain ⟨m, hm, hmR⟩ := hrS.split
+          cases Read.det hm hrK
+          obtain ⟨c₁, hc₁, hR₁⟩ := Read.cons_iff.mp hmR
+          rw [hc] at hc₁
+          cases hc₁
+          obtain ⟨m', hm', hmR'⟩ := hrS'.split
+          cases Read.det hm' hwK.readback
+          obtain ⟨c₁', hc₁', hR₁'⟩ := Read.cons_iff.mp hmR'
+          have hcc' : (u.actSet c').childAt .loan = some c' := by
+            cases u with
+            | activatedResBorrow => simp [Value.actSet, Value.childAt]
+            | activatedResLoan => simp [Value.actSet, Value.childAt]
+            | _ => simp [Value.actStored] at hs
+          rw [hcc'] at hc₁'
+          cases hc₁'
+          obtain ⟨x₀, hx₀, hx₀R⟩ := (hPR ▸ hrc).split
+          cases Read.det hx₀ hR₁
+          obtain ⟨d', hd', -⟩ := Read.cons_iff.mp hx₀R
+          cases e with
+          | deref =>
+              exact hkT R₁ T' ℓ α₀ (some a) τ_p_0 τ_p w w' hPR hR₁ hR₁' trivial (some a)
+                (hsrc ⟨i, Q ++ .loan :: R₁⟩ ℓ α₀ a τ_p_0 τ_p w (.base hl hrS)
+                  (Env.not_visiblePath_belowAct_m152A hget hrK hctK R₁) hne
+                  (.inr ⟨List.mem_toFinset.mpr hah, hnp, hifhc⟩))
+          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd'
+    · cases R with
+      | nil =>
+          rw [List.append_nil] at hR
+          subst hR
+          cases Read.det hrS hrK
+          simp [Value.actStored] at hs
+      | cons e₁ R₁ =>
+          subst hR
+          obtain ⟨m, hm, hmR⟩ := hrK.split
+          cases Read.det hm hrS
+          obtain ⟨d', hd', hR₁⟩ := Read.cons_iff.mp hmR
+          cases e₁ with
+          | deref =>
+              simp only [Value.childAt, Option.some.injEq] at hd'
+              subst hd'
+              have hS_ne : ∀ (e₂ : PathElem) (S₂ : PathElems),
+                  S ≠ (S ++ .deref :: R₁) ++ e₂ :: S₂ := fun e₂ S₂ hEq => by
+                have := congrArg List.length hEq
+                simp only [List.length_append, List.length_cons] at this
+                omega
+              have hnvS : ¬ Ω.VisiblePath ⟨i, S⟩ := fun hv =>
+                hnvS' ((EnvWrite.visiblePath_iff (.base (π := ⟨i, S ++ .deref :: R₁⟩) hl hwK rfl)
+                  ⟨i, S⟩ (fun e₂ S₂ hEq => hS_ne e₂ S₂ (congrArg Path.projs hEq))).mpr hv)
+              have hty := hsrc ⟨i, S⟩ ℓ α₀ a τ_p_0 τ_p w (.base hl hrS) hnvS hne
+                (.inr ⟨List.mem_toFinset.mpr hah, hnp, hifhc⟩)
+              have hw_eq : w'.toBC = w.toBC := by
+                rcases Write.read_cases hwK hrS' with
+                  ⟨-, h⟩ | ⟨S', hS', -⟩ | ⟨S', hQ', hne', old, hold, hwo⟩
+                · cases Read.det h hrS; rfl
+                · exfalso
+                  have := congrArg List.length hS'
+                  simp only [List.length_append, List.length_cons] at this
+                  omega
+                · cases S' with
+                  | nil => exact absurd rfl hne'
+                  | cons e₂ S₂ =>
+                      cases Read.det hold hrS
+                      cases hwo with
+                      | derefMutBorrow hv hp ho hwr =>
+                          cases hv; cases ho
+                          simp only [List.cons.injEq] at hp
+                          obtain ⟨rfl, rfl⟩ := hp
+                          have hS₂ : R₁ = S₂ := by
+                            simp only [List.append_cancel_left_eq, List.cons.injEq] at hQ'
+                            exact hQ'.2
+                          subst hS₂
+                          exact Write.toBC_congr hwr hR₁ (Value.actStored_toBC hs c')
+                      | base hp _ => cases hp
+                      | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+                      | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
+                      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
+                      | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
+              unfold HasType at hty ⊢
+              rwa [hw_eq]
+          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd'
   refine ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
     (fun q => Env.PassCrossedAt (Q ++ .loan :: P) q ∨
       (false = true ∧ ∃ e S, q = (Q ++ .loan :: P) ++ e :: S))
@@ -275,6 +368,7 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
         rcases hdw with ⟨β, τp, τc, rfl⟩ | ⟨β, τ', rfl⟩
         · exact Value.noSubjA_of_m402A rfl
         · exact Value.noSubjA_of_m402A rfl)
+        (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
         (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha])))
     /- round m367B: `outer_mb_syn` across the same leaf write (a dead borrow is no mutable
        borrow) -/
@@ -284,7 +378,14 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
           simpa only [Env.consAnonList_nil] using hinv.outerMbSyn).leaf_m367B hget
         hrAll hwAll hdw.not_foldedSpine_m185B hdw.ne_mutBorrow_m185B
         (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
-        (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha]))),
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha])))
+    (hpin2V := fun _ => (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+      Env.CurHiddenPinned2V Γ Ω).writeBlocker hew
+      (fun _ => by
+        rcases hdw with ⟨_, _, _, rfl⟩ | ⟨_, _, rfl⟩
+        · simp [Value.PinBlocks]
+        · simp [Value.PinBlocks])
+      hdw.ne_mutBorrow_m185B (fun a => by rw [hh]) (fun p => by rw [ha])),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hv hew.read_written

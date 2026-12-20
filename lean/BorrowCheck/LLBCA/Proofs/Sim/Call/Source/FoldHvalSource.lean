@@ -25,7 +25,7 @@ theorem Call.BCFoldStep.foldHval {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : B
       HideCtx Γ γs ∧ Env.FoldHval Γ γs π τ' ν E := by
   obtain ⟨p, π, τ, τ', hacc, hfold, hlive, hfrz, hcons, -, hwrite, hΓ, hvalid⟩ := hstep
   subst hΓ
-  exact ⟨p, π, τ, τ', hacc, hfold, ⟨hlive, hfrz, hcons⟩, E_r, hwrite, hvalid⟩
+  exact ⟨p, π, τ, τ', hacc, hfold, ⟨hlive, hfrz, fun c hm hne => (hcons c hm hne).2⟩, E_r, hwrite, hvalid⟩
 
 end BorrowCheck.LLBCA
 

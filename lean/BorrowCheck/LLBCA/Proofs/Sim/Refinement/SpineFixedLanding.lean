@@ -712,9 +712,11 @@ theorem Env.OuterNFSyn_m349I.spineFixed_m354A {Γ : BC.LftCtx} {Ω : Env} {i : N
     (hA : ∀ p, p ∈ (Ω.update i v').anchors ↔ p ∈ Ω.anchors) :
     Env.OuterNFSyn_m349I Γ (Ω.update i v') := by
   have hC := Env.chain_sub_of_iff_m354A hH hA
+  have hfz : Env.frz Γ Ω ⊆ Env.frz Γ (Ω.update i v') :=
+    Env.frz_sub_of_iff_m367B subset_rfl hA
   have hbind := Env.bindings_update Ω i v' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x r P a hle hb hlP hf
+  intro j x r P a hle hb hsubj
   rw [Env.curFrame_bindings_length_update] at hle
   by_cases hji : j = i
   · subst hji
@@ -722,16 +724,36 @@ theorem Env.OuterNFSyn_m349I.spineFixed_m354A {Γ : BC.LftCtx} {Ω : Env} {i : N
     obtain ⟨hb', rfl⟩ := Prod.mk.inj (Option.some.inj hb)
     subst hb'
     by_cases hs : v'.FoldedSpineAlong P
-    · obtain ⟨y', hry', hy'⟩ := hlP.split
-      obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
-      obtain ⟨y, hry, hyy⟩ := hback y' hry'
-      have hl₀ := Value.SubjA_m402A.of_read hry (hyy.subjA_back_m402A hy')
-      rcases h j x v P a hle hget hl₀ hf with hns | hfc
+    · obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
+      have hsubj₀ : (v.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+          (v.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) := by
+        rcases hsubj with ⟨hl, hf⟩ | ⟨hr, hf, hfrz⟩
+        · obtain ⟨y', hry', hy'⟩ := Value.LandSubjectAt.split_tuD hl
+          obtain ⟨y, hry, hyy⟩ := hback y' hry'
+          exact .inl ⟨Value.LandSubjectAt.of_read_tuD hry (hyy.subject_back_m21 hy'), hf⟩
+        · obtain ⟨y', hry', hy'⟩ := hr.split
+          obtain ⟨y, hry, hyy⟩ := hback y' hry'
+          obtain ⟨res, ℓ, α, τ_p, τs, β₀, β, τ_f_0, τ_f, rfl, hne⟩ := hy'.nil_cases
+          cases hyy with
+          | inert _ _ _ _ hrb =>
+              have hh := (hrb a).mpr ⟨rfl, hne⟩
+              cases y with
+              | resBorrow res' ℓ' a' α' τ_p' τs' β₀' β' τ_f_0' τ_f' =>
+                  obtain ⟨rfl, hne'⟩ := hh
+                  exact .inr ⟨⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hry, hne'⟩,
+                    hf, fun h' => hfrz (hfz h')⟩
+              | _ => exact hh.elim
+      rcases h j x v P a hle hget hsubj₀ with hns | hfc
       · exact absurd (hsf.path_m21 hs).1 hns
       · exact .inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC)
     · exact .inl hs
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    rcases h j x r P a hle hb hlP hf with h1 | h3
+    have hsubj₀ : (r.LandSubjectAt P a ∧ a ∉ Γ.frozen) ∨
+        (r.RbNeAt_m402A P a ∧ a ∉ Γ.frozen ∧ a ∉ Env.frz Γ Ω) := by
+      rcases hsubj with ⟨hl, hf⟩ | ⟨hr, hf, hfrz⟩
+      · exact .inl ⟨hl, hf⟩
+      · exact .inr ⟨hr, hf, fun h' => hfrz (hfz h')⟩
+    rcases h j x r P a hle hb hsubj₀ with h1 | h3
     · exact .inl h1
     · exact .inr (h3.of_chain_m354A hC)
 
@@ -759,7 +781,7 @@ theorem Env.OuterMbSyn_m353I.spineFixed_m367B {Γ : BC.LftCtx} {Ω : Env} {i : N
   have hfz := Env.frz_sub_of_iff_m367B (Γ := Γ) subset_rfl hA
   have hbind := Env.bindings_update Ω i v' hget
   have hlt : i < Ω.bindings.length := (List.getElem?_eq_some_iff.mp hget).1
-  intro j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf hfrz
+  intro j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr
   rw [Env.curFrame_bindings_length_update] at hle
   by_cases hji : j = i
   · subst hji
@@ -770,13 +792,18 @@ theorem Env.OuterMbSyn_m353I.spineFixed_m367B {Γ : BC.LftCtx} {Ω : Env} {i : N
     · obtain ⟨-, hback, -⟩ := hsf.path_m21 hs
       obtain ⟨y, hry, hyy⟩ := hback _ hr
       obtain ⟨w₀, rfl⟩ := hyy.mb_back_m367B rfl
-      rcases h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry hf (fun hm => hfrz (hfz hm)) with
-        hns | hfc
-      · exact absurd (hsf.path_m21 hs).1 hns
-      · exact .inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC)
-    · exact .inl hs
+      have h' := h j x v P ℓ α₀ α τ_p_0 τ_p w₀ hle hget hry
+      refine ⟨fun hf hfrz => ?_, fun a ha hf hfrz => ?_⟩
+      · rcases h'.1 hf (fun hm => hfrz (hfz hm)) with hns | hfc
+        · exact absurd (hsf.path_m21 hs).1 hns
+        · exact .inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC)
+      · rcases h'.2 a ha hf (fun hm => hfrz (hfz hm)) with hns | hfc
+        · exact absurd (hsf.path_m21 hs).1 hns
+        · exact .inr ((hfc.spineFixed_m21 hsf hs).of_chain_m354A hC)
+    · exact ⟨fun _ _ => .inl hs, fun _ _ _ _ => .inl hs⟩
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
-    exact Value.synMb_of_chain_m367B
-      (h j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr hf (fun hm => hfrz (hfz hm))) hC
+    have h' := h j x r P ℓ α₀ α τ_p_0 τ_p w hle hb hr
+    exact ⟨fun hf hfrz => Value.synMb_of_chain_m367B (h'.1 hf (fun hm => hfrz (hfz hm))) hC,
+      fun a ha hf hfrz => Value.synMb_of_chain_m367B (h'.2 a ha hf (fun hm => hfrz (hfz hm))) hC⟩
 
 end BorrowCheck.LLBCA

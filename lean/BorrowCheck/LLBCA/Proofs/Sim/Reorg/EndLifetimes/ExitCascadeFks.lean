@@ -335,6 +335,7 @@ theorem EnvWrite.cascadeAt_insert {E E' : Env} {p : Nat} {Q P : PathElems} {c f'
 structure Env.CascadePos (Ω Ω' : Env) : Prop where
   hidden : Ω'.hidden = Ω.hidden
   anchors : Ω'.anchors = Ω.anchors
+  upEq : Ω'.upConstraints = Ω.upConstraints
   curLen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   invisible : ∀ q, ¬ Ω'.VisiblePath q → ¬ Ω.VisiblePath q
   hide : ∀ q β, Ω.InsideFoldedHiding q β → Ω'.InsideFoldedHiding q β
@@ -343,11 +344,12 @@ structure Env.CascadePos (Ω Ω' : Env) : Prop where
   hideBack : ∀ q β, Ω'.InsideFoldedHiding q β → Ω.InsideFoldedHiding q β
 
 theorem Env.CascadePos.refl (Ω : Env) : Env.CascadePos Ω Ω :=
-  ⟨rfl, rfl, rfl, fun _ h => h, fun _ _ h => h, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
+  ⟨rfl, rfl, rfl, rfl, fun _ h => h, fun _ _ h => h, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 theorem Env.CascadePos.trans {Ω Ω' Ω'' : Env} (h : Env.CascadePos Ω Ω')
     (h' : Env.CascadePos Ω' Ω'') : Env.CascadePos Ω Ω'' :=
-  ⟨h'.hidden.trans h.hidden, h'.anchors.trans h.anchors, h'.curLen.trans h.curLen,
+  ⟨h'.hidden.trans h.hidden, h'.anchors.trans h.anchors, h'.upEq.trans h.upEq,
+    h'.curLen.trans h.curLen,
     fun q hn => h.invisible q (h'.invisible q hn), fun q β hi => h'.hide q β (h.hide q β hi),
     fun q β hi => h.notHide q β (h'.notHide q β hi),
     fun q hi => h.revealable q (h'.revealable q hi),
@@ -359,10 +361,12 @@ theorem Env.CascadePos.ofWrite {Ω Ω' : Env} {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameFold new)
     (hbelow : ∀ (e : PathElem) (S : PathElems), ¬ Ω.VisiblePath (π ++ (e :: S))) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.CascadePos Ω Ω' := by
+  have hup : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, hE⟩ := hw; rw [hE, Env.upConstraints_update]
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     obtain ⟨-, -, hE⟩ := hw
     rw [hE, Env.curFrame_bindings_length_update]
-  refine ⟨hh, ha, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_, fun q β => ?_⟩
+  refine ⟨hh, ha, hup, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_, fun q β => ?_⟩
   · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
     · obtain ⟨e, S, rfl⟩ := hb
       exact fun _ => hbelow e S
@@ -567,10 +571,12 @@ theorem Env.CascadePos.ofUnfold_m468A {Ω Ω' : Env} {π : Path} {T : String} {n
     (hw : EnvWrite Ω π (.adt T n true none τs vs [] none false) Ω')
     (hbelow : ∀ (e : PathElem) (S : PathElems), ¬ Ω.VisiblePath (π ++ (e :: S)))
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) : Env.CascadePos Ω Ω' := by
+  have hup : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, hE⟩ := hw; rw [hE, Env.upConstraints_update]
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     obtain ⟨-, -, hE⟩ := hw
     rw [hE, Env.curFrame_bindings_length_update]
-  refine ⟨hh, ha, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_, fun q β => ?_⟩
+  refine ⟨hh, ha, hup, hlen, fun q => ?_, fun q β => ?_, fun q β => ?_, fun q => ?_, fun q β => ?_⟩
   · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = π ++ (e :: S)
     · obtain ⟨e, S, rfl⟩ := hb
       exact fun _ => hbelow e S
@@ -639,6 +645,8 @@ theorem Env.CascadePos.ofMat_m475B {Ω Ω' : Env} {i : Nat} {Q : PathElems}
     (hw : EnvWrite Ω ⟨i, Q ++ [.loan]⟩ (.shrLoan true ℓ ρ c) Ω')
     (hin : c.MatInert_m475B) (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.CascadePos Ω Ω' := by
+  have hup : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, hE⟩ := hw; rw [hE, Env.upConstraints_update]
   have hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
     obtain ⟨-, -, hE⟩ := hw
     rw [hE, Env.curFrame_bindings_length_update]
@@ -657,7 +665,7 @@ theorem Env.CascadePos.ofMat_m475B {Ω Ω' : Env} {i : Nat} {Q : PathElems}
     have := (hin A r hA).2.2 Tau n false αs τs υs ηs ζ φ hr'
     subst this
     simp at hβ
-  refine ⟨hh, ha, hlen, fun q => ?_, fun q β' => ?_, fun q β' => ?_, fun q => ?_, fun q β' => ?_⟩
+  refine ⟨hh, ha, hup, hlen, fun q => ?_, fun q β' => ?_, fun q β' => ?_, fun q => ?_, fun q β' => ?_⟩
   · by_cases hb : ∃ (e : PathElem) (S : PathElems), q = (⟨i, Q ++ [.loan]⟩ : Path) ++ (e :: S)
     · obtain ⟨e, S, rfl⟩ := hb
       rw [hbelow]
@@ -895,6 +903,7 @@ def Env.FksAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (q : 
       ((α = none ∨ Env.FksLivePremise 0 Ω q α₀) → HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) ∧
         (α ≠ none → HasType D Δ ((Env.hctx Γ Ω).killOpt (some α₀)) ∅ w τ_p)) ∧
     ∀ a, α = some a → ¬ Ω.VisiblePath q → Ω.OutsideCurFrame q → α₀ ∉ Ω.hidden.toFinset →
+      a ∉ Ω.hidden.toFinset →
       (a ∉ Γ.frozen ∨ α₀ ∉ Γ.frozen) → HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w τ_p
 
 /-- **The fresh kill-steps of a cascade**: the `frozen_kill_steps` clauses at every mutable borrow
@@ -938,9 +947,10 @@ theorem Env.FrozenKillStepsHeld2.keptOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hlen : Ω₁.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hpos : ∀ q ℓ α₀ α τ0 τp w w₀, EnvRead Ω₁ q (.mutBorrow ℓ α₀ α τ0 τp w) →
       EnvRead Ω q (.mutBorrow ℓ α₀ α τ0 τp w₀) → Env.PosKept Ω Ω₁ q)
-    (hfr : Env.FksFresh D Δ Γ Ω Ω₁) : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω₁ := by
+    (hfr : Env.FksFresh D Δ Γ Ω Ω₁)
+    (hU : Ω₁.upConstraints = Ω.upConstraints := by rfl) : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω₁ := by
   have hK : Env.hctx Γ Ω₁ = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hhid]) fun q => by rw [hanc]
+    Env.hctx_congr (fun x => by rw [hhid]) (fun q => by rw [hanc]) hU
   have hP : Env.prot Γ Ω₁ = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [hanc]
   have hch : ∀ a, Env.chain Ω a = Env.chain Ω₁ a :=
     Env.chain_congr_perm (fun x => by rw [hhid]) fun q => by rw [hanc]
@@ -951,7 +961,7 @@ theorem Env.FrozenKillStepsHeld2.keptOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   have hM := hf.main
   have hO := hf.outer
   refine .of_parts (fun q ℓ α₀ α τ0 τp w hr hnv hc hx => ?_)
-    (fun q ℓ α₀ a τ0 τp w ⟨hr, hnv, ho, hh, hfz⟩ => ?_)
+    (fun q ℓ α₀ a τ0 τp w ⟨hr, hnv, ho, hh, hha, hfz⟩ => ?_)
   · by_cases hk : ∃ w₀, EnvRead Ω q (.mutBorrow ℓ α₀ α τ0 τp w₀) ∧ w.toBC = w₀.toBC
     · obtain ⟨w₀, hr₀, he⟩ := hk
       obtain ⟨hpi, hph, hpn, hpr⟩ := hpos q ℓ α₀ α τ0 τp w w₀ hr hr₀
@@ -974,8 +984,8 @@ theorem Env.FrozenKillStepsHeld2.keptOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       obtain ⟨hpi, -, -, -⟩ := hpos q ℓ α₀ (some a) τ0 τp w w₀ hr hr₀
       rw [hK]
       exact Env.fksHasType_of_toBC' he (hO q ℓ α₀ a τ0 τp w₀
-        ⟨hr₀, hpi hnv, hout q ho, by rwa [hhid] at hh, hfz⟩)
-    · exact (hfr q ℓ α₀ (some a) τ0 τp w hr hk).2 a rfl hnv ho hh hfz
+        ⟨hr₀, hpi hnv, hout q ho, by rwa [hhid] at hh, by rwa [hhid] at hha, hfz⟩)
+    · exact (hfr q ℓ α₀ (some a) τ0 τp w hr hk).2 a rfl hnv ho hh hha hfz
 
 /-- **`frozen_kill_steps` (v2, hence v1) at the end of a cascade, with pins pending**: a borrow
     kept from the start inherits its clauses from the start's `frozen_kill_steps`, the positions
@@ -984,7 +994,7 @@ theorem Env.FrozenKillStepsHeld2.keptOn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
 theorem Env.FrozenKillStepsHeld2.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ : Env} (hf : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω) (hp : Env.CascadePos Ω Ω₁)
     (hfr : Env.FksFresh D Δ Γ Ω Ω₁) : Env.FrozenKillStepsHeld2 D Δ Γ 0 Ω₁ :=
-  hf.keptOn hp.hidden hp.anchors hp.curLen (fun q _ _ _ _ _ _ _ _ _ => hp.posKept q) hfr
+  hf.keptOn hp.hidden hp.anchors hp.curLen (fun q _ _ _ _ _ _ _ _ _ => hp.posKept q) hfr hp.upEq
 
 /-- **The kill-steps at a kept borrow are kept along a cascade**: the clauses at a mutable borrow
     of `Ω` give those at the borrow of `Ω'` at the same position with the same signature and the
@@ -994,12 +1004,12 @@ theorem Env.FksAt.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     {τ_p : BC.Ty} {w w₀ : Value} (he : w.toBC = w₀.toBC)
     (h : Env.FksAt D Δ Γ Ω q α₀ α τ_p w₀) : Env.FksAt D Δ Γ Ω' q α₀ α τ_p w := by
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
+    Env.hctx_congr (fun x => by rw [hp.hidden]) (fun q => by rw [hp.anchors]) hp.upEq
   have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [hp.anchors]
   have hch : ∀ a, Env.chain Ω a = Env.chain Ω' a :=
     Env.chain_congr_perm (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
   obtain ⟨h₁, h₂⟩ := h
-  refine ⟨fun hnv hc hx => ?_, fun a ha hnv ho hh hfz => ?_⟩
+  refine ⟨fun hnv hc hx => ?_, fun a ha hnv ho hh hha hfz => ?_⟩
   · have hc₀ : Env.FksSubject Γ Ω q α₀ := Env.wrapAt_subject hp.hidden hP hp.curLen rfl hc
     have hx₀ : ¬ Ω.InsideFoldedHidingChain q α₀ :=
       fun hi => hx (Env.InsideFoldedHidingChain.transport
@@ -1019,7 +1029,7 @@ theorem Env.FksAt.cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       exact ho
     rw [hK]
     exact Env.fksHasType_of_toBC' he (h₂ a ha (hp.invisible q hnv) hout
-      (by rwa [hp.hidden] at hh) hfz)
+      (by rwa [hp.hidden] at hh) (by rwa [hp.hidden] at hha) hfz)
 
 /-- **The kill-steps at a crossed borrow** (the fresh kill-steps of a step at a borrow whose
     content the step rewrote, `reports/bc3-w3-carry-run554.md` Checkpoint 6): the clauses at a
@@ -1035,12 +1045,12 @@ theorem Env.FksAt.crossed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       HasType D Δ Θ ∅ w₀ τ_p → HasType D Δ Θ ∅ w τ_p)
     (h : Env.FksAt D Δ Γ Ω q α₀ α τ_p w₀) : Env.FksAt D Δ Γ Ω' q α₀ α τ_p w := by
   have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
-    Env.hctx_congr (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
+    Env.hctx_congr (fun x => by rw [hp.hidden]) (fun q => by rw [hp.anchors]) hp.upEq
   have hP : Env.prot Γ Ω' = Env.prot Γ Ω := Env.prot_congr_perm rfl fun q => by rw [hp.anchors]
   have hch : ∀ a, Env.chain Ω a = Env.chain Ω' a :=
     Env.chain_congr_perm (fun x => by rw [hp.hidden]) fun q => by rw [hp.anchors]
   obtain ⟨h₁, h₂⟩ := h
-  refine ⟨fun hnv hc hx => ?_, fun a ha hnv ho hh hfz => ?_⟩
+  refine ⟨fun hnv hc hx => ?_, fun a ha hnv ho hh hha hfz => ?_⟩
   · have hc₀ : Env.FksSubject Γ Ω q α₀ := Env.wrapAt_subject hp.hidden hP hp.curLen rfl hc
     have hx₀ : ¬ Ω.InsideFoldedHidingChain q α₀ :=
       fun hi => hx (Env.InsideFoldedHidingChain.transport
@@ -1060,7 +1070,7 @@ theorem Env.FksAt.crossed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       exact ho
     rw [hK]
     exact htr _ (.inr (.inr ⟨a, ha, rfl⟩)) (h₂ a ha (hp.invisible q hnv) hout
-      (by rwa [hp.hidden] at hh) hfz)
+      (by rwa [hp.hidden] at hh) (by rwa [hp.hidden] at hha) hfz)
 
 /-- **No kill-step is asked of a crossed borrow of the current frame that is no FKS subject**
     (its initial lifetime frozen, or hidden and protected): both clauses of `Env.FksAt` are
@@ -1069,7 +1079,7 @@ theorem Env.FksAt.of_nonSubject_cur {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {w : Value}
     (hns : ¬ Env.FksSubject Γ Ω q α₀) (hcur : ¬ Ω.OutsideCurFrame q) :
     Env.FksAt D Δ Γ Ω q α₀ α τ_p w :=
-  ⟨fun _ hc _ => absurd hc hns, fun _ _ _ ho _ _ => absurd ho hcur⟩
+  ⟨fun _ hc _ => absurd hc hns, fun _ _ _ ho _ _ _ => absurd ho hcur⟩
 
 /-- **No kill-step is asked of a crossed borrow that is no FKS subject, with a frozen initial
     lifetime and a frozen (or no) view**, in any frame. -/
@@ -1077,7 +1087,7 @@ theorem Env.FksAt.of_nonSubject_frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {Ω : Env} {q : Path} {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Ty} {w : Value}
     (hns : ¬ Env.FksSubject Γ Ω q α₀) (hf : α₀ ∈ Γ.frozen)
     (ha : ∀ a, α = some a → a ∈ Γ.frozen) : Env.FksAt D Δ Γ Ω q α₀ α τ_p w :=
-  ⟨fun _ hc _ => absurd hc hns, fun a hα _ _ _ hfz => by
+  ⟨fun _ hc _ => absurd hc hns, fun a hα _ _ _ _ hfz => by
     rcases hfz with hn | hn
     · exact absurd (ha a hα) hn
     · exact absurd hf hn⟩

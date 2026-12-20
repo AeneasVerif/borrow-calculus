@@ -359,6 +359,9 @@ theorem directReorg_renameSymbolicIds
       apply hexact
       refine .collapseLifetimes hm he hn hf hΓ ?_
       rw [hΩ, env_substSymbolicIds_substLifetimes]
+  | eliminateLifetime hfr hα hΓ hcons hΩ =>
+      exact hexact (.eliminateLifetime hfr (by rwa [BC.Env.lifetimes_substSymbolicIds]) hΓ hcons
+        (congrArg (BC.Env.substSymbolicIds ρ) hΩ))
   | substLifetimes hi hf hΓ hΩ =>
       apply hexact
       refine .substLifetimes hi hf hΓ ?_
@@ -1100,6 +1103,287 @@ theorem callee_forgetStep
     exact callee_allValid_subst hσty hfallback hcl hl
       ((allValidLifetimes_substSymbolicIds θ _ _).mpr (hvalid u.1 u.2 hu))
 
+/-- An off-signature lifetime is absent from the lifetimes of a substituted type whenever it
+    avoids the source type's lifetimes and every substituted type argument's lifetimes. -/
+theorem not_mem_subst_lifetimes {σ : BC.RenSubst} {x : Lifetime}
+    (hσty : ∀ a, x ∉ (σ.applyTy a).lifetimes) :
+    ∀ {τ : BC.Ty}, (∀ β ∈ τ.lifetimes, σ.applyLft β ≠ x) → x ∉ (τ.subst σ).lifetimes := by
+  have hopt : ∀ (σ : BC.RenSubst) (a : Option BC.LftVar),
+      (∀ β ∈ BC.LftVar.freeLifetimes a, σ.applyLft β ≠ x) →
+      x ∉ BC.LftVar.freeLifetimes (BC.LftVar.subst σ a) := by
+    intro σ a ha hmem
+    cases a with
+    | none => simp [BC.LftVar.subst, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hmem
+    | some v =>
+        cases v with
+        | bound _ => simp [BC.LftVar.subst, BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hmem
+        | free β =>
+            simp [BC.LftVar.subst, BC.RenSubst.toSubst, BC.Subst.ofRenaming,
+              BC.LftVar.freeLifetimes, BC.LftVar.toFree?] at hmem
+            exact ha β (by simp [BC.LftVar.freeLifetimes, BC.LftVar.toFree?])
+              (by simpa only [BC.RenSubst.applyLft] using hmem.symm)
+  have hshift : ∀ (σ : BC.RenSubst), (∀ a, x ∉ (σ.applyTy a).lifetimes) →
+      ∀ a, x ∉ (σ.shift.applyTy a).lifetimes := by
+    intro σ h a hm
+    simp only [BC.RenSubst.shift, BC.RenSubst.applyTy] at hm
+    rw [BC.Ty.lifetimes_shiftLft] at hm
+    exact h a hm
+  intro τ
+  induction τ using BC.Ty.induct generalizing σ with
+  | lit => intro _; simp [BC.Ty.subst, BC.Ty.lifetimes]
+  | symbolic => intro _; simp [BC.Ty.subst, BC.Ty.lifetimes]
+  | bot => intro _; simp [BC.Ty.subst, BC.Ty.lifetimes]
+  | var a =>
+      intro _
+      simpa only [BC.Ty.subst, BC.RenSubst.toSubst, BC.Subst.ofRenaming, BC.RenSubst.applyTy]
+        using hσty a
+  | mutBorrow α p c ihp ihc =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with (h1 | h2) | h3
+      · exact hopt σ α (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h1
+      · exact ihp hσty (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h2
+      · exact ihc hσty (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h3
+  | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with h1 | h2
+      · exact hopt σ α (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h1
+      · exact ih hσty (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h2
+  | resBorrow α p β f ihp ihf =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with ((h1 | h2) | h3) | h4
+      · exact hopt σ α (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h1
+      · exact ihp hσty (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h2
+      · exact hopt σ β (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h3
+      · exact ihf hσty (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h4
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with (((h1 | h2) | h3) | h4) | h5
+      · exact hopt σ α (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h1
+      · exact ihp hσty (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h2
+      · exact ihc hσty (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h3
+      · exact hopt σ β (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h4
+      · exact ihf hσty (fun γ hγ => h γ (by simp [BC.Ty.lifetimes, hγ])) h5
+  | box v ih =>
+      intro h hm
+      exact ih hσty (fun β hβ => h β (by simpa [BC.Ty.lifetimes] using hβ))
+        (by simpa [BC.Ty.subst, BC.Ty.lifetimes] using hm)
+  | ifThenElse s a b iha ihb =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with h1 | h2
+      · exact iha hσty (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h1
+      · exact ihb hσty (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h2
+  | tuple vs ih =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes] at hm
+      obtain hm | ⟨v, hv, hxv⟩ := (mem_foldl_union BC.Ty.lifetimes _ ∅ x).mp hm
+      · exact Finset.notMem_empty x hm
+      · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+        exact ih w hw hσty (fun β hβ => h β (by
+          simp only [BC.Ty.lifetimes]
+          exact (mem_foldl_union BC.Ty.lifetimes vs ∅ β).mpr (.inr ⟨w, hw, hβ⟩))) hxv
+  | adt T αs vs ih =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with h1 | h2
+      · rw [List.mem_toFinset, List.mem_flatMap] at h1
+        obtain ⟨a, ha, hxa⟩ := h1
+        obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
+        exact hopt σ a₀ (fun β hβ => h β (by
+          simp only [BC.Ty.lifetimes, Finset.mem_union]
+          exact .inl (List.mem_toFinset.mpr (List.mem_flatMap.mpr ⟨a₀, ha₀, List.mem_toFinset.mp hβ⟩))))
+          (List.mem_toFinset.mpr hxa)
+      · obtain h2 | ⟨v, hv, hxv⟩ := (mem_foldl_union BC.Ty.lifetimes _ ∅ x).mp h2
+        · exact Finset.notMem_empty x h2
+        · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+          exact ih w hw hσty (fun β hβ => h β (by
+            simp only [BC.Ty.lifetimes, Finset.mem_union]
+            exact .inr ((mem_foldl_union BC.Ty.lifetimes vs ∅ β).mpr (.inr ⟨w, hw, hβ⟩)))) hxv
+  | cons T n ts vs _ ihv =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes] at hm
+      obtain hm | ⟨v, hv, hxv⟩ := (mem_foldl_union BC.Ty.lifetimes _ ∅ x).mp hm
+      · exact Finset.notMem_empty x hm
+      · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+        exact ihv w hw hσty (fun β hβ => h β (by
+          simp only [BC.Ty.lifetimes]
+          exact (mem_foldl_union BC.Ty.lifetimes vs ∅ β).mpr (.inr ⟨w, hw, hβ⟩))) hxv
+  | variants T ts V _ ihV =>
+      intro h hm
+      rw [BC.Ty.subst_variants, BC.Ty.lifetimes_variants] at hm
+      obtain ⟨υs', hυs', hx'⟩ := BC.Variants.mem_unionMap.mp hm
+      obtain ⟨υs, hυs, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs'
+      obtain hx' | ⟨v, hv, hxv⟩ := (mem_foldl_union BC.Ty.lifetimes _ ∅ x).mp hx'
+      · exact Finset.notMem_empty x hx'
+      · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+        exact ihV υs hυs w hw hσty (fun β hβ => h β (by
+          rw [BC.Ty.lifetimes_variants]
+          exact BC.Variants.mem_unionMap.mpr ⟨υs, hυs,
+            (mem_foldl_union BC.Ty.lifetimes υs ∅ β).mpr (.inr ⟨w, hw, hβ⟩)⟩)) hxv
+  | fnPtr n C τs τ ihs ih =>
+      intro h hm
+      simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hm
+      rcases hm with (h1 | h2) | h3
+      · obtain ⟨c, hc, hxc⟩ := BC.LftVarConstraint.mem_lifetimes_iff.mp h1
+        obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+        rcases hxc with hcs | hcl
+        · exact hopt σ.shift c₀.shorter (fun β hβ => h β (by
+            simp only [BC.Ty.lifetimes, Finset.mem_union]
+            exact .inl (.inl (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, .inl hβ⟩)))) hcs
+        · exact hopt σ.shift c₀.longer (fun β hβ => h β (by
+            simp only [BC.Ty.lifetimes, Finset.mem_union]
+            exact .inl (.inl (BC.LftVarConstraint.mem_lifetimes_iff.mpr ⟨c₀, hc₀, .inr hβ⟩)))) hcl
+      · obtain h2 | ⟨v, hv, hxv⟩ := (mem_foldl_union BC.Ty.lifetimes _ ∅ x).mp h2
+        · exact Finset.notMem_empty x h2
+        · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+          exact ihs w hw (hshift σ hσty) (fun β hβ => h β (by
+            simp only [BC.Ty.lifetimes, Finset.mem_union]
+            exact .inl (.inr ((mem_foldl_union BC.Ty.lifetimes τs ∅ β).mpr (.inr ⟨w, hw, hβ⟩))))) hxv
+      · exact ih (hshift σ hσty) (fun β hβ => h β (by simp [BC.Ty.lifetimes, hβ])) h3
+
+/-- Removing an off-signature unfrozen lifetime commutes with `liftContext`. -/
+theorem liftContext_remove {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {αs : List Lifetime} {τs : List BC.Ty} {saved : Env} {α : Lifetime}
+    (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved)
+    (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
+    (hfr : α ∉ Ξ.frozen) :
+    liftContext Γ (Ξ.remove α) σ.applyLft =
+      (liftContext Γ Ξ σ.applyLft).remove (σ.applyLft α) := by
+  have ha : α ∉ f_d.lifetimes := fun hm => hfr (hsig α hm)
+  have huniq : ∀ γ, σ.applyLft γ = σ.applyLft α → γ = α :=
+    fun γ he => off_signature_subst_unique hσlft hfresh ha he
+  have hnotΓ : σ.applyLft α ∉ Γ.live := (hfresh.2 α ha).1
+  apply BC.LftCtx.ext
+  · ext x
+    simp only [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.remove, Finset.mem_union,
+      Finset.mem_image, Finset.mem_erase]
+    constructor
+    · rintro (hx | ⟨γ, ⟨hγα, hγ⟩, rfl⟩)
+      · exact ⟨fun he => hnotΓ (he ▸ hx), .inl hx⟩
+      · exact ⟨fun he => hγα (huniq γ he), .inr ⟨γ, hγ, rfl⟩⟩
+    · rintro ⟨hne, hx | ⟨γ, hγ, rfl⟩⟩
+      · exact .inl hx
+      · exact .inr ⟨γ, ⟨fun he => hne (congrArg _ he), hγ⟩, rfl⟩
+  · ext x
+    simp only [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.remove, Finset.mem_union,
+      Finset.mem_image, Finset.mem_erase]
+    constructor
+    · rintro (hx | ⟨γ, ⟨hγα, hγ⟩, rfl⟩)
+      · exact ⟨fun he => hnotΓ (he ▸ hx), .inl hx⟩
+      · exact ⟨fun he => hγα (huniq γ he), .inr ⟨γ, hγ, rfl⟩⟩
+    · rintro ⟨hne, hx | ⟨γ, hγ, rfl⟩⟩
+      · exact .inl hx
+      · exact .inr ⟨γ, ⟨fun he => hne (congrArg _ he), hγ⟩, rfl⟩
+  · ext c
+    simp only [liftContext, BC.LftCtx.substLifetimes, BC.LftCtx.remove, Finset.mem_union,
+      Finset.mem_image, Finset.mem_filter]
+    constructor
+    · rintro (hc | ⟨d, ⟨hd, hds, hdl⟩, rfl⟩)
+      · exact ⟨.inl hc, fun he => hnotΓ (he ▸ (Γ.liveValid c hc).1),
+          fun he => hnotΓ (he ▸ (Γ.liveValid c hc).2)⟩
+      · exact ⟨.inr ⟨d, hd, rfl⟩, fun he => hds (huniq d.shorter he),
+          fun he => hdl (huniq d.longer he)⟩
+    · rintro ⟨hc | ⟨d, hd, rfl⟩, hcs, hcl⟩
+      · exact .inl hc
+      · exact .inr ⟨d, ⟨hd, fun he => hcs (congrArg _ he), fun he => hcl (congrArg _ he)⟩, rfl⟩
+
+/-- Lifting the conservative-removal condition of `BC.DirectReorg.eliminateLifetime` through
+    `liftContext`, even when actual signature lifetimes in `αs` contain duplicates. -/
+theorem liftContext_remove_hcons {Γ Ξ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {αs : List Lifetime} {τs : List BC.Ty} {saved : Env} {α : Lifetime}
+    (hσlft : ∀ (i : Nat) γ, f_d.lifetimes[i]? = some γ → αs[i]? = some (σ.applyLft γ))
+    (hfresh : SubstFresh σ.applyLft f_d Γ αs τs saved)
+    (hsig : ∀ γ ∈ f_d.lifetimes, γ ∈ Ξ.frozen)
+    (hfr : α ∉ Ξ.frozen)
+    (hcons : ∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+      BC.LftLe Ξ (some β) (some γ) → BC.LftLe (Ξ.remove α) (some β) (some γ)) :
+    ∀ β γ : Lifetime, β ≠ σ.applyLft α → γ ≠ σ.applyLft α →
+      BC.LftLe (liftContext Γ Ξ σ.applyLft) (some β) (some γ) →
+      BC.LftLe ((liftContext Γ Ξ σ.applyLft).remove (σ.applyLft α)) (some β) (some γ) := by
+  have ha : α ∉ f_d.lifetimes := fun hm => hfr (hsig α hm)
+  have huniq : ∀ γ, σ.applyLft γ = σ.applyLft α → γ = α :=
+    fun γ he => off_signature_subst_unique hσlft hfresh ha he
+  have hnotΓ : σ.applyLft α ∉ Γ.live := (hfresh.2 α ha).1
+  let K := liftContext Γ Ξ σ.applyLft
+  let K' := K.remove (σ.applyLft α)
+  have hK'eq : K' = liftContext Γ (Ξ.remove α) σ.applyLft :=
+    (liftContext_remove hσlft hfresh hsig hfr).symm
+  have hsig' : ∀ γ ∈ f_d.lifetimes, BC.LftLive (Ξ.remove α) γ := fun γ hγ =>
+    BC.LftCtx.mem_remove_live.mpr ⟨fun he => hfr (he ▸ hsig γ hγ), Ξ.frozenLive (hsig γ hγ)⟩
+  have hm' : FrozenForget.LftMorphism (Option.map σ.applyLft) (Ξ.remove α) K' :=
+    hK'eq ▸ liftContext_source_morphism hσlft hfresh hsig'
+  have key : ∀ {a b : Option Lifetime}, BC.LftLe K a b →
+      ∀ x y : Lifetime, a = some x → b = some y → x ∈ K.live →
+        (x ≠ σ.applyLft α → y ≠ σ.applyLft α → BC.LftLe K' (some x) (some y)) ∧
+        (x ≠ σ.applyLft α → y = σ.applyLft α →
+          ∃ u ∈ Ξ.live, u ≠ α ∧ BC.LftLe K' (some x) (some (σ.applyLft u)) ∧
+            BC.LftLe Ξ (some u) (some α)) ∧
+        (x = σ.applyLft α → y ≠ σ.applyLft α →
+          ∃ v ∈ Ξ.live, v ≠ α ∧ BC.LftLe Ξ (some α) (some v) ∧
+            BC.LftLe K' (some (σ.applyLft v)) (some y)) := by
+    intro a b hle
+    induction hle with
+    | refl he =>
+        intro x y hx hy _
+        rw [hx, hy] at he
+        cases he
+        exact ⟨fun _ _ => .refl, fun hne heq => absurd heq hne, fun heq hne => absurd heq hne⟩
+    | @assum a₀ b₀ hc =>
+        intro x y hx hy _
+        cases hx; cases hy
+        refine ⟨fun hxne hyne => .assum (BC.LftCtx.mem_remove_constraints.mpr ⟨hc, hxne, hyne⟩),
+          fun hxne hyeq => ?_, fun hxeq hyne => ?_⟩
+        · rcases Finset.mem_union.mp hc with hcΓ | hcΞ
+          · exact absurd (hyeq ▸ (Γ.liveValid _ hcΓ).2) hnotΓ
+          · obtain ⟨d, hd, hde⟩ := Finset.mem_image.mp hcΞ
+            rcases d with ⟨d₁, d₂⟩
+            simp only [BC.LftConstraint.substLifetimes, BC.LftConstraint.mk.injEq] at hde
+            have hd₂ : d₂ = α := huniq d₂ (hde.2.trans hyeq)
+            subst hd₂
+            refine ⟨d₁, (Ξ.liveValid _ hd).1, fun he => hxne (hde.1.symm.trans (congrArg _ he)),
+              by rw [hde.1]; exact .refl, .assum hd⟩
+        · rcases Finset.mem_union.mp hc with hcΓ | hcΞ
+          · exact absurd (hxeq ▸ (Γ.liveValid _ hcΓ).1) hnotΓ
+          · obtain ⟨d, hd, hde⟩ := Finset.mem_image.mp hcΞ
+            rcases d with ⟨d₁, d₂⟩
+            simp only [BC.LftConstraint.substLifetimes, BC.LftConstraint.mk.injEq] at hde
+            have hd₁ : d₁ = α := huniq d₁ (hde.1.trans hxeq)
+            subst hd₁
+            refine ⟨d₂, (Ξ.liveValid _ hd).2, fun he => hyne (hde.2.symm.trans (congrArg _ he)),
+              .assum hd, by rw [hde.2]; exact .refl⟩
+    | trans h₁ _ ih₁ ih₂ =>
+        intro x y hx hy hxl
+        obtain ⟨z, hz, hzl⟩ := h₁.live_right x hx hxl
+        obtain ⟨h1_nn, h1_na, h1_an⟩ := ih₁ x z hx hz hxl
+        obtain ⟨h2_nn, h2_na, h2_an⟩ := ih₂ z y hz hy hzl
+        by_cases hzα : z = σ.applyLft α
+        · refine ⟨fun hxne hyne => ?_, fun hxne _ => h1_na hxne hzα,
+            fun _ hyne => h2_an hzα hyne⟩
+          obtain ⟨u, _, hune, hxu, huα⟩ := h1_na hxne hzα
+          obtain ⟨v, _, hvne, hαv, hvy⟩ := h2_an hzα hyne
+          have huv_rem : BC.LftLe (Ξ.remove α) (some u) (some v) :=
+            hcons u v hune hvne (.trans huα hαv)
+          exact .trans hxu (.trans (hm'.le huv_rem) hvy)
+        · refine ⟨fun hxne hyne => .trans (h1_nn hxne hzα) (h2_nn hzα hyne),
+            fun hxne hyeq => ?_, fun hxeq hyne => ?_⟩
+          · obtain ⟨u, hu, hune, hzu, huα⟩ := h2_na hzα hyeq
+            exact ⟨u, hu, hune, .trans (h1_nn hxne hzα) hzu, huα⟩
+          · obtain ⟨v, hv, hvne, hαv, hzv⟩ := h1_an hxeq hzα
+            exact ⟨v, hv, hvne, hαv, .trans hzv (h2_nn hzα hyne)⟩
+    | deadLe hd =>
+        intro x _ hx _ hxl
+        subst hx
+        exact absurd hxl (BC.LftDead.not_live hd)
+  intro β γ hβ hγ hle
+  by_cases hβl : β ∈ K.live
+  · exact (key hle β γ rfl rfl hβl).1 hβ hγ
+  · exact .deadLe (.dead rfl fun hm => hβl (BC.LftCtx.mem_remove_live.mp hm).2)
+
 /-- Range avoidance supplies the FreshSymbolic premise which raw callee
     substitution lacks. The CALL auxiliary operates after checking renaming;
     lifetime-only SubstFresh is not a symbol-freshness premise. -/
@@ -1297,6 +1581,40 @@ theorem callee_directReorg
       apply hexact
       rw [env_substSymbolicIds_substLifetimes]
       exact callee_reorg_collapseLifetimes hσlft hσty hfallback hfresh hfull hsig hm he hn hf
+  | @eliminateLifetime α hfr hα hΓ hcons hΩ =>
+      subst Ξ'; subst Ω'
+      have ha : α ∉ f_d.lifetimes := fun hm => hfr (hsig α hm)
+      have hnot_frz : σ.applyLft α ∉ (liftContext Γ Ξ σ.applyLft).frozen := by
+        intro hm
+        rcases Finset.mem_union.mp hm with h1 | h2
+        · exact (hfresh.2 α ha).1 h1
+        · obtain ⟨γ, hγ, he⟩ := Finset.mem_image.mp h2
+          exact hfr ((off_signature_subst_unique hσlft hfresh ha he) ▸ hγ)
+      have hnot_env : σ.applyLft α ∉ (substEnv σ (Ω.substSymbolicIds θ)).lifetimes := by
+        intro hm
+        obtain ⟨⟨x, τ⟩, hmem, hατ⟩ := BC.Env.mem_lifetimes_iff.mp hm
+        obtain ⟨⟨x₀, τ₀⟩, hmem₀, heq⟩ := List.mem_map.mp hmem
+        simp only [Prod.mk.injEq] at heq
+        obtain ⟨rfl, rfl⟩ := heq
+        have hσty_av : ∀ a, σ.applyLft α ∉ (σ.applyTy a).lifetimes := by
+          intro a hmem_a
+          have hmem_full : σ.applyLft α ∈ (σ.applyTy a).fullLifetimes :=
+            BC.Ty.lifetimes_subset_fullLifetimes _ hmem_a
+          obtain ⟨τ', hτ', hmem'⟩ := ((mem_foldl_union _ _ _ _).mp (hZ a hmem_full)).resolve_left
+            (Finset.notMem_empty _)
+          exact (hfull α ha).1 τ' hτ' hmem'
+        refine not_mem_subst_lifetimes hσty_av (fun β hβ he => ?_) hατ
+        have hβα : β = α := off_signature_subst_unique hσlft hfresh ha he
+        subst hβα
+        have hmem_θ : β ∈ (Ω.substSymbolicIds θ).lifetimes :=
+          BC.Env.mem_lifetimes_iff.mpr ⟨(x₀, τ₀), hmem₀, hβ⟩
+        rw [BC.Env.lifetimes_substSymbolicIds] at hmem_θ
+        exact hα hmem_θ
+      apply hexact
+      have hrem := liftContext_remove hσlft hfresh hsig hfr
+      exact .eliminateLifetime hnot_frz hnot_env hrem
+        (fun β γ hβ hγ hle => hrem ▸ liftContext_remove_hcons hσlft hfresh hsig hfr hcons β γ hβ hγ hle)
+        rfl
   | substLifetimes hi hf hΓ hΩ =>
       subst Ξ'; subst Ω'
       apply hexact

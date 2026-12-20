@@ -95,6 +95,28 @@ theorem Env.TrackedUnexposed.notVisible_m315B {S : Finset Lifetime} {Ω : Env} {
   simp only
   omega
 
+/-- View twin of `Env.TrackedUnexposed.notVisible_m315B`: view in `S` also precludes visibility. -/
+theorem Env.TrackedUnexposed.notVisible_view_m315B {S : Finset Lifetime} {Ω : Env} {k : Nat}
+    (h : Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω) {q : Path} {ℓ : LoanId}
+    {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hr : EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (ho : Call.Env.outOffset (k + 1) Ω ≤ q.pos) (hS : a ∈ S) : ¬ Ω.VisiblePath q := by
+  rintro ⟨x, v, hb, hva⟩
+  obtain ⟨b', v', hb', hrv⟩ := EnvRead.iff_bindings.mp hr
+  rw [hb] at hb'
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+  have hsucc := Env.outOffset_succ_m342 k Ω
+  have hle : Call.Env.outOffset k Ω ≤ q.pos := by omega
+  have hget : (Env.outFrames^[k] Ω).bindings[q.pos - Call.Env.outOffset k Ω]? =
+      some (.named x, v) := by
+    rw [Env.iterate_outFrames_getElem?, Nat.add_sub_cancel' hle]
+    exact hb
+  refine h k ⟨q.pos - Call.Env.outOffset k Ω, q.projs⟩ x v ℓ α₀ (some a) τ_p_0 τ_p w ?_ hget hrv
+    (.inr ⟨a, rfl, hS, by simp [Env.exAt_m342]⟩) (Value.exposedMB_of_visible_m315B hva)
+  unfold Env.OutsideCurFrame
+  simp only
+  omega
+
 /-- A write keeps the frames below every depth (`Call.EnvWrite.outOffset_eq` at depth `k + 1`). -/
 theorem Env.outOffset_write_m342 {Ω Ω₁ : Env} {π : Path} {new : Value} (hw : EnvWrite Ω π new Ω₁)
     (k : Nat) : Call.Env.outOffset (k + 1) Ω₁ = Call.Env.outOffset (k + 1) Ω :=
@@ -107,7 +129,7 @@ theorem Env.outOffset_write_m342 {Ω Ω₁ : Env} {π : Path} {new : Value} (hw 
 theorem Env.RFormsGE_m315B.stepV_m315B {k : Nat} {S H : Finset Lifetime} {Θ : LftCtx}
     {Ω Ω₁ : Env}
     (h : Env.RFormsGE_m315B D Δ k S H Θ Ω)
-    (hstep : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+    (hstep1 : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       Call.Env.outOffset (k + 1) Ω₁ ≤ q.pos →
       ¬ Ω₁.VisiblePath q → α₀ ∈ S → ¬ Ω₁.InsideFoldedHidingChain q α₀ →
@@ -116,23 +138,37 @@ theorem Env.RFormsGE_m315B.stepV_m315B {k : Nat} {S H : Finset Lifetime} {Θ : L
           HasType D Δ (Θ.killOpt b) ∅ w τ_p) ∧
         (Ω.InsideFoldedHidingChain q₀ α₀ → Ω₁.InsideFoldedHidingChain q α₀) ∧
         Call.Env.outOffset (k + 1) Ω ≤ q₀.pos ∧ ¬ Ω.VisiblePath q₀) ∨
-      HasType D Δ (Θ.killOpt (some (Env.rSel_m297A H α₀ a))) ∅ w τ_p) :
+      HasType D Δ (Θ.killOpt (some α₀)) ∅ w τ_p)
+    (hstep2 : ∀ (q : Path) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+      EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
+      Call.Env.outOffset (k + 1) Ω₁ ≤ q.pos →
+      ¬ Ω₁.VisiblePath q → a ∈ S →
+      (∃ (q₀ : Path) (w₀ : Value), EnvRead Ω q₀ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) ∧
+        (∀ b : Option Lifetime, HasType D Δ (Θ.killOpt b) ∅ w₀ τ_p →
+          HasType D Δ (Θ.killOpt b) ∅ w τ_p) ∧
+        Call.Env.outOffset (k + 1) Ω ≤ q₀.pos ∧ ¬ Ω.VisiblePath q₀) ∨
+      HasType D Δ (Θ.killOpt (some a)) ∅ w τ_p) :
     Env.RFormsGE_m315B D Δ k S H Θ Ω₁ := by
-  intro q ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS hfc
-  rcases hstep q ℓ α₀ a τ_p_0 τ_p w hr hout hnv hS hfc with
-    ⟨q₀, w₀, hr₀, key, hifhc, hout₀, hnv₀⟩ | hk
-  · exact key _ (h q₀ ℓ α₀ a τ_p_0 τ_p w₀ hr₀ hnv₀ hout₀ hS fun hc => hfc (hifhc hc))
-  · exact hk
+  refine ⟨fun q ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS hfc => ?_,
+    fun q ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS => ?_⟩
+  · rcases hstep1 q ℓ α₀ a τ_p_0 τ_p w hr hout hnv hS hfc with
+      ⟨q₀, w₀, hr₀, key, hifhc, hout₀, hnv₀⟩ | hk
+    · exact key _ (h.1 q₀ ℓ α₀ a τ_p_0 τ_p w₀ hr₀ hnv₀ hout₀ hS fun hc => hfc (hifhc hc))
+    · exact hk
+  · rcases hstep2 q ℓ α₀ a τ_p_0 τ_p w hr hout hnv hS with
+      ⟨q₀, w₀, hr₀, key, hout₀, hnv₀⟩ | hk
+    · exact key _ (h.2 q₀ ℓ α₀ a τ_p_0 τ_p w₀ hr₀ hnv₀ hout₀ hS)
+    · exact hk
 
 /-- (round m468A: the `Value.SameFoldK_m468A` form of `sameFold_m315B`) **The gated forms across a write of a node with the same fold data** (the twin of
     `Env.endKS_K_m468A`'s KS half): a subject of the target is the source's borrow at the
     same position, kept or crossed with a transfer (`hcrossKS`, at the outer borrows with a hidden
-    initial lifetime), not visible at the source since it is unexposed there (`hU`). -/
+    initial lifetime or view), not visible at the source since it is unexposed there (`hU`). -/
 theorem Env.RFormsGE_m315B.sameFold_K_m468A {Γ : BC.LftCtx} {k : Nat} {S H : Finset Lifetime}
     {Ω Ω₁ : Env} {π : Path} {old new : Value}
     (h : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω)
     (hU : Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω)
-    (hSh : ∀ x ∈ S, x ∈ Ω.hidden)
+    (_hSh : ∀ x ∈ S, x ∈ Ω.hidden)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω₁) (hs : old.SameFoldK_m468A new)
     (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
     (hnew : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
@@ -140,7 +176,7 @@ theorem Env.RFormsGE_m315B.sameFold_K_m468A {Γ : BC.LftCtx} {k : Nat} {S H : Fi
       (S' : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
       π = q ++ (.deref :: S') → Write w₀ S' new w →
-      Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset →
+      Ω.OutsideCurFrame q ∧ True →
       ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
         HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ := by
@@ -149,16 +185,21 @@ theorem Env.RFormsGE_m315B.sameFold_K_m468A {Γ : BC.LftCtx} {k : Nat} {S H : Fi
     rwa [Env.outOffset_write_m342 hw k] at ho
   have hcur : ∀ q : Path, Call.Env.outOffset (k + 1) Ω ≤ q.pos → Ω.OutsideCurFrame q :=
     fun q ho => le_trans (Env.curFrame_le_outOffset_m342 k Ω) ho
-  refine h.stepV_m315B fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_
-  obtain ⟨w₀, h₀, key, hifhc⟩ := hw.step_K_m468A hr hs hhid hanc hnew
-    (fun q α₀ => Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset) hcrossKS q ℓ α₀ a τ0 τp w hq
-    ⟨hcur q (hout q ho), List.mem_toFinset.mpr (hSh α₀ hS)⟩
-  exact ⟨q, w₀, h₀, key, hifhc, hout q ho, hU.notVisible_m315B h₀ (hout q ho) hS⟩
+  refine h.stepV_m315B (fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_)
+    (fun q ℓ α₀ a τ0 τp w hq ho _ hS => .inl ?_)
+  · obtain ⟨w₀, h₀, key, hifhc⟩ := hw.step_K_m468A hr hs hhid hanc hnew
+      (fun q _ _ => Ω.OutsideCurFrame q ∧ True) hcrossKS
+      q ℓ α₀ a τ0 τp w hq ⟨hcur q (hout q ho), trivial⟩
+    exact ⟨q, w₀, h₀, key, hifhc α₀, hout q ho, hU.notVisible_m315B h₀ (hout q ho) hS⟩
+  · obtain ⟨w₀, h₀, key, -⟩ := hw.step_K_m468A hr hs hhid hanc hnew
+      (fun q _ _ => Ω.OutsideCurFrame q ∧ True) hcrossKS
+      q ℓ α₀ a τ0 τp w hq ⟨hcur q (hout q ho), trivial⟩
+    exact ⟨q, w₀, h₀, key, hout q ho, hU.notVisible_view_m315B h₀ (hout q ho) hS⟩
 
 /-- **The gated forms across a write of a node with the same fold data** (the twin of
     `Env.endKS_sameFold_m216A`'s KS half): a subject of the target is the source's borrow at the
-    same position, kept or crossed with a transfer (`hcrossKS`, at the outer borrows with a hidden
-    initial lifetime), not visible at the source since it is unexposed there (`hU`). -/
+    same position, kept or crossed with a transfer (`hcrossKS`), not visible at the source since
+    it is unexposed there (`hU`). -/
 theorem Env.RFormsGE_m315B.sameFold_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Finset Lifetime}
     {Ω Ω₁ : Env} {π : Path} {old new : Value}
     (h : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω)
@@ -171,7 +212,7 @@ theorem Env.RFormsGE_m315B.sameFold_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fins
       (S' : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
       π = q ++ (.deref :: S') → Write w₀ S' new w →
-      Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset →
+      Ω.OutsideCurFrame q ∧ True →
       ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
         HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ :=
@@ -184,7 +225,7 @@ theorem Env.RFormsGE_m315B.wrapBack_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fins
     {Ω Ω₁ : Env} {π : Path} {new : Value} {e₁ : PathElem}
     (h : Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω)
     (hU : Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω)
-    (hSh : ∀ x ∈ S, x ∈ Ω.hidden)
+    (_hSh : ∀ x ∈ S, x ∈ Ω.hidden)
     (hw : EnvWrite Ω π new Ω₁)
     (hhid : Ω₁.hidden = Ω.hidden) (hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors)
     (hback : ∀ (q : Path) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty)
@@ -199,7 +240,7 @@ theorem Env.RFormsGE_m315B.wrapBack_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fins
       (S₂ : PathElems), EnvRead Ω₁ q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) →
       EnvRead Ω q (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w₀) →
       π = q ++ (.deref :: S₂) → Write w₀ S₂ new w →
-      Ω.OutsideCurFrame q ∧ α₀ ∈ Ω.hidden.toFinset →
+      Ω.OutsideCurFrame q ∧ True →
       ∀ b : Option Lifetime, HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w₀ τ_p →
         HasType D Δ ((Env.hctx Γ Ω).killOpt b) ∅ w τ_p) :
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω₁ := by
@@ -212,24 +253,33 @@ theorem Env.RFormsGE_m315B.wrapBack_m315B {Γ : BC.LftCtx} {k : Nat} {S H : Fins
     fun q q₀ hp ho => by
       rw [hp, ← Env.outOffset_write_m342 hw k]
       exact ho
-  refine h.stepV_m315B fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_
-  have hh : α₀ ∈ Ω.hidden.toFinset := List.mem_toFinset.mpr (hSh α₀ hS)
-  rcases hback q ℓ α₀ (some a) τ0 τp w hq with ⟨T', rfl, h₀, hIFH⟩ |
-    ⟨hnb, w₀, h₀, rfl | ⟨P₂, hπ, hW⟩⟩
-  · have ho₀ := hout _ (π ++ T') rfl ho
-    exact ⟨π ++ T', w, h₀, fun _ h => h,
-      Env.InsideFoldedHidingChain.transport (hch α₀) (fun β h => hIFH β h), ho₀,
-      hU.notVisible_m315B h₀ ho₀ hS⟩
-  · have ho₀ := hout q q rfl ho
-    exact ⟨q, w, h₀, fun _ h => h,
-      Env.InsideFoldedHidingChain.transport (hch α₀)
-        (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h), ho₀,
-      hU.notVisible_m315B h₀ ho₀ hS⟩
-  · have ho₀ := hout q q rfl ho
-    exact ⟨q, w₀, h₀, hcrossKS q ℓ α₀ a τ0 τp w₀ w P₂ hq h₀ hπ hW ⟨hcur q ho₀, hh⟩,
-      Env.InsideFoldedHidingChain.transport (hch α₀)
-        (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h), ho₀,
-      hU.notVisible_m315B h₀ ho₀ hS⟩
+  refine h.stepV_m315B (fun q ℓ α₀ a τ0 τp w hq ho _ hS _ => .inl ?_)
+    (fun q ℓ α₀ a τ0 τp w hq ho _ hS => .inl ?_)
+  · rcases hback q ℓ α₀ (some a) τ0 τp w hq with ⟨T', rfl, h₀, hIFH⟩ |
+      ⟨hnb, w₀, h₀, rfl | ⟨P₂, hπ, hW⟩⟩
+    · have ho₀ := hout _ (π ++ T') rfl ho
+      exact ⟨π ++ T', w, h₀, fun _ h => h,
+        Env.InsideFoldedHidingChain.transport (hch α₀) (fun β h => hIFH β h), ho₀,
+        hU.notVisible_m315B h₀ ho₀ hS⟩
+    · have ho₀ := hout q q rfl ho
+      exact ⟨q, w, h₀, fun _ h => h,
+        Env.InsideFoldedHidingChain.transport (hch α₀)
+          (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h), ho₀,
+        hU.notVisible_m315B h₀ ho₀ hS⟩
+    · have ho₀ := hout q q rfl ho
+      exact ⟨q, w₀, h₀, hcrossKS q ℓ α₀ a τ0 τp w₀ w P₂ hq h₀ hπ hW ⟨hcur q ho₀, trivial⟩,
+        Env.InsideFoldedHidingChain.transport (hch α₀)
+          (fun β h => (hw.insideFoldedHiding_iff q hnb).mpr h), ho₀,
+        hU.notVisible_m315B h₀ ho₀ hS⟩
+  · rcases hback q ℓ α₀ (some a) τ0 τp w hq with ⟨T', rfl, h₀, -⟩ |
+      ⟨-, w₀, h₀, rfl | ⟨P₂, hπ, hW⟩⟩
+    · have ho₀ := hout _ (π ++ T') rfl ho
+      exact ⟨π ++ T', w, h₀, fun _ h => h, ho₀, hU.notVisible_view_m315B h₀ ho₀ hS⟩
+    · have ho₀ := hout q q rfl ho
+      exact ⟨q, w, h₀, fun _ h => h, ho₀, hU.notVisible_view_m315B h₀ ho₀ hS⟩
+    · have ho₀ := hout q q rfl ho
+      exact ⟨q, w₀, h₀, hcrossKS q ℓ α₀ a τ0 τp w₀ w P₂ hq h₀ hπ hW ⟨hcur q ho₀, trivial⟩,
+        ho₀, hU.notVisible_view_m315B h₀ ho₀ hS⟩
 
 /-- **The gated forms and their premises are kept by the pins of policy P** (the KS half of
     `Env.endKS_pinStable_m216A`: the pin keeps the BC view of every borrow crossing it and the
@@ -247,7 +297,10 @@ theorem Env.RFormsGE_m315B.pinStable_m315B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ 
   have hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p =>
     (EnvWrite.anchors_perm_of_anchorList_eq hw hr
       (by simp only [Value.anchorList, Value.folds])).mem_iff
-  have hctx : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr (fun x => by rw [hhid]) hanc
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
+  have hctx : Env.hctx Γ Ω' = Env.hctx Γ Ω := Env.hctx_congr (fun x => by rw [hhid]) hanc hu
   have hs := Value.SameFold.pin_m216A ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c
   have hnew : ∀ ℓ' a₀ a τ0 τp w,
       Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c ≠ .mutBorrow ℓ' a₀ (some a) τ0 τp w :=

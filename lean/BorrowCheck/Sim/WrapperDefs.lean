@@ -33,7 +33,7 @@ def wrapperBCEnv : BC.Env := ⟨[(wrapperVar, .bot (.lit (.int .u32)))]⟩
 
 /-- The LLBCα wrapper environment `x ↦ ⊥(u32)`. -/
 def wrapperLLBCAEnv : LLBCA.Env :=
-  ⟨[.binding (.named wrapperVar) (.bot none (.lit (.int .u32)))]⟩
+  ⟨[.binding (.named wrapperVar) (.bot none (.lit (.int .u32)))], ∅⟩
 
 /-- The LLBC wrapper environment `x ↦ ⊥(u32)`. -/
 def wrapperLLBCEnv : LLBC.Env :=

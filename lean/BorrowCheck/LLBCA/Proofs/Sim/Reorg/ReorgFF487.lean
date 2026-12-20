@@ -210,9 +210,11 @@ theorem Env.FoldedFieldsAtEmpty.substLifetimes_m487A (σ : Lifetime → Lifetime
     (`Env.hctx_substLifetimes_le`). -/
 theorem Env.FoldedFieldsAtEmpty.substLifetimesRule_m487A (σ : Lifetime → Lifetime)
     {Γ : BC.LftCtx} {Ω : Env} [LftSubstCompat σ (Env.hctx Γ Ω)]
+    (hnh : ∀ c ∈ Ω.upConstraints, c.longer ∈ Γ.live → c.longer ∉ Ω.hidden →
+      σ c.longer ∉ (Ω.substLifetimes σ).hidden)
     (h : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) :
     Env.FoldedFieldsAtEmpty D Δ (Γ.substLifetimes σ) [] (Ω.substLifetimes σ) :=
-  h.substLifetimes_m487A σ (Env.hctx_substLifetimes_le σ Γ Ω)
+  h.substLifetimes_m487A σ (Env.hctx_substLifetimes_le σ Γ Ω hnh)
 
 end
 

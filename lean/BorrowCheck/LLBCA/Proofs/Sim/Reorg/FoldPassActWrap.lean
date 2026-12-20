@@ -232,7 +232,8 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     rw [hctxE] at hrows ⊢
     rcases htr with htr | htr
     · exact ⟨fun hfr hex => ⟨fun h' => htr _ ((hrows.1 hfr hex).1 h'),
-        fun h' => htr _ ((hrows.1 hfr hex).2 h')⟩, fun a ha hfr => htr _ (hrows.2 a ha hfr)⟩
+        fun h' => htr _ ((hrows.1 hfr hex).2 h')⟩,
+        fun a ha hαh hfr => htr _ (hrows.2 a ha hαh hfr)⟩
     · have hnf : ∀ hfr : α₀ ∉ Γ.frozen, α₀ ∉ Γ.frozen ∪ (Ω.update p out).hidden.toFinset :=
         fun hfr hm => (Finset.mem_union.mp hm).elim hfr hα₀
       refine ⟨fun hfr hex => ⟨fun h' => htr none (hgate q hC α₀ α none
@@ -241,8 +242,8 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         fun h' => htr (some α₀) (hgate q hC α₀ α (some α₀)
           ⟨hnv, .inl ⟨.inr ⟨hout, hnf hfr⟩, hex, .inr ⟨rfl, h'⟩⟩⟩)
           ((hrows.1 hfr hex).2 h')⟩,
-        fun a ha hfr => htr (some a) (hgate q hC α₀ α (some a)
-          ⟨hnv, .inr (.inl ⟨a, ha, rfl, hout, hα₀, hfr⟩)⟩) (hrows.2 a ha hfr)⟩
+        fun a ha hαh hfr => htr (some a) (hgate q hC α₀ α (some a)
+          ⟨hnv, .inr (.inl ⟨a, ha, rfl, hout, hα₀, hαh, hfr⟩)⟩) (hrows.2 a ha hαh hfr)⟩
   · intro π' ℓ α₀ τ_p_0 τ_p w' hpi hC hout hr hnv hex hh hp hfz _
     obtain ⟨p, q⟩ := π'
     change p = i at hpi
@@ -267,7 +268,7 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         ⟨hnv, .inr (.inr (.inr (.inr (.inl ⟨hex, hout, hh, hp, hfz, .inl ⟨rfl, rfl⟩⟩))))⟩) hform
   · /- round m200B (plan K2): the kill-step rows, at the source's owed class (its last two
        stored disjuncts are the two kill-step conjuncts, `Env.owStored_exact_m187I`) -/
-    intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr hnv hh
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr hnv
     obtain ⟨p, q⟩ := π'
     change p = i at hpi
     subst hpi
@@ -287,7 +288,7 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     have hokH : Env.OuterProtKillFormsH_m281I D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH
     have hH : ∀ a, a ∈ (Ω.update p out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hf.hidden]
-    refine ⟨fun hex hp hfz => ?_, fun hah haf => ?_, fun hex hp hfz ha hne => ?_⟩
+    refine ⟨fun hh hex hp hfz => ?_, fun hh hah haf => ?_, fun ha hp hfz hne => ?_⟩
     · have hform := hok.form_of_keptFrom_m193C (w' := w) hH hf.bindings.anchors_eq hleE hf.curLen
         hex hout hh hp hfz hkept
       rw [hctxE] at hform ⊢
@@ -304,13 +305,12 @@ theorem Env.passRowsActOwedKept_m192B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           ⟨hnv, .inr (.inr (.inr (.inl ⟨a, rfl, rfl, hout, hh, hah, haf⟩)))⟩) hform
     · /- round m287A: P2-K-H's row, at the source's owed class (the sixth stored disjunct) -/
       have hform := hokH.form_of_keptFrom_m287A (w' := w) hH hf.bindings.anchors_eq hleE
-        hf.curLen hex hout hh hp hfz ha hne hkept
+        hf.curLen hout ha hp hfz hne hkept
       rw [hctxE] at hform ⊢
       rcases htr with htr | htr
       · exact htr _ hform
       · exact htr (some a) (hgate q hC α₀ (some a) (some a)
-          ⟨hnv, .inr (.inr (.inr (.inr (.inr ⟨a, rfl, rfl, hex, hout, hh, hp, hfz, ha,
-            hne⟩))))⟩) hform
+          ⟨hnv, .inr (.inr (.inr (.inr (.inr ⟨a, rfl, rfl, hout, ha, hp, hfz, hne⟩))))⟩) hform
 
 /-- **The outer-class rows at the borrows crossed by an activated WRAP in the kept form** (round
     m152A; round m185B: any written node `m`): (K) in every killed context of `Γ^Ω`. Since round
@@ -429,9 +429,102 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.hiddenPinned2
-    exact hsrc.rewrite_m119D hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hh]) (fun p => by rw [ha]) hsp hnvR hrAll hwAll
-      (Value.MbFoldBack_m119D.botWrap_m119D.toLe_m121D.toK_m126D _)
+    refine hsrc.rewriteNV_guard_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hget (fun a => by rw [hh]) (fun p => by rw [ha]) hsp
+      (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvR R') hrAll hwAll
+      (Value.MbFoldBack_m119D.botWrap_m119D.toLe_m121D.toK_m126D _) ?_
+    intro S e T' ℓ α₀ a τ_p_0 τ_p w w' hP₁ hrS hrS' hnvS' hne hah hnp hifhc
+    rcases List.append_eq_append_iff.mp hP₁ with ⟨R, hR, hR'⟩ | ⟨R, hR, hR'⟩
+    · cases R with
+      | nil =>
+          rw [List.append_nil] at hR
+          subst hR
+          cases Read.det hrS hrK
+          simp [Value.actStored] at hs
+      | cons e₁ R₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hR'
+          obtain ⟨rfl, hPR⟩ := hR'
+          subst hR
+          obtain ⟨m, hm, hmR⟩ := hrS.split
+          cases Read.det hm hrK
+          obtain ⟨c₁, hc₁, hR₁⟩ := Read.cons_iff.mp hmR
+          rw [hc] at hc₁
+          cases hc₁
+          obtain ⟨m', hm', hmR'⟩ := hrS'.split
+          cases Read.det hm' hwK.readback
+          obtain ⟨c₁', hc₁', hR₁'⟩ := Read.cons_iff.mp hmR'
+          have hcc' : (u.actSet c').childAt .loan = some c' := by
+            cases u with
+            | activatedResBorrow => simp [Value.actSet, Value.childAt]
+            | activatedResLoan => simp [Value.actSet, Value.childAt]
+            | _ => simp [Value.actStored] at hs
+          rw [hcc'] at hc₁'
+          cases hc₁'
+          obtain ⟨x₀, hx₀, hx₀R⟩ := (hPR ▸ hrc).split
+          cases Read.det hx₀ hR₁
+          obtain ⟨d, hd, -⟩ := Read.cons_iff.mp hx₀R
+          cases e with
+          | deref =>
+              exact hkT R₁ T' ℓ α₀ (some a) τ_p_0 τ_p w w' hPR hR₁ hR₁' trivial (some a)
+                (hsrc ⟨i, Q ++ .loan :: R₁⟩ ℓ α₀ a τ_p_0 τ_p w (.base hl hrS)
+                  (Env.not_visiblePath_belowAct_m152A hget hrK hctK R₁) hne
+                  (.inr ⟨List.mem_toFinset.mpr hah, hnp, hifhc⟩))
+          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd
+    · cases R with
+      | nil =>
+          rw [List.append_nil] at hR
+          subst hR
+          cases Read.det hrS hrK
+          simp [Value.actStored] at hs
+      | cons e₁ R₁ =>
+          subst hR
+          obtain ⟨m, hm, hmR⟩ := hrK.split
+          cases Read.det hm hrS
+          obtain ⟨d, hd, hR₁⟩ := Read.cons_iff.mp hmR
+          cases e₁ with
+          | deref =>
+              simp only [Value.childAt, Option.some.injEq] at hd
+              subst hd
+              have hS_ne : ∀ (e₂ : PathElem) (S₂ : PathElems),
+                  S ≠ (S ++ .deref :: R₁) ++ e₂ :: S₂ := fun e₂ S₂ hEq => by
+                have := congrArg List.length hEq
+                simp only [List.length_append, List.length_cons] at this
+                omega
+              have hnvS : ¬ Ω.VisiblePath ⟨i, S⟩ := fun hv =>
+                hnvS' ((EnvWrite.visiblePath_iff (.base (π := ⟨i, S ++ .deref :: R₁⟩) hl hwK rfl)
+                  ⟨i, S⟩ (fun e₂ S₂ hEq => hS_ne e₂ S₂ (congrArg Path.projs hEq))).mpr hv)
+              have hty := hsrc ⟨i, S⟩ ℓ α₀ a τ_p_0 τ_p w (.base hl hrS) hnvS hne
+                (.inr ⟨List.mem_toFinset.mpr hah, hnp, hifhc⟩)
+              have hw_eq : w'.toBC = w.toBC := by
+                rcases Write.read_cases hwK hrS' with
+                  ⟨-, h⟩ | ⟨S', hS', -⟩ | ⟨S', hQ', hne', old, hold, hwo⟩
+                · cases Read.det h hrS; rfl
+                · exfalso
+                  have := congrArg List.length hS'
+                  simp only [List.length_append, List.length_cons] at this
+                  omega
+                · cases S' with
+                  | nil => exact absurd rfl hne'
+                  | cons e₂ S₂ =>
+                      cases Read.det hold hrS
+                      cases hwo with
+                      | derefMutBorrow hv hp ho hwr =>
+                          cases hv; cases ho
+                          simp only [List.cons.injEq] at hp
+                          obtain ⟨rfl, rfl⟩ := hp
+                          have hS₂ : R₁ = S₂ := by
+                            simp only [List.append_cancel_left_eq, List.cons.injEq] at hQ'
+                            exact hQ'.2
+                          subst hS₂
+                          exact Write.toBC_congr hwr hR₁ (Value.actStored_toBC hs c')
+                      | base hp _ => cases hp
+                      | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
+                      | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
+                      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
+                      | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
+              unfold HasType at hty ⊢
+              rwa [hw_eq]
+          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd
   refine ⟨hr, hf.simInvariantKept hinv (Env.update_rest hget out)
     (fun q => Env.PassCrossedAt (Q ++ .loan :: P) q ∨
       (false = true ∧ ∃ e S, q = (Q ++ .loan :: P) ++ e :: S))
@@ -476,6 +569,7 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.FoldedSpineAlong] at hs)
         (Value.noSubjA_of_m402A rfl)
+        (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
         (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha])))
     /- round m367B: `outer_mb_syn` across the same leaf write -/
     (hmbf := fun _ => by
@@ -489,7 +583,10 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
               simp [Value.FoldedSpineAlong] at hs)
         (fun _ _ _ _ _ _ he => by cases he)
         (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [ha]))
-        (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha]))),
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hh]) (fun p => by rw [ha])))
+    (hpin2V := fun _ => (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+      Env.CurHiddenPinned2V Γ Ω).writeBlocker hew (fun _ => by simp [Value.PinBlocks])
+      (fun _ _ _ _ _ _ he => by cases he) (fun a => by rw [hh]) (fun p => by rw [ha])),
     hto, hh, ha⟩
   obtain ⟨v, hv, hvs⟩ := EnvRead.split hrd
   obtain rfl := EnvRead.det hv hew.read_written

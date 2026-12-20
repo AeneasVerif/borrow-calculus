@@ -207,9 +207,10 @@ theorem Value.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ :
 theorem Env.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Ω : Env) (hw : ∀ q ∈ Ω.bindings, q.2.WeakWellFormed D Δ) :
     Env.Expand s b Ω (Ω.expandFn s b) := by
-  obtain ⟨es⟩ := Ω
+  obtain ⟨es, U⟩ := Ω
   simp only [Env.Expand, Env.expandFn]
   simp only [Env.bindings] at hw
+  refine ⟨?_, trivial⟩
   induction es with
   | nil => exact List.Forall₂.nil
   | cons e es ih =>

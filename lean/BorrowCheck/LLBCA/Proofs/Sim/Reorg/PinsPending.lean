@@ -56,6 +56,8 @@ structure Env.SimInvariantPending (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   anchorsAcyclic : Env.AnchorsAcyclicW Ω
   /-- `frozen_kill_steps`, v2, behind the FKS v2 alias until the flip. -/
   frozenKillSteps2 : Env.FrozenKillSteps2W D Δ Γ 0 Ω
+  /-- `up_wf(Γ, Ω)`. -/
+  upWf : Env.UpWf Γ Ω
 
 /-- `hidden_pinned` leaves no pin pending. -/
 theorem Env.HiddenPinned.pending {Ω : Env} (hp : Ω.HiddenPinned Γ) :
@@ -112,7 +114,7 @@ theorem Env.SimInvariant.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (h : Env.SimInvariant D Δ Γ [] Ω) : Env.SimInvariantPending D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, Env.HiddenPinned.pending h.hiddenPinned,
     h.pinnedLinks, h.frozenKillSteps.1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen,
-    h.anchorsAcyclic, h.frozenKillSteps2⟩
+    h.anchorsAcyclic, h.frozenKillSteps2, h.upWf⟩
 
 /-- `sim_inv` once `hidden_pinned` holds again, with L7.2 supplied on its real body, the kit
     conjuncts `pmb_anchors_hidden`, `phi_fold_exists` (`Env.SimKitB`, `hk`)
@@ -130,7 +132,8 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
     (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω))
-    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω)) :
+    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω))
+    (hpin2V : Env.CurHiddenPinned2V Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
@@ -138,7 +141,7 @@ theorem Env.SimInvariantPending.toSimInvariantB {D : BC.DeclCtx} {Δ : TyVarCtx}
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
     Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms,
     hks.fksViewKillProt, hks.outerProtKillFormsH, ⟨⟩, ⟨⟩,
-    hfva, hou, hnf, hmb, hrb⟩
+    hfva, hou, hnf, hmb, hrb, h.upWf, hpin2V, Env.HeldHiddenPinned2V.nil _ _⟩
 
 /-- `Env.SimInvariantPending.toSimInvariantB` with the stored landing clauses supplied (round
     m98I): the clauses of the frames below the current one (`hlo`, `hplo`) instead of the old kits. -/
@@ -153,14 +156,16 @@ theorem Env.SimInvariantPending.toSimInvariantBO_m98I {D : BC.DeclCtx} {Δ : TyV
     (hou : Env.MembersUnexposed_m210C D Γ (Env.consAnonList [] Ω))
     (hnf : Env.OuterNFSyn_m349I Γ (Env.consAnonList [] Ω))
     (hmb : Env.OuterMbSyn_m353I Γ (Env.consAnonList [] Ω))
-    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω)) :
+    (hrb : Env.RbHiddenEq (Env.consAnonList [] Ω))
+    (hpin2V : Env.CurHiddenPinned2V Γ (Env.consAnonList [] Ω)) :
     Env.SimInvariant D Δ Γ [] Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, hp, h.pinnedLinks,
     Env.frozenKillStepsHeld_zero.mpr h.frozenKillSteps, h.outerRevealedCovered, h.anchorsContained,
     h.varFrozen, Env.HiddenPinned2W.ofReal hp2, h.anchorsAcyclic, h.frozenKillSteps2,
     hk.pmbAnchorsHidden, hk.phiFoldExists, hkh.outerProtForms, h.frozenKillSteps2.toH,
     Env.HeldHiddenWf.nil _, hplo, hlo, hks.outerProtKillForms, hks.fksViewKillProt,
-    hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou, hnf, hmb, hrb⟩
+    hks.outerProtKillFormsH, ⟨⟩, ⟨⟩, hfva, hou, hnf, hmb, hrb, h.upWf, hpin2V,
+    Env.HeldHiddenPinned2V.nil _ _⟩
 
 /-- `hidden_pinned` at the named bindings of the outer frames: a hidden initial lifetime of an outer
     named binding is protected (`Env.prot`). -/
@@ -263,10 +268,10 @@ theorem Env.SimInvariant.outerFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (`Value.ownInitLfts_avoid`), which `hidden_wf` forbids. -/
 theorem Env.HiddenPinnedPending.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
-    (houter : Env.OuterPinned Γ Ω) : Ω.HiddenPinnedPending Γ := by
+    (hup : Env.UpWf Γ Ω) (houter : Env.OuterPinned Γ Ω) : Ω.HiddenPinnedPending Γ := by
   intro π N hr hvis a ha hah hap
   refine Env.hiddenPinnedPending_of_wf_hctx (D := D) (Δ := Δ)
-    (fun hr => ?_) (fun hr => ?_) hhw
+    (fun hr => ?_) (fun hr => ?_) hhw hup
     (fun x v hm => houter x v hm) π N hr hvis a ha hah hap
   · obtain ⟨Α, h⟩ := hwf.toWellFormed.wellFormed_read_hctx hr
     exact ⟨Α, true, h⟩
@@ -288,12 +293,13 @@ structure Env.SimInvariantCore (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   anchorsContained : Env.AnchorsContained Γ Ω
   varFrozen : Env.VarPayloadsFrozen Γ Ω
   anchorsAcyclic : Env.AnchorsAcyclicW Ω
+  upWf : Env.UpWf Γ Ω
 
 /-- The FKS-free part of `sim_inv` with pins pending. -/
 theorem Env.SimInvariantPending.toCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariantPending D Δ Γ Ω) : Env.SimInvariantCore D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinnedPending, h.pinnedLinks,
-    h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic⟩
+    h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic, h.upWf⟩
 
 /-- The FKS-free part of `sim_inv`. -/
 theorem Env.SimInvariant.toCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -305,7 +311,7 @@ theorem Env.SimInvariantCore.toPending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (h : Env.SimInvariantCore D Δ Γ Ω) (h1 : Env.FrozenKillStepsV1 D Δ Γ Ω)
     (h2 : Env.FrozenKillSteps2W D Δ Γ 0 Ω) : Env.SimInvariantPending D Δ Γ Ω :=
   ⟨h.core, h.closedCycles, h.borrowDepAcyclic, h.hiddenWf, h.hiddenPinnedPending, h.pinnedLinks,
-    h1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic, h2⟩
+    h1, h.outerRevealedCovered, h.anchorsContained, h.varFrozen, h.anchorsAcyclic, h2, h.upWf⟩
 
 end BorrowCheck.LLBCA
 

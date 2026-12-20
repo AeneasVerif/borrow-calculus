@@ -1141,33 +1141,37 @@ theorem PathElems.toBCS_eq_append_arlLoan :
     the stored type has no hidden lifetime, `Env.activated_region_visible`; in `Γ^Ω` the upper
     bounds of a hidden lifetime are hidden). -/
 theorem Env.hiddenFree_of_arlBound {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
-    {p : Nat} {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime}
-    {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {c : Value}
+    (hup : Env.UpWf Γ Ω) {p : Nat} {x : String} {root : Value} {Q : PathElems}
+    {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {c : Value}
     (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c)) {Α' : BC.LftSet}
     (hb : BC.LftSet.ArlBound (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       (.mutLoan (BC.LftVar.ofOpt β) τ_f) Α') :
-    ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset := by
-  intro η hη hηh
+    ∀ η, some η ∈ Α' → Env.NotHiddenOrUp Γ Ω η := by
+  intro η hη
+  by_contra hηn
   obtain ⟨δ, hle, hδ⟩ := hb _ hη
   have hdis := Env.activated_region_visible hhw hget hrK hvis
     (τ := .mutLoan (BC.LftVar.ofOpt β) τ_f) (by simp [Value.actStored])
-  rcases Env.hctx_lftLe_hidden_up hhw.2.1 hle η rfl (List.mem_toFinset.mp hηh) with
-    h | ⟨z, hz, hzh, -⟩
-  · subst h
-    rcases hδ with hδ | hδ
-    · exact Env.alphaAt_visible_notHidden hhw hget hvis η hδ hηh
-    · have hm : η ∈ Ω.hidden.toFinset ∩ (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
-        Finset.mem_inter.mpr ⟨hηh, hδ η rfl⟩
-      rw [hdis] at hm
-      exact Finset.notMem_empty η hm
-  · subst hz
-    rcases hδ with hδ | hδ
-    · exact Env.alphaAt_visible_notHidden hhw hget hvis z hδ (List.mem_toFinset.mpr hzh)
+  obtain ⟨z, hz, hzn⟩ := Env.not_notHiddenOrUp_up hhw hup hηn hle
+  subst hz
+  rcases hδ with hδ | hδ
+  · exact hzn (Env.alphaAt_visible_notHidden hhw hup hget hvis z hδ)
+  · have hzl : z ∈ (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes := hδ z rfl
+    refine hzn ⟨fun hzh => ?_, fun cu hcu hcz => ?_⟩
     · have hm : z ∈ Ω.hidden.toFinset ∩ (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes :=
-        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hzh, hδ z rfl⟩
+        Finset.mem_inter.mpr ⟨hzh, hzl⟩
       rw [hdis] at hm
       exact Finset.notMem_empty z hm
+    · have hsub : (BC.Ty.mutLoan (BC.LftVar.ofOpt β) τ_f).lifetimes ⊆
+          (Value.activatedResLoan a τ_p₁ τ_c₁ β τ_f c).toBC.lifetimes := by
+        intro l hl
+        simp only [Value.toBC, BC.Ty.lifetimes, BC.LftVar.monadLift_eq_ofOpt] at hl ⊢
+        rcases Finset.mem_union.mp hl with hβ | hτ
+        · exact Finset.mem_union_left _ (Finset.mem_union_right _ hβ)
+        · exact Finset.mem_union_right _ hτ
+      exact hup.2.1 cu hcu z hcz x root (List.mem_of_getElem? hget)
+        (Read.toBC_lifetimes_subset hrK hvis (hsub hzl))
 
 /-- `Env.arlRegion_dead_of_le` for an image read through the loan types of the stored future
     type (`BC.Ty.ArlPathAt`). -/
@@ -1836,10 +1840,10 @@ theorem Env.arlPath_deadClause {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftC
     (hidden-free: `Env.activated_region_visible`, `BC.Subtype.hctx_of_not_mem`), and closes the
     tie (`HasType.full_of_deadClause`). -/
 theorem Env.arlFull_of_tie_endable_arlPath {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {p : Nat}
-    {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime} {τ_p₁ τ_c₁ : BC.Ty}
-    {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} {R : BC.PathElems} {α : Lifetime}
-    {τ_p : BC.Ty} {w : Value} {b : Option Lifetime} {τ'_p τ'_c img : BC.Ty}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hup : Env.UpWf Γ Ω)
+    {p : Nat} {x : String} {root : Value} {Q : PathElems} {a : Option Lifetime}
+    {τ_p₁ τ_c₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {c : Value} {R : BC.PathElems}
+    {α : Lifetime} {τ_p : BC.Ty} {w : Value} {b : Option Lifetime} {τ'_p τ'_c img : BC.Ty}
     {Α' : BC.LftSet}
     (hget : Ω.bindings[p]? = some (.named x, root)) (hvis : root.VisibleAlong Q)
     (hrK : Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f c))
@@ -1848,7 +1852,7 @@ theorem Env.arlFull_of_tie_endable_arlPath {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (himg : Env.ArlMBImg img b τ'_p τ'_c)
     (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' (.mutBorrow (some α) τ_p w.toBC)
       (.mutBorrow b τ'_p τ'_c))
-    (hfree : ∀ η, some η ∈ Α' → η ∉ Ω.hidden.toFinset)
+    (hfree : ∀ η, some η ∈ Α' → Env.NotHiddenOrUp Γ Ω η)
     (hα : α ∈ Ω.hidden) (hαp : α ∉ Env.prot Γ Ω) (hb : BC.LftDead (Env.hctx Γ Ω) b) :
     HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p ∨
       (BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false (.mutBorrow (some α) τ_p w.toBC) ∧
@@ -1887,6 +1891,6 @@ theorem Env.arlFull_of_tie_endable_arlPath {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   have hcp := Env.arlPath_deadClause hD hbΓ hst himg hXwf hXe
   have hcp' := BC.Subtype.hctx_of_not_mem (Ω := Ω) hD (fun z hz hzc => hX z hz (hcl hzc))
     (fun z hz hzp => hX z hz (hpl hzp)) hcw.toL (hcw.closed _) (hpw.closed _) hcp
-  exact HasType.full_of_deadClause hsub (Env.filterLe_hiddenUnprot_dead hhw hα hαp hfree) hcp'
+  exact HasType.full_of_deadClause hsub (Env.filterLe_hiddenUnprot_dead hhw hup hα hαp hfree) hcp'
 
 end BorrowCheck.LLBCA

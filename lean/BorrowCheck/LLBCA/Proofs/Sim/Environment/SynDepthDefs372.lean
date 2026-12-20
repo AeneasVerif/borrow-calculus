@@ -30,14 +30,16 @@ def Env.MbSynN_m372B (n : Nat) (g : Lifetime → Prop) (E Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
     (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
     n ≤ i → Ω.bindings[i]? = some (.named x, root) →
-    Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → g α₀ →
-    ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P α₀
+    Read root P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    (g α₀ → ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P α₀) ∧
+    (∀ a, α = some a → g a → ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a)
 
-/-- Proof-only (round m372B): **`outer_nf_syn` from the binding position `n` on**, with the gate
-    `g` on the subject's lifetime and the hiding chain read in `E`. -/
-def Env.NfSynN_m372B (n : Nat) (g : Lifetime → Prop) (E Ω : Env) : Prop :=
+/-- Proof-only (round m372B): **`outer_nf_syn` from the binding position `n` on**, with gates
+    `gL` (landing subjects) and `gR` (`RbNeAt_m402A` subjects) and the hiding chain read in `E`. -/
+def Env.NfSynN_m372B (n : Nat) (gL gR : Lifetime → Prop) (E Ω : Env) : Prop :=
   ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime),
-    n ≤ i → Ω.bindings[i]? = some (.named x, root) → root.SubjA_m402A P a → g a →
+    n ≤ i → Ω.bindings[i]? = some (.named x, root) →
+    ((root.LandSubjectAt P a ∧ gL a) ∨ (root.RbNeAt_m402A P a ∧ gR a)) →
     ¬ root.FoldedSpineAlong P ∨ root.InsideFoldedHidingChainAlong E P a
 
 /-- Proof-only (round m372B): **`outer_mb_syn` in the frames from depth `k` on, at the frozen set
@@ -47,10 +49,10 @@ def Env.MbSynK_m372B (F : Finset Lifetime) (k : Nat) (Ω : Env) : Prop :=
   Env.MbSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F ∧ a ∉ Ω.reach F) Ω Ω
 
 /-- Proof-only (round m372B): **`outer_nf_syn` in the frames from depth `k` on, at the frozen set
-    `F`** (gate `a ∉ F`, chains read in `Ω`). At `k = 1` and `F = Γ.frozen` it is the stored clause
-    `Env.OuterNFSyn_m349I Γ Ω`. -/
+    `F`** (gate `a ∉ F` on landing subjects, `a ∉ F ∧ a ∉ Ω.reach F` on reserved borrows, chains
+    read in `Ω`). At `k = 1` and `F = Γ.frozen` it is the stored clause `Env.OuterNFSyn_m349I Γ Ω`. -/
 def Env.NfSynK_m372B (F : Finset Lifetime) (k : Nat) (Ω : Env) : Prop :=
-  Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F) Ω Ω
+  Env.NfSynN_m372B (Call.Env.outOffset k Ω) (fun a => a ∉ F) (fun a => a ∉ F ∧ a ∉ Ω.reach F) Ω Ω
 
 /-- Proof-only (round m372B): **the per-depth carry of the syntactic clauses** from `Ω` to `Ω'`:
     for every frozen set `F ⊆ B` and every depth from `1` on (round m443A: was `2`), `outer_mb_syn`

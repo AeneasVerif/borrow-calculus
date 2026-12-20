@@ -107,6 +107,290 @@ theorem Value.RaiseDR_m385I.rlMb_m570B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC
 def Env.PassRaiseDR_m570B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∃ (Tr : Nat → Lifetime → Prop) (Ω' : Env), Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω'
 
+private theorem write_pin_back_m570B {v v' old nt : Value} {W U : PathElems} {H : Lifetime → Prop}
+    (hrW : Read v W old) (hw : Write v W nt v')
+    (hsub : ∀ {S ℓ α₀ a τ0 τp w}, Read nt S (.mutBorrow ℓ α₀ (some a) τ0 τp w) →
+      nt.PinnableAlong H S →
+      ∃ w₀, Read old S (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) ∧ old.PinnableAlong H S)
+    {ℓ : LoanId} {α₀ a : Lifetime} {τ0 τp : BC.Ty} {w : Value}
+    (hr : Read v' U (.mutBorrow ℓ α₀ (some a) τ0 τp w)) (hpal : v'.PinnableAlong H U) :
+    ∃ w₀, Read v U (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) ∧ v.PinnableAlong H U := by
+  by_cases hU : ∀ S, U ≠ W ++ S
+  · obtain ⟨r, hr₀, hrel⟩ := hw.read_back_nonext hrW hU hr
+    obtain ⟨w₀, hr₀'⟩ : ∃ w₀, Read v U (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) := by
+      rcases hrel with rfl | ⟨T, hWT, hwT, -⟩
+      · exact ⟨w, hr₀⟩
+      · cases T with
+        | nil => exact (hU [] (by simpa using hWT.symm)).elim
+        | cons _ _ =>
+            obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwT
+            exact ⟨w₀, hr₀⟩
+    refine ⟨w₀, hr₀', fun P₁ e₁ P₂ y₁ hP₁ hy hbl => ?_⟩
+    have hQ₁ : ∀ U₁, P₁ ≠ W ++ U₁ := fun U₁ hU₁ =>
+      hU (U₁ ++ e₁ :: P₂) (by rw [hP₁, hU₁, List.append_assoc])
+    obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hw hrW hQ₁ hy
+    refine hpal P₁ e₁ P₂ y' hP₁ hy' ?_
+    rcases hrel' with rfl | ⟨T', hWT, hwT, -⟩
+    · exact hbl
+    · cases T' with
+      | nil => exact (hQ₁ [] (by simpa using hWT.symm)).elim
+      | cons _ _ => exact ((Write.head_cons hwT).1 _).mpr hbl
+  · push Not at hU
+    obtain ⟨S, rfl⟩ := hU
+    obtain ⟨m, hm, hmS⟩ := hr.split
+    cases Read.det hm hw.readback
+    have hpalS := Value.PinnableAlong.suffix_of_read hw.readback hpal
+    obtain ⟨w₀, hr₀, hpal₀⟩ := hsub hmS hpalS
+    refine ⟨w₀, hrW.append hr₀, ?_⟩
+    have hpalW : v.PinnableAlong H W := by
+      intro P₁ e₁ P₂ y₁ hP₁ hy hbl
+      have hQ₁ : ∀ U₁, P₁ ≠ W ++ U₁ := fun U₁ hU₁ => by
+        have := congrArg List.length hP₁
+        rw [hU₁] at this
+        simp only [List.length_append, List.length_cons] at this
+        omega
+      obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hw hrW hQ₁ hy
+      refine hpal P₁ e₁ (P₂ ++ S) y' (by rw [hP₁, List.append_assoc, List.cons_append]) hy' ?_
+      rcases hrel' with rfl | ⟨T', hWT, hwT, -⟩
+      · exact hbl
+      · cases T' with
+        | nil => exact (hQ₁ [] (by simpa using hWT.symm)).elim
+        | cons _ _ => exact ((Write.head_cons hwT).1 _).mpr hbl
+    intro P₁ e₁ P₂ y₁ hP₁ hy hbl
+    rcases List.append_eq_append_iff.mp hP₁ with ⟨R, hR, hR'⟩ | ⟨R, hR, hR'⟩
+    · cases R with
+      | nil =>
+          rw [List.append_nil] at hR
+          subst hR
+          cases Read.det hy hrW
+          exact hpal₀ [] e₁ P₂ old hR' (.base rfl rfl) hbl
+      | cons e₂ R' =>
+          subst hR
+          obtain ⟨m₁, hm₁, hmR⟩ := hy.split
+          cases Read.det hm₁ hrW
+          exact hpal₀ (e₂ :: R') e₁ P₂ y₁ (by simpa [List.cons_append] using hR') hmR hbl
+    · cases R with
+      | nil =>
+          rw [List.append_nil] at hR
+          subst hR
+          cases Read.det hy hrW
+          exact hpal₀ [] e₁ P₂ old (by simpa using hR'.symm) (.base rfl rfl) hbl
+      | cons e₂ R' =>
+          exact hpalW P₁ e₂ R' y₁ hR hy hbl
+
+private theorem raiseDR_pin_back_m570B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {K K' C : Value} {P : PathElems}
+    (hrw : Value.RaiseDR_m385I D Δ Γ Α K K' P C) {H : Lifetime → Prop} :
+    ∀ {U : PathElems} {ℓ : LoanId} {α₀ a : Lifetime} {τ0 τp : BC.Ty} {w : Value},
+      Read K' U (.mutBorrow ℓ α₀ (some a) τ0 τp w) → K'.PinnableAlong H U →
+      ∃ w₀, Read K U (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) ∧ K.PinnableAlong H U := by
+  have hblocker : ∀ {old nt : Value}, nt.PinBlocks H →
+      (∀ ℓ α₀ α τ0 τp w, nt ≠ .mutBorrow ℓ α₀ α τ0 τp w) →
+      ∀ {S ℓ α₀ a τ0 τp w}, Read nt S (.mutBorrow ℓ α₀ (some a) τ0 τp w) →
+      nt.PinnableAlong H S →
+      ∃ w₀, Read old S (.mutBorrow ℓ α₀ (some a) τ0 τp w₀) ∧ old.PinnableAlong H S := by
+    intro old nt hblk hnm S ℓ α₀ a τ0 τp w hrS hpalS
+    cases S with
+    | nil => exact (hnm _ _ _ _ _ _ (Read.det (.base rfl rfl) hrS)).elim
+    | cons e S' => exact (hpalS [] e S' nt rfl (.base rfl rfl) hblk).elim
+  induction hrw with
+  | @leafDR _ _ _ _ _ _ _ _ _ _ _ k hk _ f' _ _ _ _ _ _ _ _ _ hrN hwP _ _ _ _ =>
+      intro U ℓ α₀ a τ0 τp w hr hpal
+      cases U with
+      | nil => cases Read.det (.base rfl rfl) hr
+      | cons e U' =>
+          obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hr
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hd
+              by_cases hj : j = k
+              · subst hj
+                rw [List.getElem?_set_self hk] at hd
+                cases hd
+                have hpal' := Value.PinnableAlong.suffix_of_read
+                  (Read.cons_iff.mpr ⟨f', by simp [Value.childAt, List.getElem?_set_self hk],
+                    .base rfl rfl⟩) hpal
+                obtain ⟨w₀, hr₀, hp₀⟩ := write_pin_back_m570B hrN hwP
+                  (hblocker (by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he))
+                  hdU hpal'
+                refine ⟨w₀, Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hr₀⟩, ?_⟩
+                intro P₁ e₁ P₂ u hP hu hbu
+                cases P₁ with
+                | nil =>
+                    cases hP
+                    cases Read.det (.base rfl rfl) hu
+                    exact hpal [] (.field j) U' _ rfl (.base rfl rfl)
+                      (by simpa [Value.PinBlocks, Value.ownHidden, Value.foldInfo] using hbu)
+                | cons e₂ P₁' =>
+                    simp only [List.cons_append, List.cons.injEq] at hP
+                    obtain ⟨rfl, rfl⟩ := hP
+                    obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                    simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hd'
+                    subst hd'
+                    exact hp₀ P₁' e₁ P₂ u rfl hdP hbu
+              · rw [List.getElem?_set_ne (Ne.symm hj)] at hd
+                refine ⟨w, Read.cons_iff.mpr ⟨d, by simp [Value.childAt, hd], hdU⟩, ?_⟩
+                intro P₁ e₁ P₂ u hP hu hbu
+                cases P₁ with
+                | nil =>
+                    cases hP
+                    cases Read.det (.base rfl rfl) hu
+                    exact hpal [] (.field j) U' _ rfl (.base rfl rfl)
+                      (by simpa [Value.PinBlocks, Value.ownHidden, Value.foldInfo] using hbu)
+                | cons e₂ P₁' =>
+                    simp only [List.cons_append, List.cons.injEq] at hP
+                    obtain ⟨rfl, rfl⟩ := hP
+                    obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                    simp only [Value.childAt, hd, Option.some.injEq] at hd'
+                    subst hd'
+                    exact hpal (.field j :: P₁') e₁ P₂ u rfl
+                      (Read.cons_iff.mpr ⟨d, by
+                        simp [Value.childAt, List.getElem?_set_ne (Ne.symm hj), hd], hdP⟩) hbu
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+  | @step _ _ _ _ _ _ _ _ _ _ _ k hk _ _ _ _ f' _ _ _ _ _ _ hrK₁ _ hwR _ ih =>
+      intro U ℓ α₀ a τ0 τp w hr hpal
+      cases U with
+      | nil => cases Read.det (.base rfl rfl) hr
+      | cons e U' =>
+          obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hr
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hd
+              by_cases hj : j = k
+              · subst hj
+                rw [List.getElem?_set_self hk] at hd
+                cases hd
+                have hpal' := Value.PinnableAlong.suffix_of_read
+                  (Read.cons_iff.mpr ⟨f', by simp [Value.childAt, List.getElem?_set_self hk],
+                    .base rfl rfl⟩) hpal
+                obtain ⟨w₀, hr₀, hp₀⟩ := write_pin_back_m570B hrK₁ hwR ih hdU hpal'
+                refine ⟨w₀, Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk], hr₀⟩, ?_⟩
+                intro P₁ e₁ P₂ u hP hu hbu
+                cases P₁ with
+                | nil =>
+                    cases hP
+                    cases Read.det (.base rfl rfl) hu
+                    exact hpal [] (.field j) U' _ rfl (.base rfl rfl)
+                      (by simpa [Value.PinBlocks, Value.ownHidden, Value.foldInfo] using hbu)
+                | cons e₂ P₁' =>
+                    simp only [List.cons_append, List.cons.injEq] at hP
+                    obtain ⟨rfl, rfl⟩ := hP
+                    obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                    simp only [Value.childAt, List.getElem?_eq_getElem hk, Option.some.injEq] at hd'
+                    subst hd'
+                    exact hp₀ P₁' e₁ P₂ u rfl hdP hbu
+              · rw [List.getElem?_set_ne (Ne.symm hj)] at hd
+                refine ⟨w, Read.cons_iff.mpr ⟨d, by simp [Value.childAt, hd], hdU⟩, ?_⟩
+                intro P₁ e₁ P₂ u hP hu hbu
+                cases P₁ with
+                | nil =>
+                    cases hP
+                    cases Read.det (.base rfl rfl) hu
+                    exact hpal [] (.field j) U' _ rfl (.base rfl rfl)
+                      (by simpa [Value.PinBlocks, Value.ownHidden, Value.foldInfo] using hbu)
+                | cons e₂ P₁' =>
+                    simp only [List.cons_append, List.cons.injEq] at hP
+                    obtain ⟨rfl, rfl⟩ := hP
+                    obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                    simp only [Value.childAt, hd, Option.some.injEq] at hd'
+                    subst hd'
+                    exact hpal (.field j :: P₁') e₁ P₂ u rfl
+                      (Read.cons_iff.mpr ⟨d, by
+                        simp [Value.childAt, List.getElem?_set_ne (Ne.symm hj), hd], hdP⟩) hbu
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+  | arbLeaf _ _ _ _ hrN hwP =>
+      intro U ℓ α₀ a τ0 τp w hr hpal
+      cases U with
+      | nil => cases Read.det (.base rfl rfl) hr
+      | cons e U' =>
+          obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hr
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hd
+              subst hd
+              have hpal' := Value.PinnableAlong.suffix_of_read
+                (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩) hpal
+              obtain ⟨w₀, hr₀, hp₀⟩ := write_pin_back_m570B hrN hwP
+                (hblocker (by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he))
+                hdU hpal'
+              refine ⟨w₀, Read.cons_iff.mpr ⟨_, rfl, hr₀⟩, ?_⟩
+              intro P₁ e₁ P₂ u hP hu hbu
+              cases P₁ with
+              | nil =>
+                  cases hP
+                  cases Read.det (.base rfl rfl) hu
+                  simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbu
+              | cons e₂ P₁' =>
+                  simp only [List.cons_append, List.cons.injEq] at hP
+                  obtain ⟨rfl, rfl⟩ := hP
+                  obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                  simp only [Value.childAt, Option.some.injEq] at hd'
+                  subst hd'
+                  exact hp₀ P₁' e₁ P₂ u rfl hdP hbu
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd
+  | arbStep _ _ _ _ hrK₁ _ hwR _ ih =>
+      intro U ℓ α₀ a τ0 τp w hr hpal
+      cases U with
+      | nil => cases Read.det (.base rfl rfl) hr
+      | cons e U' =>
+          obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hr
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hd
+              subst hd
+              have hpal' := Value.PinnableAlong.suffix_of_read
+                (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩) hpal
+              obtain ⟨w₀, hr₀, hp₀⟩ := write_pin_back_m570B hrK₁ hwR ih hdU hpal'
+              refine ⟨w₀, Read.cons_iff.mpr ⟨_, rfl, hr₀⟩, ?_⟩
+              intro P₁ e₁ P₂ u hP hu hbu
+              cases P₁ with
+              | nil =>
+                  cases hP
+                  cases Read.det (.base rfl rfl) hu
+                  simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbu
+              | cons e₂ P₁' =>
+                  simp only [List.cons_append, List.cons.injEq] at hP
+                  obtain ⟨rfl, rfl⟩ := hP
+                  obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                  simp only [Value.childAt, Option.some.injEq] at hd'
+                  subst hd'
+                  exact hp₀ P₁' e₁ P₂ u rfl hdP hbu
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd
+  | @arbLeafA _ _ _ _ _ _ _ _ _ _ d_leaf _ _ _ _ _ _ hrN hleaf hwP _ _ _ _ =>
+      intro U ℓ α₀ a τ0 τp w hr hpal
+      cases U with
+      | nil => cases Read.det (.base rfl rfl) hr
+      | cons e U' =>
+          obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hr
+          cases e with
+          | loan =>
+              simp only [Value.childAt, Option.some.injEq] at hd
+              subst hd
+              have hpal' := Value.PinnableAlong.suffix_of_read
+                (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩) hpal
+              have hnm : ∀ ℓ α₀ α τ0 τp w, d_leaf ≠ Value.mutBorrow ℓ α₀ α τ0 τp w := by
+                intro ℓ α₀ α τ0 τp w he
+                rcases hleaf with ⟨_, _, rfl, -⟩ | ⟨_, _, _, _, _, _, _, _, _, _, -, rfl⟩
+                · cases he
+                · cases he
+              obtain ⟨w₀, hr₀, hp₀⟩ := write_pin_back_m570B hrN hwP
+                (hblocker (hleaf.pinBlocks H) hnm) hdU hpal'
+              refine ⟨w₀, Read.cons_iff.mpr ⟨_, rfl, hr₀⟩, ?_⟩
+              intro P₁ e₁ P₂ u hP hu hbu
+              cases P₁ with
+              | nil =>
+                  cases hP
+                  cases Read.det (.base rfl rfl) hu
+                  simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hbu
+              | cons e₂ P₁' =>
+                  simp only [List.cons_append, List.cons.injEq] at hP
+                  obtain ⟨rfl, rfl⟩ := hP
+                  obtain ⟨d', hd', hdP⟩ := Read.cons_iff.mp hu
+                  simp only [Value.childAt, Option.some.injEq] at hd'
+                  subst hd'
+                  exact hp₀ P₁' e₁ P₂ u rfl hdP hbu
+          | var | deref | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hd
+
 /-- **RAISE-DR is a step of the pass** (round m570B; m551C's P-RAISE-DR): the anchor's Reorg-Subtype
     (`Value.RaiseDR_m385I.subtype`, congruence to the binding), the retarget facts of a current-frame
     update, F‴ₕ by `Env.PostWalkStepRD_m385I.fvh_m391A`; nothing below the anchor is visible; the
@@ -165,6 +449,50 @@ theorem fold_pass_raiseDR_m570B {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : Lifetim
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeOfSub_m216A hget hrK hwK hhid
+        (fun p => by rw [hancE])
+        fun U ℓ' α₀' b' τ0 τp w hmU hal hcurU hbU => by
+          have hpalU := Value.PinnableAlong.suffix_of_read hwK.readback hal
+          obtain ⟨w₀, hrK₀, hpalK₀⟩ := raiseDR_pin_back_m570B hrw hmU hpalU
+          have hpalQ : root.PinnableAlong (fun η => η = b' ∨ η ∈ Ω.chain b') Q := by
+            intro P₁ e₁ P₂ y₁ hP₁ hy hbl
+            have hQ₁ : ∀ U₁, P₁ ≠ Q ++ U₁ := fun U₁ hU₁ => by
+              have := congrArg List.length hP₁
+              rw [hU₁] at this
+              simp only [List.length_append, List.length_cons] at this
+              omega
+            obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hwK hrK hQ₁ hy
+            refine hal P₁ e₁ (P₂ ++ U) y' (by rw [hP₁, List.append_assoc, List.cons_append]) hy' ?_
+            rcases hrel' with rfl | ⟨T', hWT, hwT, -⟩
+            · exact hbl
+            · cases T' with
+              | nil => exact (hQ₁ [] (by simpa using hWT.symm)).elim
+              | cons _ _ => exact ((Write.head_cons hwT).1 _).mpr hbl
+          have hpalRoot : root.PinnableAlong (fun η => η = b' ∨ η ∈ Ω.chain b') (Q ++ U) := by
+            intro P₁ e₁ P₂ y₁ hP₁ hy hbl
+            rcases List.append_eq_append_iff.mp hP₁ with ⟨R, hR, hR'⟩ | ⟨R, hR, hR'⟩
+            · cases R with
+              | nil =>
+                  rw [List.append_nil] at hR
+                  subst hR
+                  cases Read.det hy hrK
+                  exact hpalK₀ [] e₁ P₂ K hR' (.base rfl rfl) hbl
+              | cons e₂ R' =>
+                  subst hR
+                  obtain ⟨m₁, hm₁, hmR⟩ := hy.split
+                  cases Read.det hm₁ hrK
+                  exact hpalK₀ (e₂ :: R') e₁ P₂ y₁ (by simpa [List.cons_append] using hR') hmR hbl
+            · cases R with
+              | nil =>
+                  rw [List.append_nil] at hR
+                  subst hR
+                  cases Read.det hy hrK
+                  exact hpalK₀ [] e₁ P₂ K (by simpa using hR'.symm) (.base rfl rfl) hbl
+              | cons e₂ R' => exact hpalQ P₁ e₂ R' y₁ hR hy hbl
+          exact (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+            Env.CurHiddenPinned2V Γ₀ Ω) ⟨i, Q ++ U⟩ ℓ' α₀' b' τ0 τp w₀ (.base hl (hrK.append hrK₀))
+            hcurU ⟨x, root, hget, hpalRoot⟩ hbU)
   /- the visible dead pins: nothing below the anchor is visible -/
   have hdvp' := hdvp.write_noVisibleBelow hwE (fun e S hv => by
       obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hv
@@ -175,7 +503,8 @@ theorem fold_pass_raiseDR_m570B {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : Lifetim
   have hout : (Ω.update i out).outFrames = Ω.outFrames := Env.outFrames_update_of_lt Ω i out hcur
   have hfr : Call.Env.FoldPassFramed Ω (Ω.update i out) := by
     refine ⟨fun Γv hv => Env.VarPayloadsFrozen.write_samePayloads (Γ := Γv) hv hrE hwE
-      (fun hm => hQ.var_not_mem hm) (Call.subtype_varPayloads hsubK), ?_⟩
+      (fun hm => hQ.var_not_mem hm) (Call.subtype_varPayloads hsubK), ?_,
+      Env.upConstraints_update Ω i out⟩
     rw [hout]
     exact Call.FrameTransport.refl _
   /- the measure -/

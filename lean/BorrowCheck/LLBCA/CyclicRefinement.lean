@@ -233,15 +233,15 @@ end
 @[rules_ext EqModComp "EqModComp" 30,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EnvEqModComp (D : BC.DeclCtx) : Env → Env → Prop where
-  | empty : ∀ {Ω Ω' : Env},
-      Ω = ⟨[]⟩ → Ω' = ⟨[]⟩ → EnvEqModComp D Ω Ω'
+  | empty : ∀ {Ω Ω' : Env} {U : Finset BC.LftConstraint},
+      Ω = ⟨[], U⟩ → Ω' = ⟨[], U⟩ → EnvEqModComp D Ω Ω'
   | frame : ∀ {Ω Ω' Ω₀ Ω'₀ : Env},
       Ω = Ω₀.pushFrame → EnvEqModComp D Ω₀ Ω'₀ →
       Ω' = Ω'₀.pushFrame → EnvEqModComp D Ω Ω'
   | binding : ∀ {Ω Ω' Ω₀ Ω'₀ : Env} {b : Binder} {v v' : Value},
-      Ω = ⟨EnvElem.binding b v :: Ω₀.elems⟩ →
+      Ω = ⟨EnvElem.binding b v :: Ω₀.elems, Ω₀.upConstraints⟩ →
       EqModComp D v v' → EnvEqModComp D Ω₀ Ω'₀ →
-      Ω' = ⟨EnvElem.binding b v' :: Ω'₀.elems⟩ →
+      Ω' = ⟨EnvElem.binding b v' :: Ω'₀.elems, Ω'₀.upConstraints⟩ →
       EnvEqModComp D Ω Ω'
 
 attribute [docRule "Literal"] EqModComp.lit

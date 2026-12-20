@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementBranches
 public import BorrowCheck.BC.Proofs.EndRename
 public import BorrowCheck.BC.Proofs.EndReopen
+public import BorrowCheck.BC.Proofs.ConservativeExt
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 
 
@@ -295,6 +296,19 @@ theorem DirectReorg.layoutEquivalent
       subst Ω'
       exact ⟨_, .collapseLifetimes hm he hn hf hΓ rfl,
         hr.substLifetimes hD _ (fun p hp => (hwa p hp).toL) (fun p hp => (hw p hp).toL)⟩
+  | eliminateLifetime hfr hα hΓ hcons hΩ =>
+      rename_i α
+      subst Ω'
+      have hα_a : α ∉ Ω_a.lifetimes := by
+        intro hm
+        obtain ⟨p, hp, hαp⟩ := Env.mem_lifetimes_iff.mp hm
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+        obtain ⟨hlen, hget⟩ := List.forall₂_iff_get.mp hr
+        have hrel := (hget i hi (hlen ▸ hi)).2
+        simp only [List.get_eq_getElem] at hrel
+        rw [LLBCA.BC.Ty.LayoutEquivalent.lifetimes_eq hrel] at hαp
+        exact hα (Env.mem_lifetimes_iff.mpr ⟨Ω.bindings[i]'(hlen ▸ hi), List.getElem_mem _, hαp⟩)
+      exact ⟨Ω_a, .eliminateLifetime hfr hα_a hΓ hcons rfl, hr⟩
   | substLifetimes hi hf hΓ hΩ =>
       subst Ω'
       exact ⟨_, .substLifetimes hi hf hΓ rfl,

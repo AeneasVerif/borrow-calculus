@@ -185,8 +185,44 @@ theorem fold_pass_actSlrG_m604A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
     fun Γ' hN => (Value.FFAR.shrWrap_m490B L).mpr (by
       simp only [Value.FFAR] at hN ⊢
       exact hkeep.ffar _ hN)
+  have hnoPin : ∀ (H : Lifetime → Prop) (U : PathElems) (ℓ' : LoanId) (α₀' b' : Lifetime)
+      (τ0 τp : BC.Ty) (w : Value),
+      Read (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)) U
+        (.mutBorrow ℓ' α₀' (some b') τ0 τp w) →
+      ¬ (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)).PinnableAlong
+        H U := by
+    have key : ∀ (Ls : List (LoanId × Option Lifetime)) (H : Lifetime → Prop) (U : PathElems)
+        (ℓ' : LoanId) (α₀' b' : Lifetime) (τ0 τp : BC.Ty) (w : Value),
+        Read (Value.shrWrap_m117C Ls (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)) U
+          (.mutBorrow ℓ' α₀' (some b') τ0 τp w) →
+        ¬ (Value.shrWrap_m117C Ls (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)).PinnableAlong
+          H U := by
+      intro Ls
+      induction Ls with
+      | nil =>
+          intro H U ℓ' α₀' b' τ0 τp w hrU hpal
+          cases U with
+          | nil => cases Read.det (.base rfl rfl) hrU
+          | cons e U' =>
+              exact hpal [] e U' (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l) rfl
+                (.base rfl rfl) (by simp [Value.PinBlocks])
+      | cons p L' ih =>
+          intro H U ℓ' α₀' b' τ0 τp w hrU hpal
+          cases U with
+          | nil => cases Read.det (.base rfl rfl) hrU
+          | cons e U' =>
+              obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hrU
+              cases e with
+              | loan =>
+                  simp only [Value.shrWrap_m117C, Value.childAt, Option.some.injEq] at hd
+                  subst hd
+                  exact ih H U' ℓ' α₀' b' τ0 τp w hdU (Value.PinnableAlong.suffix_of_read
+                    (Read.cons_iff.mpr ⟨_, rfl, .base rfl rfl⟩) hpal)
+              | var | deref | cycle | bot | field _ | ifThenElse =>
+                  simp [Value.shrWrap_m117C, Value.childAt] at hd
+    exact key L
   generalize Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l) = n'
-    at hleaf hwwf hwal hXw hkeptN hancN hrider hrlN hffN
+    at hleaf hwwf hwal hXw hkeptN hancN hrider hrlN hffN hnoPin
   /- the writes -/
   obtain ⟨c', hwP⟩ := read_write_exists hrc n'
   obtain ⟨out, hwK⟩ := read_write_exists hrK (u.actSet c')
@@ -266,13 +302,21 @@ theorem fold_pass_actSlrG_m604A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
       simpa only [Env.consAnonList_nil] using hI.fksViewHidUnprot
     have hp2 : Env.HiddenPinned2 Γ₀ Ω := by
       simpa only [Env.consAnonList_nil] using hI.hiddenPinned2
-    exact hsrc.rewriteNV_m375B hp2 (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem)) hget
-      (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
+    have hp2V : Env.CurHiddenPinned2V Γ₀ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V
+    exact hsrc.rewriteNV_m375B hp2 hp2V (Value.WellFormed.cons_hidden hD (hwf.bindingsWf _ hmem))
+      hcur hget (fun a => by rw [hhid]) (fun p => by rw [hancE]) hsp
       (fun R' _ _ _ _ _ _ _ => Value.not_visibleAlong_ext_m77B hrAll hnvAll R') hrAll hwAll
       hrider
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
+      (hpin2V := (by simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V :
+        Env.CurHiddenPinned2V Γ₀ Ω).writeOfSub_m216A hget hrAll hwAll hhid
+        (fun p => by rw [hancE])
+        fun U ℓ' α₀' b' τ0 τp w hmU hal _ _ =>
+          absurd (Value.PinnableAlong.suffix_of_read hwAll.readback hal)
+            (hnoPin _ U ℓ' α₀' b' τ0 τp w hmU))
   /- the visible dead pins: nothing below the activated node is visible -/
   have hewQ : EnvWrite Ω ⟨i, Q⟩ (u.actSet c') (Ω.update i out) := .base hl hwK rfl
   have hdvp' := hdvp.write_noVisibleBelow hewQ (fun e S hv => by

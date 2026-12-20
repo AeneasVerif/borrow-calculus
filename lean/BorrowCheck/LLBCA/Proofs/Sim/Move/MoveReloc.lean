@@ -739,6 +739,39 @@ theorem Relocated.append {i : Nat} {Pi : PathElems}
       rw [hprojs]
       simp [List.append_assoc], rfl⟩
 
+theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
+    {σ σ' ρ : Path}
+    (h : Relocated i Pi σ ρ) (h' : Relocated i Pi σ' ρ) :
+    σ = σ' := by
+  rcases h with hs | ⟨hi, Q, hP, hρ⟩
+  · rcases h' with hs' | ⟨_, Q', _, hρ'⟩
+    · have heq : (⟨σ.pos + 1, σ.projs⟩ : Path) =
+          ⟨σ'.pos + 1, σ'.projs⟩ := hs.symm.trans hs'
+      obtain ⟨p, P⟩ := σ
+      obtain ⟨p', P'⟩ := σ'
+      injection heq with hpos hprojs
+      have hp : p = p' := Nat.succ.inj (by simpa using hpos)
+      subst p'
+      congr
+    · have heq : (⟨σ.pos + 1, σ.projs⟩ : Path) = ⟨0, Q'⟩ :=
+        hs.symm.trans hρ'
+      have hpos := congrArg Path.pos heq
+      simp at hpos
+  · rcases h' with hs' | ⟨hi', Q', hP', hρ'⟩
+    · have heq : (⟨0, Q⟩ : Path) = ⟨σ'.pos + 1, σ'.projs⟩ :=
+        hρ.symm.trans hs'
+      have hpos := congrArg Path.pos heq
+      simp at hpos
+    · have heq : (⟨0, Q⟩ : Path) = ⟨0, Q'⟩ := hρ.symm.trans hρ'
+      injection heq with _ hQ
+      obtain ⟨p, P⟩ := σ
+      obtain ⟨p', P'⟩ := σ'
+      simp only at hi hi' hP hP'
+      have hp : p = p' := hi.trans hi'.symm
+      subst p'
+      congr
+      rw [hP, hP', hQ]
+
 private theorem reloc_disj {i : Nat} {Pi : PathElems}
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : Relocated i Pi source₀ target₀)

@@ -175,8 +175,13 @@ theorem Env.FoldDeadRightAt.of_deadRightAlongFF_m500A {D : BC.DeclCtx} {Δ : TyV
 theorem Env.FoldPassStep.ff_m500A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {A : Lifetime → Prop} {Ω Ω' : Env} (hs : Env.FoldPassStep D Δ Γ₀ A Ω Ω')
     (hd : Env.StepFF_m490B D Δ Γ₀ Ω Ω') (hff : Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω) :
-    Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω' :=
-  hd.ff hff (Env.hctx_congr (fun a => by rw [hs.2.2.2.2.1]) hs.2.2.2.2.2.1)
+    Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω' := by
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    rcases hd with ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ |
+      ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl⟩
+    · rfl
+    · rfl
+  exact hd.ff hff (Env.hctx_congr (fun a => by rw [hs.2.2.2.2.1]) hs.2.2.2.2.2.1 hu)
 
 end BorrowCheck.LLBCA
 

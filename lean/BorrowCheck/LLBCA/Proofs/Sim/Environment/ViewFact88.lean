@@ -60,9 +60,10 @@ theorem Env.lftLe_hidden_cases_m88B {Γ : BC.LftCtx} {Ω : Env} {h : Lifetime}
   · exact .inl heq
   · exact .inr (.inl hd)
   · obtain rfl : h = β' := Option.some.inj hβ
-    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, hs⟩
+    rcases Env.mem_hctx_constraints.mp hc with hc | ⟨ha, hs⟩ | ⟨_, _, hlg, _⟩
     · exact absurd (Γ.liveValid _ hc).2 hnl
     · exact .inr (.inr ⟨ζ, ha, hs, hle'⟩)
+    · exact absurd hlg hnl
 
 /-- **The view of a mutable borrow is below its initial lifetime in `Γ^Ω`**, at every position
     of a well-formed environment (the first conjunct of `Value.WellFormed` at a mutable

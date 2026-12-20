@@ -1,9 +1,10 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Pop
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.FrozenKeeps
 
 @[expose] public section
 
@@ -121,6 +122,56 @@ theorem Env.WeakWellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     Ω.WeakWellFormed D Δ (Γ.kill Alpha) :=
   ⟨h.declsWf, h.tyVarsWf.killSet hg, h.bindingsWf, h.loanUnique, h.borrowUnique,
     h.mlToMb, h.mbToMl, h.cmlToCmb, h.cmbToCml, h.rlRbCompat, h.crlCrbCompat⟩
+
+theorem TyVarCtx.WellFormed.of_keepsFrozen {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} (hk : Call.KeepsFrozen Γ Γ') (hfr : Γ'.frozen = Γ.frozen)
+    (h : TyVarCtx.WellFormed D Δ Γ) : TyVarCtx.WellFormed D Δ Γ' := by
+  have hctx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
+    constructor
+    · intro c hc
+      obtain ⟨hs, hl, he⟩ := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+      exact BC.LftLe.assum (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+        ⟨hk.1 _ hs, hk.1 _ hl, hk.2 _ _ hs hl he⟩)
+    · intro α hn
+      exact BC.LftDead.dead rfl
+        (by simpa only [BC.LftLive, BC.LftCtx.frozenOnly, hfr] using hn)
+  apply h.withLifetimes
+  · intro name τ ht
+    exact BC.Ty.AllFrozen.mono (by rw [hfr]) (h.frozen ht)
+  · intro name hc
+    obtain ⟨τ, ht, hf⟩ := h.forget hc
+    exact ⟨τ, ht, hf.mono hctx⟩
+
+theorem extendUp_frozen_subset (Γ : BC.LftCtx) (γs : List Lifetime)
+    (U : Finset BC.LftConstraint) : (extendUp Γ γs U).frozen ⊆ Γ.frozen := by
+  classical
+  unfold extendUp
+  rw [BC.LftCtx.extend_eq_killSet]
+  intro x hx
+  exact (Finset.mem_filter.mp hx).1
+
+theorem extendConstraints_frozen_subset (Γ : BC.LftCtx) (C : Finset BC.LftConstraint) :
+    (Γ.extendConstraints C).frozen ⊆ Γ.frozen := by
+  classical
+  unfold BC.LftCtx.extendConstraints
+  rw [BC.LftCtx.extend_eq_killSet]
+  intro x hx
+  exact (Finset.mem_filter.mp hx).1
+
+theorem kill_frozen_subset (Γ : BC.LftCtx) (A : Finset Lifetime) :
+    (Γ.kill A).frozen ⊆ Γ.frozen := by
+  classical
+  intro x hx
+  exact (Finset.mem_filter.mp hx).1
+
+theorem Env.WeakWellFormed.withUp {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (h : Ω.WeakWellFormed D Δ Γ) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).WeakWellFormed D Δ Γ :=
+  h.same_lookups (fun _ => rfl)
+
+theorem Env.ClosedCycles.withUp {Ω : Env} (h : Ω.ClosedCycles) (U : Finset BC.LftConstraint) :
+    (Ω.withUp U).ClosedCycles :=
+  h.same_lookups (fun _ => rfl)
 
 end BorrowCheck.LLBCA
 

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Translation.Representation
 public import BorrowCheck.LLBC.Proofs.Sim.Weak.Relocation
+public import BorrowCheck.LLBCA.Proofs.ExpandTyping
 import all BorrowCheck.LLBCA.Proofs.RawRepresentation
 
 @[expose] public section
@@ -232,14 +233,14 @@ theorem envToLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {Ω_l : LLBC.Env}
       exact .empty rfl hl
   | frame he hl h ih =>
       subst he
-      apply EnvToLLBC.frame rfl hl
+      apply EnvToLLBC.frame (Ω'_r := Env.expandFn s b _) rfl hl
       apply ih
       intro p hp
       exact hw p hp
   | binding he hl hv h ih =>
       subst he
       rename_i binder v w
-      apply EnvToLLBC.binding rfl hl
+      apply EnvToLLBC.binding (Ω'_r := Env.expandFn s b _) rfl hl
       · apply toLLBC hD ?_ hv s b
         exact hw (binder, v) (by simp [Env.bindings])
       · apply ih

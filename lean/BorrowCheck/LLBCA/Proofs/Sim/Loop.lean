@@ -35,7 +35,9 @@ theorem Env.exists_loop_entry_source
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hle : Γ.Le Γ_f)
     (hsub : BC.Env.Subtype D Δ.toBC Γ Ω.toBC Ω_f)
-    (hall : BC.Env.ValidLifetimes Γ_f Ω_f) :
+    (hall : BC.Env.ValidLifetimes Γ_f Ω_f)
+    (hup_r' : ∀ c ∈ Ω.upConstraints, ∀ β, BC.LftLe Γ (some c.longer) (some β) →
+      ∀ x τ, (x, τ) ∈ Ω_f.bindings → β ∉ τ.lifetimes) :
     ∃ Ω₁,
       EnvSubtype D Δ Γ Ω Ω₁ ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧
@@ -47,7 +49,7 @@ theorem Env.exists_loop_entry_source
       (fun α hα => by simpa only [BC.LftLive, hlive] using hα) (hall p τ hp)
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨Ω₁, hbindings, hstep, hinv₁, hto⟩ :=
-    Env.exists_retargeted_subtype hinv hsub hallSource hD
+    Env.exists_retargeted_subtype hinv hsub hallSource hD hup_r'
   exact ⟨Ω₁, hstep, hinv₁, hto⟩
 
 /-- Lifting a non-continuing body outcome preserves its exact simulation
@@ -66,30 +68,30 @@ theorem Outcome.Sim.lift
       subst o'
       trivial
   | state r Γ Ω =>
-      obtain ⟨hinv, σ, hσ, hmem⟩ := h
+      obtain ⟨hinv, Γ_bc, σ, hcons, hfrz, hiso, hval, hσ, hmem⟩ := h
       cases r with
       | unit => cases hlift
       | «return» =>
           simp only [Outcome.lift, Option.some.injEq] at hlift
           subst o'
-          exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+          exact ⟨hinv, Γ_bc, σ, hcons, hfrz, hiso, hval, hσ, _, hmem, rfl⟩
       | «break» n =>
           cases n with
           | zero =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+              exact ⟨hinv, Γ_bc, σ, hcons, hfrz, hiso, hval, hσ, _, hmem, rfl⟩
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+              exact ⟨hinv, Γ_bc, σ, hcons, hfrz, hiso, hval, hσ, _, hmem, rfl⟩
       | «continue» n =>
           cases n with
           | zero => cases hlift
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, σ, hσ, _, hmem, rfl⟩
+              exact ⟨hinv, Γ_bc, σ, hcons, hfrz, hiso, hval, hσ, _, hmem, rfl⟩
 
 end BorrowCheck.LLBCA
 

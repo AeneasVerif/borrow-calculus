@@ -218,21 +218,25 @@ theorem BC.LftSet.filterLe_dead_m540 {Γ : BC.LftCtx} {a : Option Lifetime}
 def Env.Shielded_m536C (Ω : Env) (α₀ η : Lifetime) : Prop :=
   (∀ ζ, (ζ, η) ∉ Ω.anchors) ∧ η ≠ α₀ ∧ η ∉ Env.chain Ω α₀
 
-/-- Every hidden member of `Α` is shielded. -/
-def BC.LftSet.Good_m536C (Ω : Env) (α₀ : Lifetime) (Α : BC.LftSet) : Prop :=
-  ∀ β, some β ∈ Α → β ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ β
+/-- `x` is *good* for `α₀` in `G`: if hidden it is shielded for `α₀`, and if non-hidden it lies
+    above no upward hidden constraint target. -/
+def Env.LftGood_m536C (G : BC.LftCtx) (Ω : Env) (α₀ x : Lifetime) : Prop :=
+  (x ∈ Ω.hidden → Env.Shielded_m536C Ω α₀ x) ∧
+  (x ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe G (some c.longer) (some x))
+
+/-- Every member of `Α` is good for `α₀` in `G`. -/
+def BC.LftSet.Good_m536C (G : BC.LftCtx) (Ω : Env) (α₀ : Lifetime) (Α : BC.LftSet) : Prop :=
+  ∀ β, some β ∈ Α → Env.LftGood_m536C G Ω α₀ β
 
 /-- Below a shielded hidden `β` (no anchor pair into `β`), a hidden `γ ≤ β` is `β` itself. -/
 theorem Env.eq_of_le_noIn_m536C {Γ : BC.LftCtx} {Ω : Env}
-    (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {γ β : Lifetime} (hγ : γ ∈ Ω.hidden)
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {γ β : Lifetime}
+    (hγ : γ ∈ Ω.hidden) (hβ : β ∈ Ω.hidden)
     (hle : BC.LftLe (Env.hctx Γ Ω) (some γ) (some β)) (hno : ∀ ζ, (ζ, β) ∉ Ω.anchors) :
     γ = β := by
-  rcases Env.hctx_lftLe_hidden_anchor_g19 hhw hle γ rfl hγ with h | ⟨η', h, ht⟩
-  · exact (Option.some_injective _ h).symm
-  · cases h
-    cases ht with
-    | single hs => exact absurd hs.1 (hno γ)
-    | tail _ hs => exact absurd hs.1 (hno _)
+  by_contra hne
+  obtain ⟨ζ, hs⟩ := Env.hctx_lftLe_hidden_anchored hnl hup hγ hle hβ (Ne.symm hne)
+  exact hno ζ hs.1
 
 /-- An anchor-pair chain from a hidden lifetime is a hidden anchor chain (every source is hidden). -/
 theorem Env.chainStep_of_anchorStep_m536C {Ω : Env} {γ η : Lifetime} (hγ : γ ∈ Ω.hidden)
@@ -241,32 +245,65 @@ theorem Env.chainStep_of_anchorStep_m536C {Ω : Env} {γ η : Lifetime} (hγ : �
   | single h => exact .single ⟨h.1, hγ⟩
   | tail h₁ h₂ ih => exact .tail ih ⟨h₂.1, Env.AnchorStep.transGen_hidden_g19 h₁⟩
 
-/-- `filterLe` keeps `Good` (a hidden member it adds is below a hidden member, hence equal to it). -/
+/-- `filterLe` keeps `Good`. -/
 theorem BC.LftSet.filterLe_good_m536C {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {α₀ : Lifetime}
-    (c : Option Lifetime) {Α : BC.LftSet} (h : BC.LftSet.Good_m536C Ω α₀ Α) :
-    BC.LftSet.Good_m536C Ω α₀ (BC.LftSet.filterLe (Env.hctx Γ Ω) c Α) := by
-  intro β hβ hβh
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {α₀ : Lifetime}
+    (c : Option Lifetime) {Α : BC.LftSet} (h : BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α) :
+    BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ (BC.LftSet.filterLe (Env.hctx Γ Ω) c Α) := by
+  intro β hβ
   unfold BC.LftSet.filterLe at hβ
   split at hβ
   · simp at hβ
   · simp only [Finset.mem_image, Finset.mem_filter, Option.some.injEq] at hβ
     obtain ⟨γ, ⟨-, -, b, hb, hγb⟩, rfl⟩ := hβ
-    obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hnl hγb γ rfl hβh
-    have hbh : b ∈ Ω.hidden := (Option.some_injective _ hy) ▸ hyh
-    have hsh := h b hb hbh
-    have := Env.eq_of_le_noIn_m536C hhw hβh hγb hsh.1
-    subst this
-    exact hsh
+    refine ⟨fun hγh => ?_, fun hγnh cu hcu hcuγ => ?_⟩
+    · rcases Env.hctx_lftLe_hidden hnl hup hγb γ rfl hγh with ⟨y, hy, hyh⟩ | ⟨cu, hcu, y, hy, hcy⟩
+      · cases hy
+        have hsh := (h b hb).1 hyh
+        have := Env.eq_of_le_noIn_m536C hnl hup hγh hyh hγb hsh.1
+        subst this
+        exact hsh
+      · cases hy
+        have hyn : b ∉ Ω.hidden := fun hyh => hnl b hyh (hcy.live (hup.1 cu hcu).2)
+        exact absurd (Env.lftLe_hctx_of_live hcy cu.longer rfl (hup.1 cu hcu).2)
+          ((h b hb).2 hyn cu hcu)
+    · have hcub : BC.LftLe (Env.hctx Γ Ω) (some cu.longer) (some b) := hcuγ.trans hγb
+      by_cases hyh : b ∈ Ω.hidden
+      · have hsh := (h b hb).1 hyh
+        have hno_in : ∀ a, (⟨a, b⟩ : BC.LftConstraint) ∉ (Env.hctx Γ Ω).constraints := by
+          intro a hc
+          rcases Env.mem_hctx_constraints.mp hc with hc | ⟨hpa, -⟩ | ⟨-, -, hll, -⟩
+          · exact hnl b hyh (Γ.liveValid _ hc).2
+          · exact hsh.1 a hpa
+          · exact hnl b hyh hll
+        have hstep : ∀ {u w : Option Lifetime}, BC.LftLe (Env.hctx Γ Ω) u w →
+            w = some b → ¬ BC.LftDead (Env.hctx Γ Ω) u → u = some b := by
+          intro u w hle
+          induction hle with
+          | refl heq => intro hw _; exact heq.trans hw
+          | @assum a d hc =>
+              intro hw _
+              cases hw
+              exact absurd hc (hno_in a)
+          | @trans u m w h₁ h₂ ih₁ ih₂ =>
+              intro hw hnd
+              have hm : ¬ BC.LftDead (Env.hctx Γ Ω) m := fun hd => hnd (BC.LftDead.leDead hd h₁)
+              exact ih₁ (ih₂ hw hm) hnd
+          | deadLe hd => intro _ hnd; exact absurd hd hnd
+        have heq := Option.some.inj (hstep hcub rfl
+          (fun hd => BC.LftDead.not_live hd (Finset.mem_union_left _ (hup.1 cu hcu).2)))
+        exact hnl b hyh (heq ▸ (hup.1 cu hcu).2)
+      · exact (h b hb).2 hyh cu hcu hcub
 
 /-- `alphaS` keeps `Good`. -/
 theorem BC.Ty.alphaS_good_m536C {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) {α₀ : Lifetime}
-    (Α : BC.LftSet) (σ : BC.Ty) (Q : BC.PathElems) (h : BC.LftSet.Good_m536C Ω α₀ Α) :
-    BC.LftSet.Good_m536C Ω α₀ (BC.Ty.alphaS (Env.hctx Γ Ω) Α σ Q) := by
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) {α₀ : Lifetime}
+    (Α : BC.LftSet) (σ : BC.Ty) (Q : BC.PathElems)
+    (h : BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α) :
+    BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ (BC.Ty.alphaS (Env.hctx Γ Ω) Α σ Q) := by
   fun_induction BC.Ty.alphaS (Env.hctx Γ Ω) Α σ Q with
   | case1 Α τ P ih => exact ih h
-  | case2 Α a _ τ_c P ih => exact ih (BC.LftSet.filterLe_good_m536C hnl hhw _ h)
+  | case2 Α a _ τ_c P ih => exact ih (BC.LftSet.filterLe_good_m536C hnl hup _ h)
   | case3 Α τs i P τ _ ih => exact ih h
   | case4 => exact h
   | case5 Α _ _ _ υs k P υ _ ih => exact ih h
@@ -274,12 +311,13 @@ theorem BC.Ty.alphaS_good_m536C {Γ : BC.LftCtx} {Ω : Env}
   | case7 => exact h
 
 /-- **SHIELD**: the view filter of a mutable borrow `MB(ℓ, α₀, a, …)` with `a ≤ α₀`, `α₀` hidden and
-    unprotected, is EMPTY at any index whose hidden members are shielded for `α₀`. -/
+    unprotected, is EMPTY at any index whose members are good for `α₀`. -/
 theorem BC.LftSet.filterLe_shield_m536C {Γ : BC.LftCtx} {Ω : Env}
     (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅)
+    (hup : Env.UpWf Γ Ω)
     {α₀ : Lifetime} (hα₀ : α₀ ∈ Ω.hidden) (hap : α₀ ∉ Env.prot Γ Ω) {a : Option Lifetime}
     (hle : BC.LftLe (Env.hctx Γ Ω) a (some α₀)) {Α : BC.LftSet}
-    (h : BC.LftSet.Good_m536C Ω α₀ Α) :
+    (h : BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ Α) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) a Α = ∅ := by
   by_cases hd : BC.LftDead (Env.hctx Γ Ω) a
   · exact BC.LftSet.filterLe_dead_m540 hd Α
@@ -296,30 +334,31 @@ theorem BC.LftSet.filterLe_shield_m536C {Γ : BC.LftCtx} {Ω : Env}
     have hγα : BC.LftLe (Env.hctx Γ Ω) (some γ) (some α₀) := .trans hγa hle
     obtain ⟨g, hg, hgh, -⟩ := Env.lftLe_unprot_m99B hnl hγα rfl hα₀ hap hγd
     have hγh : γ ∈ Ω.hidden := (Option.some_injective _ hg) ▸ hgh
-    obtain ⟨y, hy, hyh⟩ := Env.hctx_lftLe_hidden hnl hγb γ rfl hγh
-    have hbh : b ∈ Ω.hidden := (Option.some_injective _ hy) ▸ hyh
-    have hsh := h b hb hbh
-    have := Env.eq_of_le_noIn_m536C hhw hγh hγb hsh.1
-    subst this
-    rcases Env.hctx_lftLe_hidden_anchor_g19 hhw hγα γ rfl hγh with he | ⟨η', he, ht⟩
-    · exact hsh.2.1 (Option.some_injective _ he).symm
-    · have he' : η' = α₀ := (Option.some_injective _ he).symm
-      subst he'
-      exact hsh.2.2 (Env.mem_chain.mpr (Env.chainStep_of_anchorStep_m536C hγh ht))
+    rcases Env.hctx_lftLe_hidden hnl hup hγb γ rfl hγh with ⟨y, hy, hyh⟩ | ⟨cu, hcu, y, hy, hcy⟩
+    · cases hy
+      have hsh := (h b hb).1 hyh
+      have := Env.eq_of_le_noIn_m536C hnl hup hγh hyh hγb hsh.1
+      subst this
+      rcases Env.hctx_lftLe_hidden_chain hhw hγα hγh hα₀ hap with rfl | hch
+      · exact hsh.2.1 rfl
+      · exact hsh.2.2 hch
+    · cases hy
+      have hyn : b ∉ Ω.hidden := fun hyh => hnl b hyh (hcy.live (hup.1 cu hcu).2)
+      exact (h b hb).2 hyn cu hcu (Env.lftLe_hctx_of_live hcy cu.longer rfl (hup.1 cu hcu).2)
 
 theorem Value.alphaAt_good_m536C {Γ : BC.LftCtx} {Ω : Env}
-    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hhw : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅) (κ₀ : Lifetime) :
+    (hnl : ∀ x ∈ Ω.hidden, x ∉ Γ.live) (hup : Env.UpWf Γ Ω) (κ₀ : Lifetime) :
     ∀ (Q : PathElems) (v : Value) (Α : BC.LftSet), v.FoldedSpineAlong Q →
-      BC.LftSet.Good_m536C Ω κ₀ Α →
+      BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω κ₀ Α →
       (∀ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ →
-        Read v Q₁ (.shrLoan true ℓ (some η) u) → η ∈ Ω.hidden → Env.Shielded_m536C Ω κ₀ η) →
-      BC.LftSet.Good_m536C Ω κ₀ (Value.alphaAt (Env.hctx Γ Ω) Α v Q)
+        Read v Q₁ (.shrLoan true ℓ (some η) u) → Env.LftGood_m536C (Env.hctx Γ Ω) Ω κ₀ η) →
+      BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω κ₀ (Value.alphaAt (Env.hctx Γ Ω) Α v Q)
   | [], _, _, _, hΑ, _ => by simpa only [Value.alphaAt] using hΑ
   | e :: Q, v, Α, hs, hΑ, hsl => by
       /- the path below a child `c` of `v` (read by `e`) inherits the shared-loan premise -/
       have hdown : ∀ c, v.childAt e = some c →
           ∀ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ →
-            Read c Q₁ (.shrLoan true ℓ (some η) u) → η ∈ Ω.hidden → Env.Shielded_m536C Ω κ₀ η :=
+            Read c Q₁ (.shrLoan true ℓ (some η) u) → Env.LftGood_m536C (Env.hctx Γ Ω) Ω κ₀ η :=
         fun c hc Q₁ Q₂ ℓ η u he hr =>
           hsl (e :: Q₁) Q₂ ℓ η u (by rw [he]; rfl) (Read.cons_iff.mpr ⟨c, hc, hr⟩)
       cases v with
@@ -327,49 +366,49 @@ theorem Value.alphaAt_good_m536C {Γ : BC.LftCtx} {Ω : Env}
           cases e with
           | deref =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q d Α hs hΑ (hdown d rfl)
           | var | loan | cycle | bot | field | ifThenElse => exact (show False from hs).elim
       | mutBorrow ℓ α₀ α τ_p_0 τ_p d =>
           cases e with
           | deref =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d _ hs
-                (BC.LftSet.filterLe_good_m536C hnl hhw _ hΑ) (hdown d rfl)
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q d _ hs
+                (BC.LftSet.filterLe_good_m536C hnl hup _ hΑ) (hdown d rfl)
           | var | loan | cycle | bot | field | ifThenElse => exact (show False from hs).elim
       | tuple vs =>
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | adt T n cons αs τs vs ηs ζ φ =>
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | fakeMutLoan a d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | shrLoan vis ℓ a d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              refine Value.alphaAt_good_m536C hnl hhw κ₀ Q d _ hs ?_ (hdown d rfl)
+              refine Value.alphaAt_good_m536C hnl hup κ₀ Q d _ hs ?_ (hdown d rfl)
               cases vis with
               | false => simpa only [Bool.false_eq_true, if_false] using hΑ
               | true =>
                   simp only [if_true]
-                  intro β hβ hβh
+                  intro β hβ
                   rcases Finset.mem_insert.mp hβ with hβ | hβ
                   · subst hβ
-                    exact hsl [] Q ℓ β d rfl (.base rfl rfl) hβh
-                  · exact hΑ β hβ hβh
+                    exact hsl [] Q ℓ β d rfl (.base rfl rfl)
+                  · exact hΑ β hβ
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | resLoan res ℓ α₀ α τ_p d l₁ l₂ l₃ l₄ l₅ =>
           cases e with
@@ -377,34 +416,34 @@ theorem Value.alphaAt_good_m536C {Γ : BC.LftCtx} {Ω : Env}
               cases res with
               | true =>
                   simp only [Value.alphaAt]
-                  exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d _ hs
-                    (BC.LftSet.filterLe_good_m536C hnl hhw _ hΑ) (hdown d rfl)
+                  exact Value.alphaAt_good_m536C hnl hup κ₀ Q d _ hs
+                    (BC.LftSet.filterLe_good_m536C hnl hup _ hΑ) (hdown d rfl)
               | false => exact (show False from hs).elim
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | activatedResLoan a b c τ σ d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | activatedResBorrow a b c τ d =>
           cases e with
           | loan =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | ifThenElse a b d c f =>
           cases e with
           | ifThenElse =>
               simp only [Value.alphaAt]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d Α hs hΑ (hdown d rfl)
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | loan => exact (show False from hs).elim
       | variants T n τs vs V =>
           cases e with
           | field i =>
               obtain ⟨c, hc, hs'⟩ := hs
               simp only [Value.alphaAt, hc]
-              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+              exact Value.alphaAt_good_m536C hnl hup κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | _ => cases e with | _ => exact (show False from hs).elim
 
@@ -498,28 +537,32 @@ theorem Env.shielded_of_spineFold_m536C {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.H
     lifetime on `Q` lies below a fold (on `Q`) that hides that lifetime (case (A)), the view filter of
     the borrow at ANY index tracked from the fold's LLBCα index `alphaAt ∅ root Q` is empty. -/
 theorem Env.filterLe_hidSL_m536C {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     {i : Nat} {x : String} {root : Value} (hb : Ω.bindings[i]? = some (.named x, root))
     {Q : PathElems} (hQ : root.FoldedSpineAlong Q) {α₀ : Lifetime}
     (hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω) {a : Option Lifetime}
     (hle : BC.LftLe (Env.hctx Γ Ω) a (some α₀)) {S : PathElems}
     (hnch : ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ S⟩ α₀)
     (hA : ∀ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ →
-      Read root Q₁ (.shrLoan true ℓ (some η) u) → η ∈ Ω.hidden →
-      ∃ (Qf : PathElems) (e : PathElem) (S' : PathElems) (T : String) (n : Nat)
-        (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
-        (ζ : Option Lifetime) (φ : Bool),
-        Q₁ = Qf ++ e :: S' ∧ Read root Qf (.adt T n false hd τs vs ηs ζ φ) ∧ η ∈ ηs)
+      Read root Q₁ (.shrLoan true ℓ (some η) u) →
+      (η ∈ Ω.hidden →
+        ∃ (Qf : PathElems) (e : PathElem) (S' : PathElems) (T : String) (n : Nat)
+          (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+          (ζ : Option Lifetime) (φ : Bool),
+          Q₁ = Qf ++ e :: S' ∧ Read root Qf (.adt T n false hd τs vs ηs ζ φ) ∧ η ∈ ηs) ∧
+      (η ∉ Ω.hidden → ∀ c ∈ Ω.upConstraints, ¬ BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η)))
     (σ : BC.Ty) (P : BC.PathElems) :
     BC.LftSet.filterLe (Env.hctx Γ Ω) a
       (BC.Ty.alphaS (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ P) = ∅ := by
   obtain ⟨hαh, hαp⟩ := Finset.mem_sdiff.mp hα
   have hnl := hhw.not_live
   have hhw2 : Ω.hidden.toFinset ∩ Γ.lifetimes = ∅ := hhw.2.1
-  refine BC.LftSet.filterLe_shield_m536C hnl hhw2 (List.mem_toFinset.mp hαh) hαp hle
-    (BC.Ty.alphaS_good_m536C hnl hhw2 _ σ P
-      (Value.alphaAt_good_m536C hnl hhw2 α₀ Q root ∅ hQ (by intro β hβ; simp at hβ) ?_))
-  intro Q₁ Q₂ ℓ η u hQe hr hηh
-  obtain ⟨Qf, e, S', T, n, hd, τs, vs, ηs, ζ, φ, hQ₁, hrF, hη⟩ := hA Q₁ Q₂ ℓ η u hQe hr hηh
+  refine BC.LftSet.filterLe_shield_m536C hnl hhw2 hup (List.mem_toFinset.mp hαh) hαp hle
+    (BC.Ty.alphaS_good_m536C hnl hup _ σ P
+      (Value.alphaAt_good_m536C hnl hup α₀ Q root ∅ hQ (by intro β hβ; simp at hβ) ?_))
+  intro Q₁ Q₂ ℓ η u hQe hr
+  refine ⟨fun hηh => ?_, (hA Q₁ Q₂ ℓ η u hQe hr).2⟩
+  obtain ⟨Qf, e, S', T, n, hd, τs, vs, ηs, ζ, φ, hQ₁, hrF, hη⟩ := (hA Q₁ Q₂ ℓ η u hQe hr).1 hηh
   have hnbQ := Value.FoldedSpineAlong.noBot_m536C hQ
   have hnb : PathElem.bot ∉ Qf := fun h => hnbQ (by rw [hQe, hQ₁]; simp [h])
   refine Env.shielded_of_spineFold_m536C hhw hb hnb hrF hη (e := e)
@@ -530,28 +573,28 @@ theorem Env.filterLe_hidSL_m536C {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf
   exact hnch
 
 
-/-- **The narrowed remainder (case (B))** (round m536C): if the fold's index is NOT Good for the
-    selected / trigger `α₀` (the only way the view filter can be non-empty, `filterLe_shield_m536C`),
-    then the folded spine crosses a visible shared loan `SL(true, ℓ, η)` of a hidden `η` such that NO
-    fold at a prefix of the loan's position hides `η` (the hiding fold is off the spine — crate VSG's
-    shape). -/
+/-- **The narrowed remainder (case (B))** (round m536C). -/
 theorem Env.hidSL_remainder_m536C {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.HiddenWf Γ Ω)
+    (hup : Env.UpWf Γ Ω)
     {i : Nat} {x : String} {root : Value} (hb : Ω.bindings[i]? = some (.named x, root))
     {Q : PathElems} (hQ : root.FoldedSpineAlong Q) {α₀ : Lifetime} {S : PathElems}
     (hnch : ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ S⟩ α₀)
-    (hng : ¬ BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)) :
+    (hng : ¬ BC.LftSet.Good_m536C (Env.hctx Γ Ω) Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)) :
     ∃ (Q₁ Q₂ : PathElems) (ℓ : LoanId) (η : Lifetime) (u : Value), Q = Q₁ ++ .loan :: Q₂ ∧
-      Read root Q₁ (.shrLoan true ℓ (some η) u) ∧ η ∈ Ω.hidden ∧
-      ∀ (Qf : PathElems) (e : PathElem) (S' : PathElems) (T : String) (n : Nat)
-        (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
-        (ζ : Option Lifetime) (φ : Bool),
-        Q₁ = Qf ++ e :: S' → Read root Qf (.adt T n false hd τs vs ηs ζ φ) → η ∉ ηs := by
+      Read root Q₁ (.shrLoan true ℓ (some η) u) ∧
+      ((η ∈ Ω.hidden ∧
+        ∀ (Qf : PathElems) (e : PathElem) (S' : PathElems) (T : String) (n : Nat)
+          (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+          (ζ : Option Lifetime) (φ : Bool),
+          Q₁ = Qf ++ e :: S' → Read root Qf (.adt T n false hd τs vs ηs ζ φ) → η ∉ ηs) ∨
+        (η ∉ Ω.hidden ∧ ∃ c ∈ Ω.upConstraints, BC.LftLe (Env.hctx Γ Ω) (some c.longer) (some η))) := by
   by_contra hn
-  refine hng (Value.alphaAt_good_m536C hhw.not_live hhw.2.1 α₀ Q root ∅ hQ
+  refine hng (Value.alphaAt_good_m536C hhw.not_live hup α₀ Q root ∅ hQ
     (by intro β hβ; simp at hβ) ?_)
-  intro Q₁ Q₂ ℓ η u hQe hr hηh
+  intro Q₁ Q₂ ℓ η u hQe hr
+  refine ⟨fun hηh => ?_, fun hηnh c hcu hle => hn ⟨Q₁, Q₂, ℓ, η, u, hQe, hr, .inr ⟨hηnh, c, hcu, hle⟩⟩⟩
   by_contra hsh
-  refine hn ⟨Q₁, Q₂, ℓ, η, u, hQe, hr, hηh, ?_⟩
+  refine hn ⟨Q₁, Q₂, ℓ, η, u, hQe, hr, .inl ⟨hηh, ?_⟩⟩
   intro Qf e S' T n hd τs vs ηs ζ φ hQ₁ hrF hη
   have hnbQ := Value.FoldedSpineAlong.noBot_m536C hQ
   have hnb : PathElem.bot ∉ Qf := fun h => hnbQ (by rw [hQe, hQ₁]; simp [h])

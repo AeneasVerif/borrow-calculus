@@ -551,8 +551,11 @@ theorem Env.OuterFormsCarry.of_deadWrap_m51A {L : Nat → Finset Lifetime} {Ξ :
     (hcross : Value.DWCrossK_m133A D Δ (fun α₀ α => α = none ∧ α₀ ∈ Ω.hidden) (Env.hctx Ξ.thaw Ω)
       root R d) :
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
+  have hu : Ω'.upConstraints = Ω.upConstraints := by
+    obtain ⟨-, -, rfl⟩ := hw
+    rfl
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
-    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
+    Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha]) hu
   have hch : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
     Env.chain_congr_perm (fun x => by rw [hh]) (fun q => by rw [ha])
   have hchain : ∀ {q q' : Path} {α₀ : Lifetime},

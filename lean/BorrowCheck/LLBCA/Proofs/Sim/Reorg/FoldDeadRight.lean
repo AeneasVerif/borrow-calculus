@@ -342,11 +342,15 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     Write.resKept_of_kept hwAll hrAll fun r hr' => by simpa [Value.resFalseLoans] using hr'
   have hf := Env.RetargetFacts.updateCur hhw hinv.outerRevealedCovered hget hcur hb hhid
     (hwK.toBC_congr hrK (Value.toBC_wrapFoldedField k _)) hres
+  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
+      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) (Ω.update i out) := .base hl hwAll rfl
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantCur_m144A hinv (Env.update_rest hget out) hcur
       (hfvf := fun _ => by simpa [Env.consAnonList] using hfva)
-  have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
-      (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) (Ω.update i out) := .base hl hwAll rfl
+      (hpin2V := (show Env.CurHiddenPinned2V Γ₀ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).writeBlocker hew
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+        (fun a => by rw [hhid]) (fun p => by rw [hanc]))
   have hdvp' := hdvp.write_noVisibleBelow hew
     (fun e S h => by
       cases e with
@@ -486,7 +490,7 @@ theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     exact hop.form_of_keptFrom (fun a ha => hf.hidden ▸ ha) hf.bindings.anchors_eq hleE hf.curLen
       hex hout hh hp hfz (key q ℓ α₀ none τ_p_0 τ_p w' hC hr)
   · /- round m200B (plan K2): the kill-step rows of a kept borrow are the source's -/
-    intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr _ hh
+    intro π' ℓ α₀ a τ_p_0 τ_p w' hpi hC hout hr _
     obtain ⟨p, q⟩ := π'
     change p = i at hpi
     subst hpi
@@ -495,13 +499,13 @@ theorem Env.passRowsBelowDead_m22b {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       simpa only [Env.consAnonList_nil] using hinv.outerProtKillForms
     have hvk : Env.FksViewKillProt D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.fksViewKillProt
-    exact ⟨fun hex hp hfz => hok.form_of_keptFrom_m193C hH hf.bindings.anchors_eq hleE hf.curLen
+    exact ⟨fun hh hex hp hfz => hok.form_of_keptFrom_m193C hH hf.bindings.anchors_eq hleE hf.curLen
         hex hout hh hp hfz (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr),
-      fun hah haf => hvk.form_of_keptFrom_m193C hH hleE hf.curLen
+      fun hh hah haf => hvk.form_of_keptFrom_m193C hH hleE hf.curLen
         hout hh hah haf (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr),
-      fun hex hp hfz ha hne => (show Env.OuterProtKillFormsH_m281I D Δ Γ Ω by
+      fun ha hp hfz hne => (show Env.OuterProtKillFormsH_m281I D Δ Γ Ω by
           simpa only [Env.consAnonList_nil] using hinv.outerProtKillFormsH).form_of_keptFrom_m287A
-        hH hf.bindings.anchors_eq hleE hf.curLen hex hout hh hp hfz ha hne
+        hH hf.bindings.anchors_eq hleE hf.curLen hout ha hp hfz hne
         (key q ℓ α₀ (some a) τ_p_0 τ_p w' hC hr)⟩
 
 /-- Proof-only (round m306B, C-DRL (iii)): **the stored rows at the gate-failing crossings of an
@@ -522,19 +526,32 @@ def Env.DrOuterRows_m306B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out →
     Ω' = Ω.update i out → vs[k]? = some f → Read f P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Write f P (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) f' →
+    Env.HiddenWf Γ Ω →
+    Env.HiddenWf Γ Ω' →
     Env.PassRowsAt D Δ Γ Ω Ω' i (fun q =>
       ∃ P₁ R, P = P₁ ++ R ∧ R ≠ [] ∧ q = Q ++ .field k :: P₁ ∧
-        ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁)
+        ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁) ∧
+    (∀ (P₁ : PathElems) (e : PathElem) (T' : PathElems) (ℓ' : LoanId) (α₀' a : Lifetime)
+        (τ_p_0' τ_p' : BC.Ty) (w₁ w₂ : Value),
+      P = P₁ ++ e :: T' → ¬ Env.DrCrossGoodAt_m22 D Δ Γ Ω root Q T n αs τs vs ηs k f' P₁ →
+      Read f P₁ (.mutBorrow ℓ' α₀' (some a) τ_p_0' τ_p' w₁) →
+      Read f' P₁ (.mutBorrow ℓ' α₀' (some a) τ_p_0' τ_p' w₂) →
+      a ≠ α₀' → a ∈ Ω.hidden → a ∉ Env.prot Γ Ω →
+      ¬ Ω.InsideFoldedHidingChain ⟨i, Q ++ .field k :: P₁⟩ a →
+      HasType D Δ ((Env.hctx Γ Ω).killOpt (some a)) ∅ w₂ τ_p')
 
 /-- The m172A guard gives the rows (no crossing fails the gate). -/
 theorem Env.DrOuterGuard_m172A.rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {i : Nat} {Ω Ω' : Env} (hg : Env.DrOuterGuard_m172A D Δ Γ i Ω Ω') :
     Env.DrOuterRows_m306B D Δ Γ i Ω Ω' :=
   fun x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK hwK hΩ
-    hf hrN hwP =>
-  Env.crossGateRows_of_crossAllGood_m172A
+    hf hrN hwP _ _ =>
+  ⟨Env.crossGateRows_of_crossAllGood_m172A
     (hg x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK hwK
-      hΩ hf hrN hwP)
+      hΩ hf hrN hwP),
+    fun P₁ e T' _ _ _ _ _ _ _ hP hng _ _ _ _ _ _ =>
+      absurd (hg x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c
+        hget hrK hwK hΩ hf hrN hwP P₁ (e :: T') hP (List.cons_ne_nil _ _)) hng⟩
 
 /-- Proof-only (round m306B, C-DRL (iii) of `reports/bc3-wC-m296.md`): **the m176C guard of an
     outer DEAD-RIGHT-F** from `Ω` to `Ω'` in the binding `i`: at every decomposition of the step,
@@ -562,13 +579,21 @@ theorem Env.DrOuterGuard176_m306B.rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     {i : Nat} {Ω Ω' : Env} (hg : Env.DrOuterGuard176_m306B D Δ Γ i Ω Ω') :
     Env.DrOuterRows_m306B D Δ Γ i Ω Ω' := by
   intro x root out Q T n αs θ₀ τs vs ηs φ k f P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK hwK hΩ
-    hf hrN hwP
+    hf hrN hwP hhw hhw'
   have hk : k < vs.length := (List.getElem?_eq_some_iff.mp hf).1
   have hfk : vs[k] = f := (List.getElem?_eq_some_iff.mp hf).2
   subst hfk hΩ
-  exact Env.crossGateRows_of_exposedGood_m176C hget hk hrK hwK hrN hwP
-    (hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c hget hrK
-      hwK rfl hf hrN hwP)
+  have hG := hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p τ'_c
+    hget hrK hwK rfl hf hrN hwP
+  refine ⟨Env.crossGateRows_of_exposedGood_m176C hget hk hrK hwK hrN hwP hG hhw', ?_⟩
+  intro P₁ e T' ℓ' α₀' a τ_p_0' τ_p' w₁ _ hP hng hr₁ _ _ ha _ _
+  rcases (hG P₁ (e :: T') hP (List.cons_ne_nil _ _)).2 with hgood | hfrz
+  · exact absurd hgood hng
+  · have hfa : a ∈ Γ.frozen := (hfrz vs[k] ℓ' α₀' (some a) τ_p_0' τ_p' w₁ hf hr₁).2 a rfl
+    exact absurd
+      (Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr ha,
+        BC.LftCtx.live_sub_lifetimes Γ a (Γ.frozenLive hfa)⟩)
+      (by rw [hhw.2.1]; exact Finset.notMem_empty a)
 
 /-- **DEAD-RIGHT-F at depth in an outer frame, at the relaxed P37** (round m301B; the part of
     `fold_pass_deadRightF_outer` that does not read the pass's own step): the Reorg-Subtype of
@@ -666,6 +691,26 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
     (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK)
   have hew : EnvWrite Ω ⟨i, Q ++ .field k :: P⟩ (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) (Ω.update i out) := .base hl hwAll rfl
+  have hD : D.WellFormed := hwf.declsWf
+  have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
+    EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
+      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+  have hHLf : vs[k].HiddenLive (Env.hctx Γ₀ Ω) := fun η hη =>
+    (Env.hctx_live_mem_iff Γ₀ Ω η).mpr (.inr (hrf.hidden_subset η hη))
+  obtain ⟨hwff, -⟩ := hwfK.foldedField hk
+  have hsubf : Subtype D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q)
+      vs[k].loanSet vs[k] f' :=
+    Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) hwff hrN hwP
+      subset_rfl fun Λ'' _ => hleaf Λ''
+  have hwff' : f'.WellFormed D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) :=
+    hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD hsubf) hxwf
+  have hTd : ∃ T_d, D.HasTypeDecl T T_d ∧
+      k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
+    obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := hwfK
+    simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
+    exact ⟨T_d, hT, hlen ▸ hk⟩
+  have hrows := hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p
+    τ'_c hget hrK hwK rfl (List.getElem?_eq_getElem hk) hrN hwP hhw hf.hiddenWf
   have hinv' : Env.SimInvariant D Δ Γ₀ [] (Ω.update i out) :=
     hf.simInvariantKept hinv (Env.update_rest hget out)
       (fun q => Env.PassCrossedAt (Q ++ .field k :: P) q ∨
@@ -679,28 +724,9 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
            (round m172A; before, the deleted row `crossGate_m142D`);
            below the written node the source's (round m22b, `Env.passRowsBelowDead_m22b`), at it
            the node -/
-        have hD : D.WellFormed := hwf.declsWf
-        have hrf : EnvRead Ω ⟨i, Q ++ [.field k]⟩ vs[k] :=
-          EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
-            (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
-        have hHLf : vs[k].HiddenLive (Env.hctx Γ₀ Ω) := fun η hη =>
-          (Env.hctx_live_mem_iff Γ₀ Ω η).mpr (.inr (hrf.hidden_subset η hη))
-        obtain ⟨hwff, -⟩ := hwfK.foldedField hk
-        have hsubf : Subtype D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q)
-            vs[k].loanSet vs[k] f' :=
-          Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) hwff hrN hwP
-            subset_rfl fun Λ'' _ => hleaf Λ''
-        have hwff' : f'.WellFormed D Δ (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) :=
-          hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD hsubf) hxwf
-        have hTd : ∃ T_d, D.HasTypeDecl T T_d ∧
-            k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := by
-          obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -⟩ := hwfK
-          simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-          exact ⟨T_d, hT, hlen ▸ hk⟩
         have hgood := Env.passRowsCrossGood_m22 hinv hf hget hk hrK hwK hrN hwP
           (hwff'.weak hD).toBCWF hre hTd
-        have hbad := hg x root out Q T n αs θ₀ τs vs ηs φ k vs[k] P f' ℓ α₀ α τ_p_0 τ_p w β τ'_p
-          τ'_c hget hrK hwK rfl (List.getElem?_eq_getElem hk) hrN hwP
+        have hbad := hrows.1
         have hbelow := Env.passRowsBelowDead_m22b (D := D) (Δ := Δ) hinv hf hget hrK
           (EnvRead.append (EnvRead.base (π := ⟨i, Q⟩) hl hrK)
             (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hew
@@ -734,7 +760,22 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
       /- round m203A (plan K3): F‴ₕ across the dead-right wrap, no row `Env.SimKitOpen.fksVA` -/
       (hfvf := fun _ => hinv.fksField_m203A hk hget hQ hrK hwK
         (Value.LoanSpineAlong.foldedSpine P hP) hrN hwP hf.hidden hf.bindings.anchors_eq
-        (Value.MbFoldBack_m119D.dmbWrap_m119D.toK_m126D _))
+        (Value.MbFoldBack_m119D.dmbWrap_m119D.toK_m126D _)
+        (fun _ P₁ e T' ℓ' α₀' a τ_p_0' τ_p' w₁ w₂ hPeq hr₁ hr₂ hne ha' hanp hex => by
+          by_cases hgood : Env.DrCrossGoodAt_m22 D Δ Γ₀ Ω root Q T n αs τs vs ηs k f' P₁
+          · obtain ⟨T_d, hT, hk'⟩ := hTd
+            have hsrc : Env.FksViewHidUnprot_m112D D Δ Γ₀ Ω := by
+              simpa only [Env.consAnonList_nil] using hinv.fksViewHidUnprot
+            have hr₀' : EnvRead Ω ⟨i, Q ++ .field k :: P₁⟩
+                (.mutBorrow ℓ' α₀' (some a) τ_p_0' τ_p' w₁) :=
+              .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hr₁))
+            have hfold := hsrc _ ℓ' α₀' a τ_p_0' τ_p' w₁ hr₀'
+              (Env.not_visiblePath_below_folded hget hrK (.field k) P₁) hne
+              (.inr ⟨List.mem_toFinset.mpr ha', hanp, hex⟩)
+            exact (hgood vs[k] ℓ' α₀' (some a) τ_p_0' τ_p' w₁ w₂ (List.getElem?_eq_getElem hk) hr₁ hr₂
+              ((Env.hctx Γ₀ Ω).killOpt (some a)) (BC.Ctx.Le.kill_self _ _) hfold T_d hT hk').hasType
+              hD (BC.Ctx.Le.kill_self _ _) (hwff'.weak hD).toBCWF (hre T_d hT hk') hr₂
+          · exact hrows.2 P₁ e T' ℓ' α₀' a τ_p_0' τ_p' w₁ w₂ hPeq hgood hr₁ hr₂ hne ha' hanp hex))
       /- round m248B (R3 of `reports/bc3-wI-m238.md`): `outer_unexposed` across the dead-right
          wrap, a leaf write (a dead borrow is on no folded spine) -/
       (houf := fun _ => by
@@ -742,7 +783,10 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
           (show Env.MembersUnexposed_m210C D Γ₀ Ω by
             simpa only [Env.consAnonList_nil] using hinv.outerUnexposed).leaf_m248B hget
             (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)) hwAll
-            (fun e Y hs => by cases e <;> simp [Value.FoldedSpineAlong] at hs)
+            (fun e Y hs => by
+              cases e with
+              | var | deref | loan | cycle | bot | field | ifThenElse =>
+                  simp [Value.FoldedSpineAlong] at hs)
             (fun _ _ _ _ _ _ he => by cases he) (by simp [Value.HoldsLiveRes])
             (fun p => by rw [hf.bindings.anchors_eq]))
       /- round m354A: `outer_nf_syn` across the leaf write (`Env.OuterNFSyn_m349I.leaf_m354A`) -/
@@ -756,6 +800,7 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
             | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.FoldedSpineAlong] at hs)
           (Value.noSubjA_of_m402A rfl)
+          (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [hf.bindings.anchors_eq]))
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])))
       /- round m367B: `outer_mb_syn` across the same leaf write -/
       (hmbf := fun _ => by
@@ -770,6 +815,11 @@ theorem fold_pass_deadRightF_outer0_rows_m306B {D : BC.DeclCtx} {Δ : TyVarCtx}
           (fun _ _ _ _ _ _ he => by cases he)
           (Env.frz_sub_of_iff_m367B subset_rfl (fun p => by rw [hf.bindings.anchors_eq]))
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq])))
+      (hpin2V := fun _ =>
+        (show Env.CurHiddenPinned2V Γ₀ Ω by
+          simpa only [Env.consAnonList_nil] using hinv.curHiddenPinned2V).writeBlocker hew
+          (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)
+          (fun a => by rw [hf.hidden]) (fun p => by rw [hf.bindings.anchors_eq]))
   -- the visible dead pins, the caller-frame facts
   have hewK : EnvWrite Ω ⟨i, Q⟩
       (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) (Ω.update i out) :=
