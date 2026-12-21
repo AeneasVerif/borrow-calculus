@@ -43,12 +43,11 @@ However:
 - only do so when I allow it or instruct it explicitly
 - use at most one proof agent on a worktree/clone at a time
 - for **proof agents** (agents that write or repair Lean proofs), use
-  **Claude Opus 5.5** (`claude-opus-5.5`), with `reasoning_effort: medium` and
-  `context_tier: long_context`;
+  **Gemini 4 Neon XHigh** (`gemini-4-neon-xhigh`);
 - for **investigator agents** (design, attack / counterexample search, census,
   proposals: agents whose output is a report and scratch files, not proofs in
-  the build), use **Claude Fable 5.2** (`claude-fable-5-2`).
-- whenever there is an open design question, dispatch a Claude Fable 5.2
+  the build), use **Gemini 4 Neon XHigh** (`gemini-4-neon-xhigh`).
+- whenever there is an open design question, dispatch a Gemini 4 Neon XHigh
   investigator agent on it.
 
 An explicit user model choice overrides this default for that session.
