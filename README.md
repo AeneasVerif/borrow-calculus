@@ -14,17 +14,16 @@ Structure:
   This is not detailed nor claimed in the paper.
 - `lean/`: the Lean development. Running `lake build` replays the proofs, provided
   an up-to-date version of Lean is installed.
-  - `BorrowCheck/`: the formalized rules and the proofs.
+  - `BorrowCheck/`: the formalized rules and the soundness proof.
     We detail the most important files and folders below:
     - `BC/`: the mechanized definitions of the type system.
-    - `Tests/`: some tests manually ported to Lean, that include the `Invariant`
+    - `Examples/`: some tests manually ported to Lean, that include the `Invariant`
       example mentioned in the paper (§3.5).
     - `PL/`: the mechanized operational semantics.
+    - `Tests/`: the result of running the experimental extractor.
     - `Sim.lean`: the theorem stating that borrow-checking implies memory safety.
   - `documents/`: typst documents extracted from the rules mechanized in Lean.
-    The extractor is not trusted: we use these documents only for quick, iterative
-    reviews. When auditing the Lean development, we directly review the mechanized
-    rules and theorem statements.
-
-
-
+    The extractor from Lean to typst is not trusted: we use these
+    documents only for quick, iterative reviews. When auditing the
+    Lean development, we directly review the mechanized rules and
+    theorem statements.
