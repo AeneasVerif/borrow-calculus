@@ -461,6 +461,10 @@ structure ReorgLawsI (hD : D.WellFormed) : Prop where
   collapseLifetimes : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {σ : Lifetime → Lifetime} {α β : Lifetime},
     σ α = β → LftEq Γ (some α) (some β) → α ∉ Γ.frozen → (∀ α' ≠ α, σ α' = α') →
     SemReorgI GF D Δ Γ Ω (LftCtx.substLifetimes σ Γ) (Env.substLifetimes σ Ω)
+  eliminateLifetime : ∀ {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {α : Lifetime},
+    α ∉ Γ.frozen → α ∉ Ω.lifetimes → Γ' = Γ.remove α →
+    (∀ β γ : Lifetime, β ≠ α → γ ≠ α → LftLe Γ (some β) (some γ) → LftLe Γ' (some β) (some γ)) →
+    SemReorgI GF D Δ Γ Ω Γ' Ω
   substLifetimes : ∀ {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env} {σ : Lifetime → Lifetime},
     Function.Injective σ → (∀ α ∈ Γ.frozen, σ α = α) → LftCtx.substLifetimes σ Γ = Γ' →
     Env.substLifetimes σ Ω = Ω' → SemReorgI GF D Δ Γ Ω Γ' Ω'
@@ -743,6 +747,7 @@ theorem reorg_soundI {hD : D.WellFormed} (L : ReorgLawsI GF D hD) {Δ : TyVarCtx
   | freshLifetime a => exact L.freshLifetime a
   | addConstraint a b => exact L.addConstraint a b
   | collapseLifetimes a b c d => exact L.collapseLifetimes a b c d
+  | eliminateLifetime a b c d => exact L.eliminateLifetime a b c d
   | substLifetimes a b c d => exact L.substLifetimes a b c d
   | subtype a b => exact L.subtype a b hw
   | fold a b c d e f g h i => exact L.fold a b c d e f g h i hw

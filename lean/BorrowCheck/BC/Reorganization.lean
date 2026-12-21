@@ -511,6 +511,14 @@ inductive Reorg (D : DeclCtx) (Δ : TyVarCtx) :
       α ∉ Γ.frozen →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
       Reorg D Δ Γ Ω (LftCtx.substLifetimes σ Γ) (Env.substLifetimes σ Ω)
+  /-- Reorg-EliminateLifetime -/
+  | eliminateLifetime : ∀ {Γ Γ' : LftCtx} {Ω : Env} {α : Lifetime},
+      α ∉ Γ.frozen →
+      α ∉ Ω.lifetimes →
+      Γ' = Γ.remove α →
+      (∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+        LftLe Γ (some β) (some γ) → LftLe Γ' (some β) (some γ)) →
+      Reorg D Δ Γ Ω Γ' Ω
   /-- Reorg-SubstLifetimes -/
   | substLifetimes : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {σ : Lifetime → Lifetime},
       (hinj : Function.Injective σ) →
@@ -661,6 +669,8 @@ attribute [docRule "Equiv"] Reorg.equiv
 attribute [docRule "FreshLifetime"] Reorg.freshLifetime
 attribute [docRule "AddConstraint"] Reorg.addConstraint
 attribute [docRule "CollapseLifetimes"] Reorg.collapseLifetimes
+attribute [docRule "EliminateLifetime"] Reorg.eliminateLifetime
+attribute [docKeepEqualities] Reorg.eliminateLifetime
 attribute [docRule "SubstLifetimes"] Reorg.substLifetimes
 attribute [docRule "Subtype"] Reorg.subtype
 attribute [docRule "Fold"] Reorg.fold

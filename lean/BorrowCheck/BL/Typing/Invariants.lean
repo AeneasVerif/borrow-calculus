@@ -269,6 +269,37 @@ theorem envValid_mono {Γ Γ' : LftCtx} {Ω : Env} (hmap : ∀ α, LftLive Γ α
     (h : Env.ValidLifetimes Γ Ω) : Env.ValidLifetimes Γ' Ω :=
   fun x τ hx => Ty.ValidLifetimes.mono hmap (h x τ hx)
 
+private theorem mem_foldl_envLifetimes (l : List (String × Ty)) (acc : Finset Lifetime) (α : Lifetime) :
+    α ∈ l.foldl (fun s (_, τ) => s ∪ τ.lifetimes) acc ↔
+      α ∈ acc ∨ ∃ p ∈ l, α ∈ p.2.lifetimes := by
+  induction l generalizing acc with
+  | nil => simp
+  | cons p l ih =>
+    simp only [List.foldl_cons, ih, Finset.mem_union, List.mem_cons]
+    constructor
+    · rintro ((h | h) | ⟨q, hq, h⟩)
+      · exact .inl h
+      · exact .inr ⟨p, .inl rfl, h⟩
+      · exact .inr ⟨q, .inr hq, h⟩
+    · rintro (h | ⟨q, rfl | hq, h⟩)
+      · exact .inl (.inl h)
+      · exact .inl (.inr h)
+      · exact .inr ⟨q, hq, h⟩
+
+theorem mem_envLifetimes_iff {Ω : Env} {α : Lifetime} :
+    α ∈ Ω.lifetimes ↔ ∃ p ∈ Ω.bindings, α ∈ p.2.lifetimes := by
+  simp [Env.lifetimes, mem_foldl_envLifetimes]
+
+theorem envValid_remove {Γ : LftCtx} {Ω : Env} {α : Lifetime}
+    (hv : Env.ValidLifetimes Γ Ω) (hα : α ∉ Ω.lifetimes) :
+    Env.ValidLifetimes (Γ.remove α) Ω := by
+  intro x τ hx
+  have hvτ := hv x τ hx
+  rw [Ty.allValidLifetimes_iff_lifetimes] at hvτ ⊢
+  intro β hβ
+  refine Finset.mem_erase.mpr ⟨fun e => hα ?_, hvτ β hβ⟩
+  exact mem_envLifetimes_iff.mpr ⟨(x, τ), hx, e ▸ hβ⟩
+
 theorem extend_nil_live {Γ : LftCtx} {γs : List Lifetime} :
     (Γ.extend γs []).live = Γ.live ∪ γs.toFinset := by
   simp [LftCtx.extend, LftCtx.kill]
@@ -314,6 +345,9 @@ theorem reorg_valid {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
     simp only [Env.substLifetimes, List.mem_map, Prod.mk.injEq] at hx
     obtain ⟨⟨y, τ⟩, hy, rfl, rfl⟩ := hx
     exact valid_substLifetimes _ (hv _ _ hy)
+  | eliminateLifetime _ hα eΓ _ =>
+    subst eΓ
+    exact envValid_remove hv hα
   | substLifetimes _ _ eΓ eΩ =>
     subst eΓ eΩ
     intro x τ' hx
@@ -694,6 +728,7 @@ theorem reorg_names {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
   | freshLifetime _ => rfl
   | addConstraint _ _ => rfl
   | collapseLifetimes _ _ _ _ => simp [Env.substLifetimes, List.map_map, Function.comp_def]
+  | eliminateLifetime _ _ _ _ => rfl
   | substLifetimes _ _ _ eΩ => subst eΩ; simp [Env.substLifetimes, List.map_map, Function.comp_def]
   | subtype hs _ => exact (subtype_names hs).symm
   | fold _ _ _ _ _ _ hw _ _ => exact write_names hw

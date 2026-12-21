@@ -245,6 +245,17 @@ noncomputable def LftCtx.killOpt (Γ : LftCtx) : Option Lifetime → LftCtx
   | none => Γ
   | some α => Γ.kill {α}
 
+/-- Remove a lifetime and every constraint mentioning it from `Γ` (unlike
+    `LftCtx.kill`, this does not remove lifetimes shorter than `α`,
+    `doc/BC/04-lifetimes.typ`, § Removing a lifetime). -/
+@[typst "lremove" [true, true] false]
+def LftCtx.remove (Γ : LftCtx) (α : Lifetime) : LftCtx :=
+  { live := Γ.live.erase α
+    frozen := Γ.frozen.erase α
+    constraints := Γ.constraints.filter (fun c => c.shorter ≠ α ∧ c.longer ≠ α)
+    frozenLive := by grind
+    liveValid := by grind }
+
 /-- `Γ ≤ Γ'`: `Γ'` contains everything `Γ` does — every live lifetime, every
     frozen lifetime and every derivable constraint.
 

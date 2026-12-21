@@ -187,7 +187,6 @@ theorem View.callAt (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts h
   have hL' : ∀ b ∈ L, b < hi ∧ b ∉ w.dead := fun b hb' => ⟨(hL b hb').1, (hL b hb').2.1⟩
   have hd₁ : w₁.dead = w.dead := World.below_dead fun b hb' => (hL b hb').2.1
   have habove : ∀ z, hi + 1 ≤ z → w₁.Fresh z := (h.allocAt hL').2.2
-  have hhiU : hi ∉ U₁ := h.hi_prot_callUnprot.2
   have hSprot : ∀ {x}, Seen (atNaming bs a₀ Γf.live) Γf (hi + 1) U₁ x → Prot (hi + 1) U₁ x := by
     rintro x (hx | ⟨γ, hγ, rfl⟩)
     · exact hx
@@ -199,7 +198,7 @@ theorem View.callAt (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts h
   refine ⟨le_rfl, h.hidden_subset_callUnprot, fun x hx => callUnprot_lt hx, Set.Subset.rfl,
     fun γ hγ => ⟨by rw [hfr]; exact hγ, by rw [atNaming_of hγ]; exact (hb γ hγ).1⟩,
     fun γ hγ hγI => (hγI hγ).elim, fun hγ _ hγI => (hγI hγ).elim, fun a => ?_, fun _ _ => Iff.rfl,
-    fun {x y} hx hy _ => ?_, fun {z y} hz hle hy => ?_, habove,
+    fun {x y} hx hy _ => ?_, habove,
     fun a ha => ⟨Nat.lt_succ_of_lt (h.hiddenLt ha), by rw [hd₁]; exact h.hiddenAlive ha,
       fun hp => hp.2 (h.hidden_subset_callUnprot ha), .inl ha⟩,
     fun a ha y hy hle => ?_,
@@ -229,29 +228,6 @@ theorem View.callAt (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts h
       rcases e with ⟨-, -, k⟩ | ⟨γ, hγ, δ, -, rfl, rfl, k⟩
       · exact k
       · exact atNaming_le hc k hγ
-  · have hyP := hSprot hy
-    have hzlt : z < hi + 1 := by
-      by_contra k
-      have e := (habove z (not_lt.mp k)).2 y (.inl hle)
-      exact k (e ▸ hyP.1)
-    by_cases hzU : z ∈ U₁
-    · have hzne : z ≠ hi := fun e => hhiU (e ▸ hzU)
-      have hzlt' : z < hi := Nat.lt_of_le_of_ne (Nat.lt_succ_iff.mp hzlt) hzne
-      have hle₀ : w.le z y := (hle_lt hzlt').mp hle
-      rcases (Finset.mem_filter.mp hzU).2 with ⟨a, ha, haz⟩ | ⟨-, -, hno⟩
-      · exact (hyP.2 (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hyP.1, .inl ⟨a, ha, w.le_trans haz hle₀⟩⟩)).elim
-      · refine .inr ⟨hzlt, .inr fun x hx hxd kle => ?_⟩
-        have hxP := hSprot hx
-        rw [hd₁] at hxd
-        rcases Nat.lt_succ_iff_lt_or_eq.mp hxP.1 with hxlt | rfl
-        · obtain ⟨-, u, huS, hud, hux⟩ := View.not_mem_callUnprot_spec hxlt hxd hxP.2
-          exact hno ⟨u, huS, hud, w.le_trans hux ((hle_lt hxlt).mp kle)⟩
-        · rcases (World.below_le_iff hd).mp kle with ⟨hne, -⟩ | ⟨-, e | ⟨b, hbL, hbz⟩⟩
-          · exact hne rfl
-          · exact hzne e
-          · obtain ⟨-, u, huS, hud, hub⟩ := View.not_mem_callUnprot_spec (hL b hbL).1 (hL b hbL).2.1 (hL b hbL).2.2
-            exact hno ⟨u, huS, hud, w.le_trans hub hbz⟩
-    · exact .inl ⟨hzlt, hzU⟩
   · have hyP := hSprot hy
     have hle₀ : w.le a y := (hle_lt (h.hiddenLt ha)).mp hle
     exact hyP.2 (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hyP.1, .inl ⟨a, ha, hle₀⟩⟩)
@@ -284,18 +260,14 @@ theorem View.callAt (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts h
         · exact .inr (.inr ⟨s, hs, w₁.le_trans (World.below_le hbL) (World.le_below hbs)⟩)
 
 /-- What a callee entered at level `n` with entry hidden set `E₀` and unprotected set `U₀` leaves at its
-    return: deaths and order on protected atoms as at entry, every live atom below a protected atom
-    equivalent to a live protected atom (or junk), and the callee's final `E'`, `retired'`, and `debts'`.
-    (By `View.ownedEx_eq`, the callee's `ownedEx'` is automatically `∅` when `Γ''.Le Γf`.) -/
+    return: deaths and order on protected atoms as at entry, and the callee's final `E'`, `retired'`,
+    and `debts'`. (By `View.ownedEx_eq`, the callee's `ownedEx'` is automatically `∅` when `Γ''.Le Γf`.) -/
 structure RetAt (w₁ : World) (n : Nat) (E₀ U₀ E' retired' : Finset Atom)
     (debts' : Atom → Finset Slot) (hi' : Nat) (w' : World) : Prop where
   level : n ≤ hi'
   deadMono : w₁.dead ⊆ w'.dead
   old : ∀ x, Prot n U₀ x → (x ∈ w'.dead ↔ x ∈ w₁.dead)
   le : ∀ {x y}, Prot n U₀ x → Prot n U₀ y → x ∉ w'.dead → (w'.le x y ↔ w₁.le x y)
-  named : ∀ {z y}, z ∉ w'.dead → w'.le z y → Prot n U₀ y →
-    Prot n U₀ z ∨ (z < hi' ∧ ((∃ x, Prot n U₀ x ∧ x ∉ w'.dead ∧ w'.le z x ∧ w'.le x z) ∨
-      ∀ x, Prot n U₀ x → x ∉ w'.dead → w'.le x z → False))
   above : ∀ z, hi' ≤ z → w'.Fresh z
   hiddenOk : ∀ a ∈ E', a < hi' ∧ a ∉ w'.dead ∧ ¬ Prot n U₀ a ∧ (a ∈ E₀ ∨ n ≤ a)
   hiddenTop : ∀ a ∈ E', ∀ y, Prot n U₀ y → ¬ w'.le a y
@@ -309,7 +281,7 @@ structure RetAt (w₁ : World) (n : Nat) (E₀ U₀ E' retired' : Finset Atom)
 
 theorem RetAt.setHid {n : Nat} (hr : RetAt w₁ n E₀ U₀ E' retired' debts' hi' w') (S : Set Atom) :
     RetAt w₁ n E₀ U₀ E' retired' debts' hi' (w'.setHid S) :=
-  ⟨hr.level, hr.deadMono, hr.old, hr.le, hr.named, hr.above, hr.hiddenOk, hr.hiddenTop,
+  ⟨hr.level, hr.deadMono, hr.old, hr.le, hr.above, hr.hiddenOk, hr.hiddenTop,
     hr.hiddenAntisym, hr.hiddenDebts, hr.debtsOk, hr.retiredOk, hr.unpacked⟩
 
 /-- At callee return (`Γ''.Le Γf` with `I = Γf.live`), the callee's `ownedEx'` is necessarily `∅`. -/
@@ -322,14 +294,13 @@ theorem View.retAt_ownedEx_empty {ρ'' : Option Lifetime → Atom} {ownedEx' : F
     and existential state. -/
 theorem View.retAt {bs : Lifetime → Atom} {a₀ : Atom} {ρ'' : Option Lifetime → Atom}
     {ownedEx' : Finset Atom}
-    (hb : ∀ α ∈ Γf.live, Prot hi U₀ (bs α))
     (hc : ∀ c ∈ Γf.constraints, w₁.le (bs c.shorter) (bs c.longer))
     (h' : View ρ'' Γ'' Γf.live w₁ hi E₀ U₀ E' ownedEx' retired' debts' hi' w') (hle : Γ''.Le Γf)
     (hρ : ∀ α ∈ Γf.live, ρ'' (some α) = bs α) :
     RetAt w₁ hi E₀ U₀ E' retired' debts' hi' w' := by
   have hl : Γf.live = Γ''.live := le_live_eq hle
   have hown : ownedEx' = ∅ := h'.retAt_ownedEx_empty hle
-  refine ⟨h'.level, h'.deadMono, h'.old, fun {x y} hx hy hxd => ?_, fun {z y} hz k hy => ?_,
+  refine ⟨h'.level, h'.deadMono, h'.old, fun {x y} hx hy hxd => ?_,
     h'.above, h'.hiddenOk, fun a ha y hy => h'.hiddenTop a ha y (.inl hy), h'.hiddenAntisym,
     fun a ha x hx hxd hle' => (h'.hiddenDebts a ha x hx hxd hle').imp_right fun k =>
       k.imp_left fun hpj z hz hzd kle => hpj z (hz.imp_left .inl) hzd kle,
@@ -351,12 +322,6 @@ theorem View.retAt {bs : Lifetime → Atom} {a₀ : Atom} {ρ'' : Option Lifetim
         rw [hρ γ hγf, hρ δ hδf, ← atNaming_of (bs := bs) (a₀ := a₀) hγf,
           ← atNaming_of (bs := bs) (a₀ := a₀) hδf]
         exact atNaming_le hc (hle.2.2 _ _ k) hγf
-  · rcases h'.named hz k (.inl hy) with hzh | ⟨hzh', ⟨x, (⟨hxm, hxd⟩ | ⟨β, hβ, rfl⟩), k₁, k₂⟩ | hj⟩
-    · exact .inl hzh
-    · exact .inr ⟨hzh', .inl ⟨x, hxm, hxd, k₁, k₂⟩⟩
-    · have hβf : β ∈ Γf.live := by rw [hl]; exact hβ
-      exact .inr ⟨hzh', .inl ⟨_, by rw [hρ β hβf]; exact hb β hβf, h'.alive_name hβ, k₁, k₂⟩⟩
-    · exact .inr ⟨hzh', .inr fun x hx hxd k => hj x (.inl hx) hxd k⟩
 
 /-- Caller's `ownedEx` and callee's returned `retired'` are always disjoint. -/
 theorem View.ownedEx_disj_retired_closeAtKeep (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w)
@@ -399,40 +364,12 @@ theorem View.closeAtKeep (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired de
     rw [hr.le hxp hyp hxd, World.below_le_iff hd]
     exact ⟨fun k => k.elim (fun k => k.2) fun k => absurd k.1 (by unfold Atom at *; omega),
       fun k => .inl ⟨by unfold Atom at *; omega, k⟩⟩
-  have F3 : ∀ {x}, x < hi → Prot (hi + 1) U₁ x → x ∉ w'.dead → ¬ w'.le x hi := fun {x} hx hxp hxd k => by
-    have := hd.2 x (.inr ((F4 hx hxp hU₁_hi hxd).mp k))
-    unfold Atom at *; omega
-  have hAnchorSeen : ∀ {x}, Anchor ρ Γ m U₀ w x → Seen ρ Γ m U₀ x := by
-    rintro x (⟨hp, -⟩ | hn)
-    exacts [.inl hp, .inr hn]
-  have hlt : ∀ {x}, Anchor ρ Γ m U₀ w x → x < hi := fun hx => h.seen_lt (hAnchorSeen hx)
-  have hAlive : ∀ {x}, Anchor ρ Γ m U₀ w x → x ∉ w.dead := by
-    rintro x (⟨-, hx⟩ | ⟨β, hβ, rfl⟩)
-    exacts [hx, h.alive_name hβ]
-  have hAn : ∀ {x}, Anchor ρ Γ m U₀ w x → Anchor ρ Γ m U₀ w' x := by
-    rintro x (⟨hxm, hxd⟩ | hn)
-    · exact .inl ⟨hxm, fun k => hxd ((F1 x (hU₁_seen (.inl hxm))).mp k)⟩
-    · exact .inr hn
-  have junkD : JunkAt ρ Γ m U₀ w' hi := fun x hx hxd k => F3 (h.seen_lt hx) (hU₁_seen hx) hxd k
-  have junkTrans : ∀ {x z}, JunkAt ρ Γ m U₀ w' x → w'.le z x → JunkAt ρ Γ m U₀ w' z :=
-    fun hj k x' hx' hxd' k' => hj x' hx' hxd' (w'.le_trans k' k)
-  have back : ∀ {x y}, x < hi → Prot (hi + 1) U₁ x → x ∉ w'.dead → w'.le x y → Seen ρ Γ m U₀ y →
-      Prot m U₀ x ∨ (∃ a, Anchor ρ Γ m U₀ w' a ∧ w'.le x a ∧ w'.le a x) ∨ JunkAt ρ Γ m U₀ w' x :=
-    fun {x y} hx hxp hxd k hy => by
-      have hx₀ : x ∉ w.dead := fun k' => hxd ((F1 x hxp).mpr k')
-      rcases h.named hx₀ ((F4 hx hxp (hU₁_seen hy) hxd).mp k) hy with hxm | ⟨-, ⟨a, ha, k₁, k₂⟩ | hj⟩
-      · exact .inl hxm
-      · have hap := hU₁_seen (hAnchorSeen ha)
-        have had : a ∉ w'.dead := fun k' => hAlive ha ((F1 a hap).mp k')
-        exact .inr (.inl ⟨a, hAn ha, (F4 hx hxp hap hxd).mpr k₁, (F4 (hlt ha) hap hxp had).mpr k₂⟩)
-      · exact .inr (.inr fun x' hx' hxd' k' => hj x' hx' (fun k'' => hxd' ((F1 x' (hU₁_seen hx')).mpr k''))
-          ((F4 (h.seen_lt hx') (hU₁_seen hx') hxp hxd').mp k'))
   refine ⟨h.level.trans (by unfold Atom at *; omega), h.entrySub, h.unprotLt,
     h.deadMono.trans (hd₁ ▸ hr.deadMono), h.iface,
     fun γ hγ hγI => ⟨(h.loc γ hγ hγI).1, by have := (h.loc γ hγ hγI).2; (unfold Atom at *; omega)⟩,
     h.inj, fun a => ?_,
     fun x hx => (F1 x (hU₁_seen (.inl hx))).trans (h.old x hx), fun {x y} hx hy hxd => ?_,
-    fun {z y} hz hle hy => ?_, hr.above,
+    hr.above,
     fun a ha => ?_, fun a ha y hy => hr.hiddenTop a ha y (hU₁_seen hy), hr.hiddenAntisym,
     fun a ha x hx hxd hle => (hr.hiddenDebts a ha x hx hxd hle).imp_right fun k =>
       k.imp_left fun hpj z hz hzd kle => hpj z (hz.imp_left hU₁_seen) hzd kle,
@@ -444,22 +381,6 @@ theorem View.closeAtKeep (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired de
       exact iff_of_false (fun k => h.alive_name hγ ((F1 _ (hU₁_seen (.inr ⟨γ, hγ, rfl⟩))).mp k)) hd'
   · rw [F4 (h.seen_lt hx) (hU₁_seen hx) (hU₁_seen hy) hxd]
     exact h.le hx hy fun k => hxd ((F1 x (hU₁_seen hx)).mpr k)
-  · rcases hr.named hz hle (hU₁_seen hy) with hzh | ⟨hzh', ⟨x, hxp, hxd, k₁, k₂⟩ | hj⟩
-    · rcases Nat.lt_succ_iff_lt_or_eq.mp hzh.1 with hzh2 | e
-      · rcases back hzh2 hzh hz hle hy with hzm | k | hj
-        · exact .inl hzm
-        · exact .inr ⟨by unfold Atom at *; omega, .inl k⟩
-        · exact .inr ⟨by unfold Atom at *; omega, .inr hj⟩
-      · subst e
-        exact .inr ⟨by unfold Atom at *; omega, .inr junkD⟩
-    · rcases Nat.lt_succ_iff_lt_or_eq.mp hxp.1 with hx2 | e
-      · rcases back hx2 hxp hxd (w'.le_trans k₂ hle) hy with hxm | ⟨a, ha, k₁', k₂'⟩ | hj
-        · exact .inr ⟨hzh', .inl ⟨x, .inl ⟨hxm, hxd⟩, k₁, k₂⟩⟩
-        · exact .inr ⟨hzh', .inl ⟨a, ha, w'.le_trans k₁ k₁', w'.le_trans k₂' k₂⟩⟩
-        · exact .inr ⟨hzh', .inr (junkTrans hj k₁)⟩
-      · subst e
-        exact .inr ⟨hzh', .inr (junkTrans junkD k₁)⟩
-    · exact .inr ⟨hzh', .inr fun x' hx' hxd' k' => hj x' (hU₁_seen hx') hxd' k'⟩
   · obtain ⟨halt, hal, hnp, horig⟩ := hr.hiddenOk a ha
     refine ⟨halt, hal, fun hp => hnp (hU₁_seen (.inl hp)), ?_⟩
     rcases horig with haE | hge

@@ -117,6 +117,7 @@ theorem reorg_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} {Γ Γ' : 
   | freshLifetime a => exact reorgI_freshLifetime a
   | addConstraint a b => exact reorgI_addConstraint a b
   | collapseLifetimes a b c d => exact reorgI_collapseLifetimes a b c d
+  | eliminateLifetime a b c d => exact reorgI_eliminateLifetime a b c d
   | substLifetimes a b c d => exact reorgI_substLifetimes a b c d
   | subtype a b => exact reorgI_subtype T.typeSound a b
   | fold hp hf hsub hfr hnc hend hw hΓ hval =>

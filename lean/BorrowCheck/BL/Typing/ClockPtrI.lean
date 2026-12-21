@@ -102,14 +102,13 @@ theorem worldAbove_fresh {w : World} {a : Atom} (ha : a ∉ w.dead) (htop : ∀ 
     · exact hf.2 y (.inl ((worldAbove_le_ne htop L hya).mp k))
   · exact hf.2 y (.inr ((worldAbove_le_ne htop L hza).mp k))
 
-/-- Extending `ClViewInv` by constraining a fresh retired atom `a_top ≥ hi` above live `Seen`-equivalent
+/-- Extending `ClViewInv` by constraining a fresh retired atom `a_top ≥ hi` above live
     protected atoms `L`, recording `a_top` in `retired` and `D_dead`. -/
 theorem ClViewInv.freshAbove {ρ : Option Lifetime → Atom} {Γ : LftCtx} {F : Iface}
     {E ownedEx retired D_dead : Finset Atom} {debts : Atom → Finset Slot} {hi : Nat} {w : World}
     (h : ClViewInv ρ Γ F E ownedEx retired D_dead debts hi w) {a_top : Atom} {L : List Atom}
     (ha : hi ≤ a_top)
-    (hL : ∀ b ∈ L, b < hi ∧ b ∉ w.dead ∧ b ∉ callUnprot ρ Γ F.level F.unprot w E hi)
-    (hL_seen : ∀ b ∈ L, ∃ u, Seen ρ Γ F.level F.unprot u ∧ u ∉ w.dead ∧ w.le u b ∧ w.le b u) :
+    (hL : ∀ b ∈ L, b < hi ∧ b ∉ w.dead ∧ b ∉ callUnprot ρ Γ F.level F.unprot w E hi) :
     ClViewInv ρ Γ F E ownedEx (insert a_top retired) (insert a_top D_dead) debts (a_top + 1)
       (worldAbove w a_top L) := by
   classical
@@ -124,9 +123,6 @@ theorem ClViewInv.freshAbove {ρ : Option Lifetime → Atom} {Γ : LftCtx} {F : 
   have hw_le : w ≤ w' := worldAbove_le_self L
   have hne_of_lt : ∀ {y}, y < hi → y ≠ a_top := fun hy e => absurd (e ▸ hy) (not_lt.mpr ha)
   have hle_lt : ∀ {x y}, y < hi → (w'.le x y ↔ w.le x y) := fun hy => worldAbove_le_ne htop L (hne_of_lt hy)
-  have hAnchor_iff : ∀ {x}, Anchor ρ Γ F.level F.unprot w' x ↔ Anchor ρ Γ F.level F.unprot w x := fun {x} =>
-    ⟨fun ha => ha.elim (fun ⟨hp, hxd⟩ => .inl ⟨hp, by rwa [hwd] at hxd⟩) .inr,
-     fun ha => ha.elim (fun ⟨hp, hxd⟩ => .inl ⟨hp, by rwa [hwd]⟩) .inr⟩
   have hfix_eq : killableFix E debts w' = killableFix E debts w :=
     killableFix_congr_world hwd fun _ _ _ _ b hbE => hle_lt (h.view.hiddenLt hbE)
   have hhid_eq : w'.hid = (w'.setHid ↑(killableFix E debts w')).hid := by
@@ -143,7 +139,6 @@ theorem ClViewInv.freshAbove {ρ : Option Lifetime → Atom} {Γ : LftCtx} {F : 
       h.view.inj, fun a => by rw [hwd]; exact h.view.dead a,
       fun x hx => by rw [hwd]; exact h.view.old x hx,
       fun {x y} hx hy hxd => by rw [hle_lt (h.view.seen_lt hy)]; exact h.view.le hx hy (by rwa [hwd] at hxd),
-      fun {z y} hz hle hy => ?_,
       fun z hz => worldAbove_fresh haf.1 htop (Nat.ne_of_gt (Nat.lt_of_succ_le hz))
         (fun b hb => Nat.ne_of_gt (lt_of_lt_of_le (hL b hb).1 (ha.trans (Nat.le_of_succ_le hz))))
         (h.view.above z (ha.trans (Nat.le_of_succ_le hz))),
@@ -160,15 +155,6 @@ theorem ClViewInv.freshAbove {ρ : Option Lifetime → Atom} {Γ : LftCtx} {F : 
         (h.view.ownedOk a haO).2.2.1, (h.view.ownedOk a haO).2.2.2.1, (h.view.ownedOk a haO).2.2.2.2⟩,
       h.view.ownedLive, h.view.ownedSub, fun a haR => ?_,
       fun x hx hxd hxE => (h.view.unpacked x hx (by rwa [hwd] at hxd) hxE).imp_right Finset.mem_insert_of_mem⟩
-    · rw [hwd] at hz
-      have hle₀ : w.le z y := (hle_lt (h.view.seen_lt hy)).mp hle
-      have hzne : z ≠ a_top := fun e => absurd (htop y (e ▸ hle₀) ▸ h.view.seen_lt hy) (not_lt.mpr ha)
-      rcases h.view.named hz hle₀ hy with hzm | ⟨hzlt, ⟨x, hxA, k₁, k₂⟩ | hj⟩
-      · exact .inl hzm
-      · refine .inr ⟨lt_of_lt_of_le hzlt hhi_le_succ, .inl ⟨x, hAnchor_iff.mpr hxA,
-          hw_le.1 _ _ k₁, hw_le.1 _ _ k₂⟩⟩
-      · refine .inr ⟨lt_of_lt_of_le hzlt hhi_le_succ, .inr fun x' hx' hxd' k' => ?_⟩
-        exact hj x' hx' (by rwa [hwd] at hxd') ((worldAbove_le_ne htop L hzne).mp k')
     · rw [hwd] at hxd
       have hle₀ : w.le x a := (hle_lt (h.view.hiddenLt haE)).mp hle
       have hxlt : x < hi := by
@@ -203,7 +189,8 @@ theorem ClViewInv.freshAbove {ρ : Option Lifetime → Atom} {Γ : LftCtx} {F : 
       · have hzL : z ∈ L := by
           by_contra hnotL
           exact hnf (worldAbove_fresh haf.1 htop hza (fun b hb e => hnotL (e ▸ hb)) hfz)
-        obtain ⟨u, huS, -, huz, -⟩ := hL_seen z hzL
+        obtain ⟨-, u, huS, -, huz⟩ :=
+          View.not_mem_callUnprot_spec (hL z hzL).1 (hL z hzL).2.1 (hL z hzL).2.2
         have ez : z = u := (hfz.2 u (.inr huz)).symm
         rcases ez ▸ huS with hp | ⟨γ, hγ, e⟩
         · exact .inl hp
@@ -246,34 +233,32 @@ theorem ClViewInv.freshAbove {ρ : Option Lifetime → Atom} {Γ : LftCtx} {F : 
       rcases (worldAbove_le_target htop L).mp hzy with k0 | ⟨b, hbL, hzb⟩
       · have ez : z = a_top := haf.2 z (.inr k0)
         exact absurd (ez ▸ lt_of_lt_of_le (lt_of_lt_of_le hz1 h.ifaceOk.stackLe) h.view.level) (not_lt.mpr ha)
-      · obtain ⟨u, huS, hud, hub, hbu⟩ := hL_seen b hbL
-        have hzu : w.le z u := w.le_trans hzb hbu
-        have hua' : w'.le u a_top := (worldAbove_le_target htop L).mpr (.inr ⟨b, hbL, hub⟩)
-        rcases h.stackAll z hz1 hzd u hud hzu with hle0 | ⟨x, hx, hxd, hzx, hxu⟩
-        · rcases huS with huP | ⟨γ, hγ, rfl⟩
-          · have hud0 : u ∉ F.base.dead := fun k => hud (h.baseLe.2 k)
-            have hult : u < F.stackLevel := by
-              by_contra hge
-              have eq := (h.ifaceOk.stackBaseAbove u (not_lt.mp hge) (h.ifaceOk.stackDeadEq ▸ hud0)).2 z (.inr hle0)
-              exact absurd (eq ▸ hz1) hge
-            exact .inr ⟨u, .inl ⟨⟨hult, fun k => huP.2 (h.ifaceOk.stackUnprotSub k)⟩,
-              fun hbpj => hbpj u (.inl huP) hud0 (F.base.le_refl u)⟩, by rw [hwd]; exact hud, hle0, hua'⟩
-          · by_cases hγI : γ ∈ F.names
-            · have huP := (h.view.iface γ hγI).2
-              have hud0 : ρ (some γ) ∉ F.base.dead := fun k => hud (h.baseLe.2 k)
-              have hult : ρ (some γ) < F.stackLevel := by
-                by_contra hge
-                have eq := (h.ifaceOk.stackBaseAbove _ (not_lt.mp hge) (h.ifaceOk.stackDeadEq ▸ hud0)).2 z (.inr hle0)
-                exact absurd (eq ▸ hz1) hge
-              exact .inr ⟨ρ (some γ), .inl ⟨⟨hult, fun k => huP.2 (h.ifaceOk.stackUnprotSub k)⟩,
-                fun hbpj => hbpj _ (.inl huP) hud0 (F.base.le_refl _)⟩, by rw [hwd]; exact hud, hle0, hua'⟩
-            · rcases (h.view.ownedOk _ (h.view.ownedLive γ hγ hγI)).2.2.2.2 with hγF | hγGe
-              · exact .inr ⟨ρ (some γ), .inr hγF, by rw [hwd]; exact hud, hle0, hua'⟩
-              · have hud_s : ρ (some γ) ∉ F.stackBase.dead := fun k =>
-                  hud (h.baseLe.2 (h.ifaceOk.stackBaseLe.2 k))
-                have eq := (h.ifaceOk.stackBaseAbove _ (h.ifaceOk.stackLe.trans hγGe) hud_s).2 z (.inr hle0)
-                exact absurd (eq ▸ hz1) (not_lt.mpr (h.ifaceOk.stackLe.trans hγGe))
-        · exact .inr ⟨x, hx, by rw [hwd]; exact hxd, hzx, w'.le_trans (hw_le.1 _ _ hxu) hua'⟩
+      · obtain ⟨hblt, hbd, hbU⟩ := hL b hbL
+        have hba' : w'.le b a_top := (worldAbove_le_target htop L).mpr (.inr ⟨b, hbL, w.le_refl b⟩)
+        rcases h.stackAll z hz1 hzd b hbd hzb with hle0 | ⟨x, hx, hxd, hzx, hxb⟩
+        · have hbd_s : b ∉ F.stackBase.dead := fun k => hbd (h.baseLe.2 (h.ifaceOk.stackBaseLe.2 k))
+          have hblt_s : b < F.stackLevel := by
+            by_contra hge
+            have eq := (h.ifaceOk.stackBaseAbove b (not_lt.mp hge) hbd_s).2 z (.inr hle0)
+            exact hge (eq ▸ hz1)
+          by_cases hbF : b ∈ F.hidden
+          · exact .inr ⟨b, .inr hbF, by rw [hwd]; exact hbd, hle0, hba'⟩
+          · obtain ⟨-, u, huS, hud, hub⟩ := View.not_mem_callUnprot_spec hblt hbd hbU
+            by_cases hbSU : b ∈ F.stackUnprot
+            · rcases h.stackUnprotDichot b hblt_s hbSU hbF hbd with ⟨e, heF, hbe, heb⟩ | hbpj
+              · have hed : e ∉ w.dead := fun k =>
+                  hbd (w.dead_down (h.baseLe.1 _ _ (h.ifaceOk.stackBaseLe.1 _ _ hbe)) k)
+                exact .inr ⟨e, .inr heF, by rw [hwd]; exact hed, F.stackBase.le_trans hle0 hbe,
+                  w'.le_trans (hw_le.1 _ _ (h.baseLe.1 _ _ (h.ifaceOk.stackBaseLe.1 _ _ heb))) hba'⟩
+              · exact (h.basePureJunk b (lt_of_lt_of_le hblt_s h.ifaceOk.stackLe)
+                  (h.ifaceOk.stackUnprotSub hbSU) hbF hbd hbpj u (.inl huS) hud hub).elim
+            · refine .inr ⟨b, .inl ⟨⟨hblt_s, hbSU⟩, fun hbpj => ?_⟩, by rw [hwd]; exact hbd, hle0, hba'⟩
+              by_cases hbU0 : b ∈ F.unprot
+              · exact h.basePureJunk b (lt_of_lt_of_le hblt_s h.ifaceOk.stackLe) hbU0 hbF hbd hbpj
+                  u (.inl huS) hud hub
+              · exact hbpj b (.inl ⟨lt_of_lt_of_le hblt_s h.ifaceOk.stackLe, hbU0⟩)
+                  (fun k => hbd (h.baseLe.2 k)) (F.base.le_refl b)
+        · exact .inr ⟨x, hx, by rw [hwd]; exact hxd, hzx, w'.le_trans (hw_le.1 _ _ hxb) hba'⟩
     · rcases h.stackAll z hz1 hzd y hyd ((worldAbove_le_ne htop L hya).mp hzy) with hle0 | ⟨x, hx, hxd, hzx, hxy⟩
       · exact .inl hle0
       · exact .inr ⟨x, hx, by rw [hwd]; exact hxd, hzx, hw_le.1 _ _ hxy⟩
@@ -1101,9 +1086,7 @@ theorem clG_callServed (ts : TypeSound D)
     obtain ⟨hM, hal, h0, hmor, hcl, hde, hsh, hI⟩ := hq
     set Good : Finset Lifetime := q.Γm.live.filter fun x =>
       (q.ρm (some x)).atom < hi ∧
-      (q.ρm (some x)).atom ∉ callUnprot (catom ∘ ι.lft) Γ F.level F.unprot w E hi ∧
-      ∃ u, Seen (catom ∘ ι.lft) Γ F.level F.unprot u ∧ u ∉ w.dead ∧
-        w.le u (q.ρm (some x)).atom ∧ w.le (q.ρm (some x)).atom u
+      (q.ρm (some x)).atom ∉ callUnprot (catom ∘ ι.lft) Γ F.level F.unprot w E hi
     set BadAbove : Finset Lifetime := (q.Γm.live \ Good).filter fun x =>
       ∃ g ∈ Good, LftLe q.Γm (some g) (some x)
     set BadLow : Finset Lifetime := (q.Γm.live \ Good).filter fun x =>
@@ -1113,13 +1096,8 @@ theorem clG_callServed (ts : TypeSound D)
         b ∉ callUnprot (catom ∘ ι.lft) Γ F.level F.unprot w E hi := by
       intro b hb
       obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hb
-      obtain ⟨hgL, hglt, hgU, _⟩ := Finset.mem_filter.mp (Finset.mem_toList.mp hg)
+      obtain ⟨hgL, hglt, hgU⟩ := Finset.mem_filter.mp (Finset.mem_toList.mp hg)
       exact ⟨hglt, hal g hgL, hgU⟩
-    have hL0_seen : ∀ b ∈ L_good0, ∃ u, Seen (catom ∘ ι.lft) Γ F.level F.unprot u ∧ u ∉ w.dead ∧
-        w.le u b ∧ w.le b u := by
-      intro b hb
-      obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hb
-      exact (Finset.mem_filter.mp (Finset.mem_toList.mp hg)).2.2.2
     -- Property 1: `q.c a ∈ Good` for all `a ∈ Γc.live`
     have hcGood : ∀ a ∈ Γc.live, q.c a ∈ Good := by
       intro a ha
@@ -1136,7 +1114,7 @@ theorem clG_callServed (ts : TypeSound D)
         by_contra hge
         have e := (hinv.view.above _ (not_lt.mp hge)).2 _ (.inr hle2)
         exact hge (e ▸ hinv.view.seen_lt hyS)
-      refine Finset.mem_filter.mpr ⟨hcaL, hlt, fun hU => ?_, _, hyS, hya_alive, hle2, hle1⟩
+      refine Finset.mem_filter.mpr ⟨hcaL, hlt, fun hU => ?_⟩
       rcases (Finset.mem_filter.mp hU).2 with ⟨e, he, hep⟩ | ⟨_, _, hno⟩
       · exact hinv.view.hiddenTop e he _ hyS (w.le_trans hep hle1)
       · exact hno ⟨_, hyS, hya_alive, hle2⟩
@@ -1145,29 +1123,21 @@ theorem clG_callServed (ts : TypeSound D)
       intro x hx y hy hxy
       obtain ⟨hx_sdiff, g, hg, hgx⟩ := Finset.mem_filter.mp hx
       obtain ⟨hxL, hxNG⟩ := Finset.mem_sdiff.mp hx_sdiff
-      obtain ⟨hgL, -, -, ug, hugS, hugd, hug_g, -⟩ := Finset.mem_filter.mp hg
+      obtain ⟨hgL, hglt, hgU⟩ := Finset.mem_filter.mp hg
+      obtain ⟨-, ug, hugS, hugd, hug_g⟩ := View.not_mem_callUnprot_spec hglt (hal g hgL) hgU
       have hle_gx : w.le (q.ρm (some g)).atom (q.ρm (some x)).atom := World.le_of_models hM hgx (hal g hgL)
       have hle_xy : w.le (q.ρm (some x)).atom (q.ρm (some y)).atom := World.le_of_models hM hxy (hal x hxL)
       have hux : w.le ug (q.ρm (some x)).atom := w.le_trans hug_g hle_gx
       have hyNG : y ∉ Good := fun hyG => by
-        obtain ⟨-, -, -, uy, huyS, -, -, hy_uy⟩ := Finset.mem_filter.mp hyG
-        have hx_uy : w.le (q.ρm (some x)).atom uy := w.le_trans hle_xy hy_uy
-        rcases hinv.view.named (hal x hxL) hx_uy huyS with hprot | ⟨hxlt, ⟨u, huA, hxu, hux'⟩ | hjunk⟩
-        · have hxlt : (q.ρm (some x)).atom < hi := lt_of_lt_of_le hprot.1 hinv.view.level
-          refine hxNG (Finset.mem_filter.mpr ⟨hxL, hxlt, fun hU => ?_,
-            (q.ρm (some x)).atom, .inl hprot, hal x hxL, w.le_refl _, w.le_refl _⟩)
-          rcases (Finset.mem_filter.mp hU).2 with ⟨e, he, hex⟩ | ⟨_, _, hno⟩
-          · exact hinv.view.hiddenTop e he _ (.inl hprot) hex
-          · exact hno ⟨_, .inl hprot, hal x hxL, w.le_refl _⟩
-        · have huS : Seen (catom ∘ ι.lft) Γ F.level F.unprot u :=
-            huA.elim (fun h => .inl h.1) (fun ⟨β, hβ, e⟩ => .inr ⟨β, hβ, e⟩)
-          have hud : u ∉ w.dead :=
-            huA.elim (fun h => h.2) (fun ⟨β, hβ, e⟩ => e ▸ hinv.view.alive_name hβ)
-          refine hxNG (Finset.mem_filter.mpr ⟨hxL, hxlt, fun hU => ?_, u, huS, hud, hux', hxu⟩)
-          rcases (Finset.mem_filter.mp hU).2 with ⟨e, he, hex⟩ | ⟨_, _, hno⟩
-          · exact hinv.view.hiddenTop e he u huS (w.le_trans hex hxu)
-          · exact hno ⟨u, huS, hud, hux'⟩
-        · exact hjunk ug hugS hugd hux
+        obtain ⟨-, hylt, hyU⟩ := Finset.mem_filter.mp hyG
+        have hxlt : (q.ρm (some x)).atom < hi := by
+          by_contra hge
+          have e := (hinv.view.above _ (not_lt.mp hge)).2 _ (.inl hle_xy)
+          exact hge (e ▸ hylt)
+        refine hxNG (Finset.mem_filter.mpr ⟨hxL, hxlt, fun hU => ?_⟩)
+        rcases (Finset.mem_filter.mp hU).2 with ⟨e, he, hex⟩ | ⟨_, _, hno⟩
+        · exact (View.not_mem_callUnprot_spec hylt (hal y hy) hyU).1 e he (w.le_trans hex hle_xy)
+        · exact hno ⟨ug, hugS, hugd, hux⟩
       exact Finset.mem_filter.mpr ⟨Finset.mem_sdiff.mpr ⟨hy, hyNG⟩, g, hg, hgx.trans hxy⟩
     -- Case split: `BadAbove.Nonempty` vs `BadAbove = ∅`
     by_cases hBA : BadAbove.Nonempty
@@ -1195,7 +1165,7 @@ theorem clG_callServed (ts : TypeSound D)
       have hwd_ext : w_ext.dead = w.dead := worldAbove_dead haf.1 L_good0
       have hinv_ext : ClViewInv (catom ∘ ι.lft) Γ F E ownedEx (insert a_top retired)
           (insert a_top D_dead) debts (a_top + 1) w_ext :=
-        hinv.freshAbove hhi_le_at hL0 hL0_seen
+        hinv.freshAbove hhi_le_at hL0
       have hL_ext : ∀ b ∈ a_top :: L_good0, b < a_top + 1 ∧ b ∉ w_ext.dead ∧
           b ∉ callUnprot (catom ∘ ι.lft) Γ F.level F.unprot w_ext E (a_top + 1) := by
         intro b hb
@@ -1205,7 +1175,7 @@ theorem clG_callServed (ts : TypeSound D)
           · rcases (worldAbove_le_target htop L_good0).mp hea with k0 | ⟨c, hc, k0⟩
             · exact absurd (haf.2 e (.inr k0) ▸ hinv.view.hiddenLt he) (not_lt.mpr hhi_le_at)
             · exact (View.not_mem_callUnprot_spec (hL0 c hc).1 (hL0 c hc).2.1 (hL0 c hc).2.2).1 e he k0
-          · obtain ⟨hg₀L, hg₀lt, hg₀U, _⟩ := Finset.mem_filter.mp hg₀
+          · obtain ⟨hg₀L, hg₀lt, hg₀U⟩ := Finset.mem_filter.mp hg₀
             obtain ⟨-, u, huS, hud, hug₀⟩ := View.not_mem_callUnprot_spec hg₀lt (hal g₀ hg₀L) hg₀U
             have hg₀_mem : (q.ρm (some g₀)).atom ∈ L_good0 :=
               List.mem_map.mpr ⟨g₀, Finset.mem_toList.mpr hg₀, rfl⟩

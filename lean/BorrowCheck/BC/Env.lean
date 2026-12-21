@@ -27,6 +27,12 @@ structure Env where
 def Env.symbolicIds (Ω : Env) : Finset SymbolicId :=
   Ω.bindings.foldl (fun acc (_, τ) => acc ∪ τ.symbolicIds) ∅
 
+/-- `lifetimes(Ω)`: the free lifetimes occurring in the types of `Ω`, ignoring
+    layout annotations (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
+@[typst "plfts" [true] false]
+def Env.lifetimes (Ω : Env) : Finset Lifetime :=
+  Ω.bindings.foldl (fun acc (_, τ) => acc ∪ τ.lifetimes) ∅
+
 /-- Rename the symbolic ids of the types of `Ω`. -/
 @[typst "tsubst" [true, true] false]
 def Env.substSymbolicIds (σ : SymbolicId → SymbolicId) (Ω : Env) : Env :=

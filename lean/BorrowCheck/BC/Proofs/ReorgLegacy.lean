@@ -73,6 +73,14 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  | eliminateLifetime : ∀ {α : Lifetime},
+      α ∉ Γ.frozen →
+      α ∉ Ω.lifetimes →
+      Γ' = Γ.remove α →
+      (∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+        LftLe Γ (some β) (some γ) → LftLe Γ' (some β) (some γ)) →
+      Ω' = Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       (hinj : Function.Injective σ) →
       (hfixed : ∀ α ∈ Γ.frozen, σ α = α) →
@@ -179,6 +187,9 @@ theorem DirectReorg.toReorg {Γ Γ' : LftCtx} {Ω Ω' : Env}
   | collapseLifetimes hmap heq hfr hfixed hΓ hΩ =>
       subst hΓ hΩ
       exact .collapseLifetimes hmap heq hfr hfixed
+  | eliminateLifetime hfr hα hΓ hle hΩ =>
+      subst hΩ
+      exact .eliminateLifetime hfr hα hΓ hle
   | substLifetimes hinj hfixed hΓ hΩ => exact .substLifetimes hinj hfixed hΓ hΩ
   | subtype hΓ hsub hval =>
       subst hΓ
@@ -215,6 +226,8 @@ theorem Reorg.toRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
   | addConstraint hα hβ => exact .single (.addConstraint hα hβ rfl rfl)
   | collapseLifetimes hmap heq hfr hfixed =>
       exact .single (.collapseLifetimes hmap heq hfr hfixed rfl rfl)
+  | eliminateLifetime hfr hα hΓ hle =>
+      exact .single (.eliminateLifetime hfr hα hΓ hle rfl)
   | substLifetimes hinj hfixed hΓ hΩ => exact .single (.substLifetimes hinj hfixed hΓ hΩ)
   | subtype hsub hval => exact .single (.subtype rfl hsub hval)
   | fold hacc hf hl hfr hc he hw hΓ hv => exact .single (.fold hacc hf hl hfr hc he hw hΓ hv)

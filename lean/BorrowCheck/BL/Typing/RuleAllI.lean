@@ -265,6 +265,7 @@ theorem ReorgLawsI.of_open (T : SideT D) (L : PlaceLawsI GF D) : ReorgLawsI GF D
   freshLifetime := reorgI_freshLifetime
   addConstraint := reorgI_addConstraint
   collapseLifetimes := reorgI_collapseLifetimes
+  eliminateLifetime := reorgI_eliminateLifetime
   substLifetimes := reorgI_substLifetimes
   subtype := fun a b _ => reorgI_subtype T.typeSound a b
   fold := fun hp hf hsub hfr hnc hend hw hΓ hval _ =>

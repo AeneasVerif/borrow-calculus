@@ -297,6 +297,13 @@ Binders $b$ are either names $x$ or the anonymous binder $\_$; they carry no
 type annotation (values store their type).
 We write $Omega.#kw("bindings")$ for the list of bindings of $(b, v)$ pairs of $Omega$
 after we removed the frame elements.
+An environment also carries a finite set $#eup($Omega$)$ of _upward hidden constraints_
+$eta <= alpha$ from hidden lifetimes to live lifetimes of $Gamma$ (initially $emptyset$);
+$#ewithup($Omega$, $U$)$ replaces $#eup($Omega$)$ with $U$, other environment operations and
+environment-level judgements (subtyping, equality modulo compatible type annotations,
+lifetime ending, expansion) preserve $#eup($Omega$)$ unchanged, $#tobc($Omega$)$ and the
+conversion to LLBC ignore it, and lifetime renamings $sigma(Omega)$ and $#prename($rho$, $Omega$)$
+map $#eup($Omega$)$ pointwise.
 
 Anonymous bindings hold values overwritten by assignments that we preserve because
 they may contain borrows or loans that we haven't ended yet (the assignment rule moves the
@@ -4578,7 +4585,7 @@ For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
 $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
 both endpoints of every constraint. The notation $sigma(v)$ recursively maps
 every lifetime stored directly in an #llbca value and every free lifetime of its
-embedded BC types (bound lifetimes are left unchanged). The notation $sigma(Omega)$ applies this operation to every bound value,
+embedded BC types (bound lifetimes are left unchanged). The notation $sigma(Omega)$ applies this operation to every bound value and pointwise to $#eup($Omega$)$,
 while preserving binders, frames and loan identifiers.
 
 #[
@@ -5209,14 +5216,18 @@ $#pfrz($Gamma$, $Omega$) = #preach($Omega$, $Gamma.#kw("frozen")$)$. The _hidden
 $#pchain($Omega$, $alpha_0$)$ is the least set of lifetimes of $#phidden($Omega$)$ containing every
 hidden $zeta$ with $(zeta <= eta) in #panchors($Omega$)$ for $eta = alpha_0$ or
 $eta in #pchain($Omega$, $alpha_0$)$. The _hidden extension_ $#lhext($Gamma$, $Omega$)$ adds the
-hidden lifetimes as live lifetimes and the anchor pairs whose anchor is live or hidden as
-constraints, and freezes the hidden lifetimes reached from a frozen lifetime:
+hidden lifetimes as live lifetimes, the anchor pairs whose anchor is live or hidden and the upward
+hidden constraints of $#eup($Omega$)$ whose shorter endpoint is hidden and whose longer endpoint is
+live and not hidden as constraints, and
+freezes the hidden lifetimes reached from a frozen lifetime:
 #figure(
   $
     #lhext($Gamma$, $Omega$) ::= {& #kw("live") = Gamma.#kw("live") union #phidden($Omega$),
       #kw("frozen") = Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$), \
       & #kw("constraints") = Gamma.#kw("constraints") union {zeta <= eta in #panchors($Omega$) |
-        zeta in Gamma.#kw("live") union #phidden($Omega$)}}
+        zeta in Gamma.#kw("live") union #phidden($Omega$)} \
+      & quad union {eta <= alpha in #eup($Omega$) |
+        eta in #phidden($Omega$) and alpha in Gamma.#kw("live") and alpha in.not #phidden($Omega$)}}
   $,
   caption: [The hidden extension],
 ) <sec-llbca-hidden-ext>
@@ -5255,7 +5266,7 @@ $
     &::= #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($#prename($rho$, $upsilon_k$)$)$)
 $
 where the last two equations apply to the BC types stored in $v$. It is lifted pointwise to lists
-of values and to $Omega$ (every binding).
+of values and to $Omega$ (every binding and $#eup($Omega$)$).
 
 *No shared place:* on #llbca environments, $#pnoshared($Omega$, $pi$)$ states that $pi$ enters
 no shared loan:
@@ -5310,8 +5321,12 @@ $zeta^?$ becomes the fold anchor.
       ${#ov($gamma_l$)} subset.eq Gamma.#kw("live")
         quad {#ov($gamma_l$)} inter Gamma.#kw("frozen") = emptyset$,
       $forall (alpha <= beta) in Gamma.#kw("constraints"), thin
-        alpha != beta arrow.r.double alpha in.not {#ov($gamma_l$)} and beta in.not {#ov($gamma_l$)}$,
-      $#jwrite($Omega$, $pi$, $v'$, $Omega'$)
+        alpha != beta arrow.r.double beta in.not {#ov($gamma_l$)}
+        quad forall (eta <= alpha) in #eup($Omega$), thin alpha in.not {#ov($gamma_l$)}$,
+      $#jwrite($Omega$, $pi$, $v'$, $Omega_w$)
+        quad U = {gamma <= alpha in Gamma.#kw("constraints") |
+          gamma in {#ov($gamma_l$)} and alpha != gamma}$,
+      $Omega' = #ewithup($Omega_w$, $#eup($Omega$) union U$)
         quad Gamma' = #lkill($Gamma$, ${#ov($gamma_l$)}$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
@@ -5325,11 +5340,13 @@ $zeta^?$ becomes the fold anchor.
         quad #dfield($T_d$, "constructors").#kw("length") = 1$,
       $#pfreshv($#ov($eta_l$).#kw("length")$, $#ov($gamma_l$)$,
         $#plfts($Gamma$) union (#plftsnl($Omega$) without {#ov($eta_l$)})$)
-        quad rho = {eta_l |-> gamma_l}
-        quad Gamma' = #lextend($Gamma$, $#ov($gamma_l$)$, $emptyset$)$,
+        quad rho = {eta_l |-> gamma_l}$,
+      $U = {gamma <= beta in #eup($(#prename($rho$, $Omega$))$) | gamma in {#ov($gamma_l$)}}
+        quad Gamma' = #lextend($Gamma$, $#ov($gamma_l$)$, $U$)$,
       $#jwrite($(#prename($rho$, $Omega$))$, $pi$,
         $#avadt($Tau$, $0$, $#lltrue$, $#pnone$, $#ov($tau$)$, $#prename($rho$, $#ov($upsilon$)$)$, $[]$, $emptyset$, $#llfalse$)$,
-        $Omega'$)$,
+        $Omega_w$)
+        quad Omega' = #ewithup($Omega_w$, $#eup($(#prename($rho$, $Omega$))$) without U$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -5348,11 +5365,14 @@ $zeta^?$ becomes the fold anchor.
         quad H inter Gamma.#kw("frozen") = emptyset
         quad beta in.not H$,
       $forall (alpha <= alpha') in Gamma.#kw("constraints"), thin
-        alpha != alpha' arrow.r.double alpha in.not H and alpha' in.not H$,
+        alpha != alpha' arrow.r.double alpha' in.not H
+        quad forall (eta <= alpha) in #eup($Omega$), thin alpha in.not H$,
       $#jwrite($Omega$, $pi$,
         $#avbot($#psome($#avmb($ell$, $beta_0$, $beta$, $tau_(p,0)$, $tau_p$, $v_n$)$)$,
-          $#tmutb($beta$, $tau_p$, $#tobc($v_0$)$)$)$, $Omega'$)
-        quad Gamma' = #lkill($Gamma$, $H$)$,
+          $#tmutb($beta$, $tau_p$, $#tobc($v_0$)$)$)$, $Omega_w$)$,
+      $U = {gamma <= alpha in Gamma.#kw("constraints") | gamma in H and alpha != gamma}
+        quad Omega' = #ewithup($Omega_w$, $#eup($Omega$) union U$)$,
+      $Gamma' = #lextendc($#lkill($Gamma$, $H$)$, ${beta <= alpha | (gamma <= alpha) in U}$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -5472,7 +5492,20 @@ $
     & and forall b thin v. thin (#ebinding($b$, $v$)) in #ebindings($Omega$) arrow.r.double
       #panchorshidden($v$)
 $
-It is a conjunct of the simulation invariant. The fold anchors are _acyclic_ when
+The upward hidden constraints $#eup($Omega$)$ satisfy the separate simulation-invariant conjunct
+$#pupwf($Gamma$, $Omega$)$:
+$
+  #pupwf($Gamma$, $Omega$) ::=
+    & (forall (eta <= alpha) in #eup($Omega$). thin
+        eta in {#phidden($Omega$)} and alpha in Gamma.#kw("live")) \
+    & and (forall (eta <= alpha) in #eup($Omega$). thin forall beta. thin
+        #jlftle($Gamma$, $alpha$, $beta$) arrow.r.double
+        forall x thin v. thin (#ebinding($x$, $v$)) in #ebindings($Omega$) arrow.r.double
+          beta in.not #plftsnl($#tobc($v$)$)) \
+    & and (forall beta in Gamma.#kw("live"). thin forall (eta <= alpha) in #eup($Omega$). thin
+        eta in #preach($Omega$, ${beta}$) arrow.r.double #jlftle($Gamma$, $beta$, $alpha$))
+$
+Both are conjuncts of the simulation invariant. The fold anchors are _acyclic_ when
 $
   #panchorsacyclic($Omega$) ::= "the relation" {(zeta, eta) | (zeta <= eta) in #panchors($Omega$)}
     "has no cycle"
@@ -5523,7 +5556,9 @@ $#tobc($dot$)$ converts; for a set of variants
 when $n < V.#kw("length")$, and none otherwise (as for visible positions).
 
 *Pinned dependents:* every hidden initial lifetime that BC sees in a named binding is protected,
-and so is the initial lifetime of every mutable borrow at a position pinnable for it:
+so is the initial lifetime of every mutable borrow at a position pinnable for it, and in the
+current frame so is the hidden current view lifetime of every live mutable borrow at a position
+pinnable for it:
 $
   & #phiddenpinned($Gamma$, $Omega$) ::=
     (forall x thin v. thin (#ebinding($x$, $v$)) in #ebindings($Omega$)
@@ -5531,7 +5566,12 @@ $
   & quad and (forall pi thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. thin
     #jread($Omega$, $pi$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $w$)$)
     and pi "is pinnable for" alpha_0 "in" Omega \
-  & quad quad and alpha_0 in {#phidden($Omega$)} arrow.r.double alpha_0 in #pprot($Gamma$, $Omega$))
+  & quad quad and alpha_0 in {#phidden($Omega$)} arrow.r.double alpha_0 in #pprot($Gamma$, $Omega$)) \
+  & quad and (forall pi thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. thin
+    #jread($Omega$, $pi$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$)
+    and pi "lies in the current frame of" Omega \
+  & quad quad and pi "is pinnable for" alpha "in" Omega
+    and alpha in {#phidden($Omega$)} arrow.r.double alpha in #pprot($Gamma$, $Omega$))
 $
 
 *Pinned links:* every pinned mutable borrow has a matching mutable loan, whose base future type
@@ -5596,35 +5636,46 @@ $
   & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lhext($Gamma$, $Omega$)$, $emptyset$, $w$, $tau_p$)
     or alpha_0 in Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$)
 $
-Its restriction to the paths that are not visible, with an initial lifetime hidden and protected but neither frozen
-nor frozen-reached, is stored; a live one keeps its kill-step at its initial lifetime, and, when its current
-lifetime $alpha$ is another hidden lifetime (a lifetime of $#pchain($Omega$, $alpha_0$)$, never frozen nor
-frozen-reached), at $alpha$ too:
+Its restriction to the paths that are not visible is stored in two conjuncts: when the initial
+lifetime $alpha_0$ is hidden, protected and neither frozen nor frozen-reached (and the path does not
+lie inside a folded value hiding $alpha_0$ or a lifetime of its anchor chain), a dead borrow keeps
+its give-back typing and a live one keeps its kill-step at $alpha_0$; and when the current lifetime
+$alpha != alpha_0$ is hidden, protected and not frozen-reached (even if $alpha_0$ is not hidden or is
+frozen-reached, when $alpha <= alpha_0$ holds through an upward hidden constraint), the borrow keeps
+its kill-step at $alpha$:
 $
-  & #pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
-    forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. thin
+  & #pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$) ::= \
+  & quad (forall pi_b thin ell thin alpha_0 thin alpha^? thin tau_(p,0) thin tau_p thin w. thin
     #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_(p,0)$, $tau_p$, $w$)$) \
-  & quad and pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0
+  & quad quad and pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0
     "or a lifetime of" #pchain($Omega$, $alpha_0$)
     and pi_b "lies outside the current frame" \
-  & quad and pi_b "is not visible in" Omega
+  & quad quad and pi_b "is not visible in" Omega
     and alpha_0 in {#phidden($Omega$)} and alpha_0 in #pprot($Gamma$, $Omega$)
     and alpha_0 in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$) \
-  & quad arrow.r.double (alpha^? = emptyset arrow.r.double
-    #phas_type($cal(D)$, $Delta$, $#lhext($Gamma$, $Omega$)$, $emptyset$, $w$, $tau_p$)) \
-  & quad quad and (alpha^? != emptyset arrow.r.double
-    #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha_0$)$, $emptyset$, $w$, $tau_p$)) \
-  & quad quad and (alpha^? = alpha and alpha in {#phidden($Omega$)} and alpha != alpha_0 arrow.r.double
+  & quad quad arrow.r.double (alpha^? = emptyset arrow.r.double
+      #phas_type($cal(D)$, $Delta$, $#lhext($Gamma$, $Omega$)$, $emptyset$, $w$, $tau_p$)) \
+  & quad quad quad and (alpha^? != emptyset arrow.r.double
+      #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha_0$)$, $emptyset$, $w$, $tau_p$))) \
+  & quad and (forall pi_b thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. thin
+    #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$) \
+  & quad quad and pi_b "lies outside the current frame"
+    and pi_b "is not visible in" Omega \
+  & quad quad and alpha in {#phidden($Omega$)} and alpha in #pprot($Gamma$, $Omega$)
+    and alpha in.not #pfrz($Gamma$, $Omega$) and alpha != alpha_0 \
+  & quad quad arrow.r.double
     #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$))
 $
-The last conjunct is not implied by the second: the content may be typed at its promise only once the hidden
-lifetimes of the chain between $alpha$ and $alpha_0$ are killed. It holds at the call entry vacuously (every
-protected lifetime is frozen-reached in $#lfreezeall($Gamma$)$), it is created at Reorg-Unfold from
-$#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$ (a revealed chain root makes an unprotected initial
-lifetime protected again) and at Reorg-Fold and Reorg-Forget-MutableBorrow from the second conjunct of
-$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ (a newly hidden current lifetime or initial lifetime),
-and every other step either moves it or rewrites the content of such a borrow with a typing transfer in every
-killed context.
+The second conjunct is not implied by the first: the content may be typed at its promise only once the hidden
+lifetimes between $alpha$ and $alpha_0$ are killed, and $alpha_0$ need not be hidden when $alpha <= alpha_0$
+comes from $#eup($Omega$)$. At call entry, both conjuncts hold vacuously
+(every protected lifetime is frozen-reached in $#lfreezeall($Gamma$)$:
+$#pfrz($#lfreezeall($Gamma$)$, $Omega$) = #pprot($Gamma$, $Omega$)$); the second conjunct is created
+at Reorg-Unfold from $#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$ (a revealed chain root makes
+an unprotected view protected again, or an anchored fold hiding its chain lies below a $bot$) and at
+Reorg-Forget-MutableBorrow from the second conjunct of $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$
+(a newly hidden current lifetime anchored at the forgotten borrow), and every other step either moves it
+or rewrites the content of such a borrow with a typing transfer in every killed context.
 A dead mutable borrow of a named binding that lacks its give-back typing, not inside a folded value hiding its
 initial lifetime or a lifetime of its anchor chain, has its initial lifetime frozen or frozen-reached outside the
 current frame, and visible or protected inside it (it follows from the well-formedness of $Omega$,
@@ -5668,7 +5719,7 @@ at a revealable path, which BC may also expose by activating an ARB. One
 that lies inside a folded value hiding $alpha_0$ (a strict prefix of $pi_b$ reads a value
 $#avadt($Tau$, $n$, $#llfalse$, $(#ov($alpha^?$), theta_0)^?$, $#ov($tau$)$, $#ov($upsilon$)$, $#ov($eta$)$, $zeta^?$, $phi$)$
 with $alpha_0$ or a lifetime of $#pchain($Omega$, $alpha_0$)$ in ${#ov($eta$)}$) is exempt, as BC may fold it with a current that does not satisfy
-its promise. A live one outside the current frame whose initial lifetime is not hidden and whose
+its promise. A live one outside the current frame whose initial and current lifetimes are not hidden and whose
 current lifetime $alpha$ or initial lifetime is not frozen keeps its kill-step at $alpha$, and so does one whose
 initial lifetime is hidden, $alpha$ being neither hidden nor frozen, whether or not $alpha_0$ stays
 protected when $alpha$ is killed:
@@ -5690,35 +5741,37 @@ $
   & and (forall pi_b thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. \
   & quad #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$)
     and pi_b "is not visible in" Omega and pi_b "lies outside the current frame" \
-  & quad and (alpha_0 in.not {#phidden($Omega$)}
+  & quad and (alpha_0 in.not {#phidden($Omega$)} and alpha in.not {#phidden($Omega$)}
     and (alpha in.not Gamma.#kw("frozen") or alpha_0 in.not Gamma.#kw("frozen")) \
   & quad quad or alpha_0 in {#phidden($Omega$)}
     and alpha in.not {#phidden($Omega$)} union Gamma.#kw("frozen")) \
   & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$))
 $
 
-*View kill-steps:* a live mutable borrow at a path that is not visible, whose initial lifetime is
-hidden and not protected and whose current lifetime $alpha$ is another lifetime keeps its
-kill-step at $alpha$, unless it lies inside a folded value hiding $alpha_0$ or a lifetime of
-$#pchain($Omega$, $alpha_0$)$. These are the borrows of the first conjunct of
-$#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$ with a current lifetime other than
-$alpha_0$, which is then hidden and not protected too; BC never sees such a borrow, so nothing
-else checks its content against its promise once $alpha$ dies:
+*View kill-steps:* a live mutable borrow at a path that is not visible, whose current lifetime
+$alpha != alpha_0$ is another lifetime, keeps its kill-step at $alpha$ whenever either $alpha_0$ is
+hidden and not protected (and the path does not lie inside a folded value hiding $alpha_0$ or a
+lifetime of $#pchain($Omega$, $alpha_0$)$), or $alpha$ is hidden and not protected (and the path does
+not lie inside a folded value hiding $alpha$ or a lifetime of $#pchain($Omega$, $alpha$)$). BC never
+sees such a borrow, so nothing else checks its content against its promise once $alpha$ dies:
 $
   & #pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
     forall pi_b thin ell thin alpha_0 thin alpha thin tau_(p,0) thin tau_p thin w. \
   & quad #jread($Omega$, $pi_b$, $#avmb($ell$, $alpha_0$, $alpha$, $tau_(p,0)$, $tau_p$, $w$)$)
-    and pi_b "is not visible in" Omega
-    and alpha_0 in {#phidden($Omega$)} without #pprot($Gamma$, $Omega$) \
-  & quad and alpha != alpha_0
-    and pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0
-    "or a lifetime of" #pchain($Omega$, $alpha_0$) \
+    and pi_b "is not visible in" Omega and alpha != alpha_0 \
+  & quad and ((alpha_0 in {#phidden($Omega$)} without #pprot($Gamma$, $Omega$)
+      and pi_b "does not lie inside a folded value of" Omega "hiding" alpha_0
+        "or a lifetime of" #pchain($Omega$, $alpha_0$)) \
+  & quad quad or (alpha in {#phidden($Omega$)} without #pprot($Gamma$, $Omega$)
+      and pi_b "does not lie inside a folded value of" Omega "hiding" alpha
+        "or a lifetime of" #pchain($Omega$, $alpha$))) \
   & quad arrow.r.double #phas_type($cal(D)$, $Delta$, $#lkill($#lhext($Gamma$, $Omega$)$, $alpha$)$, $emptyset$, $w$, $tau_p$)
 $
 The clause has no frame premise: it is moved along every context change that does not enlarge
-$#pprot($Gamma$, $Omega$)$, at call entry and at return in particular. It is not required when
-$alpha_0$ is protected: such a borrow's current lifetime cannot be revealed before the protecting
-lifetime ends, which happens in the borrow's own frame, where BC checks the ending.
+$#pprot($Gamma$, $Omega$)$, at call entry and at return in particular. It supplies the second conjunct
+of $#pouterprotforms($cal(D)$, $Delta$, $Gamma$, $Omega$)$ when an unfold makes an unprotected hidden
+view protected again, and supplies the second conjunct of $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$
+when an unfold reveals an unprotected hidden view.
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$ and
@@ -5876,15 +5929,15 @@ walk of the raised value.
 
 _Syntactic landing of the outer subjects._ The conjunct $#kw("outer_nf_syn")$ asks that, in the frames
 below the current one, a subject whose lifetime is not frozen be landed _syntactically_, by the hiding
-disjunct of $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$ (activated content is no exemption). The
-subjects of a lifetime $a$ are the landing subjects of initial lifetime $a$ and the reserved borrows
-$"RB"("res", ell, a, alpha, tau_p, overline(tau), beta_0, beta, tau_f_0, tau_f)$ whose future initial
-lifetime $beta_0$ is not $a$ (such a borrow is reflected at $a$ by its current type and at $beta_0$ by
-its future one, so it must be hidden with $a$'s chain):
+disjunct of $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$ (activated content is no exemption). The subjects of a lifetime $a$ are the landing subjects of initial lifetime $a$ (when
+$a in.not Gamma.#kw("frozen")$) and the reserved borrows
+$"RB"("res", ell, a, alpha, tau_p, overline(tau), beta_0, beta, tau_f_0, tau_f)$ whose future
+initial lifetime $beta_0$ is not $a$ (when $a in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$)$):
 $
-  & #pouternfsyn($Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) thin P.
-    thin v "has a landing subject of initial lifetime" a "at" P \
-  & quad quad "or an RB of initial lifetimes" (a, beta_0) "at" P "with" beta_0 != a, quad a in.not Gamma.#kw("frozen") \
+  & #pouternfsyn($Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) thin P. \
+  & quad ((v "has a landing subject of initial lifetime" a "at" P and a in.not Gamma.#kw("frozen")) \
+  & quad quad or (v "has an RB of initial lifetimes" (a, beta_0) "at" P "with" beta_0 != a
+    "and" a in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$))) \
   & quad arrow.r.double P "is not a folded spine" \
   & quad quad or P "lies inside a folded value of" v "hiding" a "or a lifetime of" #pchain($Omega$, $a$)
 $
@@ -5937,25 +5990,29 @@ holds at every call: the top-level statement step either finds it already holdin
 landing clauses, or runs _REAL_; the step of a callee body runs _REAL_ at every call; _REAL_'s target (no
 fold drop and no activated drop of a hidden current-frame subject on a folded spine) gives it; it is carried through the argument operands (a move writes a $bot$ leaf and pushes
 the value, a copy or a literal pushes a value hiding nothing, a pack keeps the hidden lifetimes and the
-anchor pairs). The caller's current-frame reserved-borrow subjects do not exist: a reserved borrow whose
-initial lifetime is hidden has its borrow lifetime equal to it, by the stored conjunct
-$#prbhiddeneq($Omega$)$ (below).
+anchor pairs). The caller's current-frame reserved-borrow subjects at call entry have
+$a in #phidden($Omega$) without #pprot($Gamma$, $Omega$)$ (as
+$#pfrz($#lfreezeall($Gamma$)$, $Omega$) = #pprot($Gamma$, $Omega$)$) and $beta_0 != a$; by
+$#phiddenpinned($Gamma$, $Omega$)$, $#phiddenwf($Gamma$, $Omega$)$, $#prbhiddeneq($Omega$)$ and
+$#pupwf($Gamma$, $Omega$)$ neither $a$ nor $beta_0$ appears in $#tobc($v$)$ outside layout
+annotations, so any such borrow on a folded spine has a fold drop or activated drop and is landed
+by $#kw("call_ready")$ / _REAL_ alongside hidden loan subjects.
 
 _Hidden reserved borrows._ The conjunct $#prbhiddeneq($Omega$)$ asks that a reserved borrow, at any path of
-any binding (named or anonymous, in every frame, the held values included), one of whose two initial
-lifetimes is hidden, have the two equal:
+any binding (named or anonymous, in every frame, the held values included), whose future initial
+lifetime $beta_0$ is hidden, have $alpha_0 = beta_0$:
 $
   & #prbhiddeneq($Omega$) ::= forall pi. thin
-    #jenvread($Omega$, $pi$, $"RB"("res", ell, alpha_0, alpha, tau_p, overline(tau), beta_0, beta, tau_f_0, tau_f)$)   & quad and (alpha_0 in #phidden($Omega$) or beta_0 in #phidden($Omega$)) arrow.r.double alpha_0 = beta_0
+    #jenvread($Omega$, $pi$, $"RB"("res", ell, alpha_0, alpha, tau_p, overline(tau), beta_0, beta, tau_f_0, tau_f)$) \
+  & quad and beta_0 in #phidden($Omega$) arrow.r.double alpha_0 = beta_0
 $
 It is not a consequence of the other conjuncts: well-formedness alone allows two distinct hidden lifetimes
 related through anchor pairs. It is an inductive fact of the simulation's states, stored and supplied by
 every producer of the invariant by a theorem: the only creation of a reserved borrow (Rv-ReservedBorrow)
 gives it two live, hence visible, initial lifetimes; the only steps that hide a lifetime (Reorg-Fold and
-Reorg-Forget-MB) keep every reserved borrow, and a reserved borrow one of whose initial lifetimes they hide
+Reorg-Forget-MB) keep every reserved borrow, and a reserved borrow whose future initial lifetime $beta_0$ they hide
 had, by its well-formedness $alpha_0 <= beta_0$ in $#lhext($Gamma$, $Omega$)$ and its validity ($alpha_0$
-live), $alpha_0 = beta_0$ (the hidden lifetimes are live and no constraint of $Gamma$ with distinct ends
-mentions them, so no other lifetime of $#lhext($Gamma$, $Omega$)$ is below or above them); every renaming
+live), $alpha_0 = beta_0$ (no nontrivial constraint of $Gamma$ and no upward hidden constraint of $#eup($Omega$)$ enters a newly hidden lifetime, so no other lifetime of $#lhext($Gamma$, $Omega$)$ is below $beta_0$); every renaming
 (the unfold's, Reorg-RenameHidden, Reorg-SubstLifetimes, Reorg-CollapseLifetimes, the normalizations)
 separates the hidden lifetimes; every other step keeps each reserved borrow's initial lifetimes and adds
 no hidden lifetime (Reorg-Subtype and the refinements by the coupling of the reserved records, a copy holds
@@ -5966,22 +6023,27 @@ entry's hidden lifetimes across the End run, the metadata End, the closing drop,
 the exit pass. At the program's start it holds vacuously (no lifetime is hidden).
 
 _Syntactic burial of the outer borrows._ The conjunct $#kw("outer_mb_syn")$ is the borrow twin of
-$#kw("outer_nf_syn")$: in the frames below the current one, a mutable borrow whose initial lifetime is
-neither frozen nor frozen-reached is buried _syntactically_:
+$#kw("outer_nf_syn")$: in the frames below the current one, a mutable borrow whose initial lifetime or
+current view lifetime is neither frozen nor frozen-reached is buried _syntactically_:
 $
   & #poutermbsyn($Gamma$, $Omega$) ::= forall (#ebinding($x$, $v$)) in #ebindings($#eoutframes($Omega$)$) thin P.
-    thin v "has an MB of initial lifetime" alpha_0 "at" P and alpha_0 in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$) \
-  & quad arrow.r.double P "is not a folded spine" \
-  & quad quad or P "lies inside a folded value of" v "hiding" alpha_0 "or a lifetime of" #pchain($Omega$, $alpha_0$)
+    thin v "has an MB of initial lifetime" alpha_0 "and view" alpha^? "at" P \
+  & quad arrow.r.double (alpha_0 in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$)
+    arrow.r.double P "is not a folded spine" \
+  & quad quad quad or P "lies inside a folded value of" v "hiding" alpha_0 "or a lifetime of" #pchain($Omega$, $alpha_0$)) \
+  & quad quad and (alpha^? = alpha and alpha in.not Gamma.#kw("frozen") union #pfrz($Gamma$, $Omega$)
+    arrow.r.double P "is not a folded spine" \
+  & quad quad quad or P "lies inside a folded value of" v "hiding" alpha "or a lifetime of" #pchain($Omega$, $alpha$))
 $
 (round m402A: without the former exemption of activated content; an MB in the content of an ARL or ARB
 of an outer frame on a spine is buried by a hiding fold or not at all).
 It is $#kw("outer_unexposed")$ with the type-level burial (deep below $bot$) replaced by the value-level
 one: a bad fold header (a header whose crossed borrow's current type is not below its promise) can make a
 type-level burial lose a crossed borrow's typing when a write below it moves the view, a value-level one
-cannot. At a call its class is empty in the frames the call makes outer (the caller's borrows on a spine
-outside a fold hiding their chain have a live or a hidden protected initial lifetime, which the freeze
-makes frozen or frozen-reached), and $#pfrz($Gamma$, $Omega$)$ only grows in a callee; an arrival into an
+cannot. At a call its class is empty in the frames the call makes outer (by $#phiddenpinned($Gamma$, $Omega$)$,
+the caller's borrows on a spine outside a fold hiding their initial or view chain have a live or a hidden
+protected initial and current view lifetime, which the freeze makes frozen or frozen-reached), and
+$#pfrz($Gamma$, $Omega$)$ only grows in a callee; an arrival into an
 outer frame lands below a slot $#kw("outer_nf_syn")$ puts off the spine, or (a reserved borrow's
 activation of another lifetime) below a slot $#kw("outer_nf_syn")$ frees by its RB subject. Under it,
 no exit-walk violator, no WRAP-V target and no write or ARL-LIFT step of the post-phase walk lies in an
@@ -6113,6 +6175,7 @@ $
     & and forall b thin v. thin (#ebinding($b$, $v$)) in #ebindings($Omega$) arrow.r.double
       #panchorscontained($#lhext($#lkill($Gamma$, $Alpha$)$, $Omega$)$, $v$)
 $
+together with $#pupwf($#lkill($Gamma$, $Alpha$)$, $Omega$)$.
 
 = Environment refinement <sec-llbca-refinement>
 
@@ -6636,6 +6699,12 @@ $
 $
 
 $
+  #lunfreeze($Gamma$, $F$) ::= {#kw("live") = Gamma.#kw("live"), thin
+    #kw("frozen") = Gamma.#kw("frozen") inter F, thin
+    #kw("constraints") = Gamma.#kw("constraints")}
+$
+
+$
   #epopframe($#bnil$) &::= #bnil \
   #epopframe($(#eframe, Omega)$) &::= Omega \
   #epopframe($(#ebinding($b$, $v$), Omega)$)
@@ -6675,12 +6744,12 @@ constraints we need (in practice: a fresh lifetime $gamma$ which is shorter than
 all the live lifetimes), and we replace all the dead lifetimes of the type arguments
 (in particular $emptyset$) with this single $gamma$
 ($#preplacedead($Gamma_0$, $gamma$, $#lsubst($rho$, $tau_j$)$)$, as in BC's _Subtype-FnPtr_), after
-mapping through a _visible-anchor collapse_ $rho$ ($#pvacollapse($rho$, $Gamma_0$, $Omega_r$)$) every
-lifetime reached from a live lifetime of $Gamma_0$ along the fold anchors of $Omega_r$ (a folded
-value with anchor $zeta$ relates $zeta$ to each lifetime of its hidden list) to a live lifetime of
-$Gamma_0$, not hidden in $Omega_r$, from which it is so reached, and every other lifetime to
-itself, since BC's view of the pointer uses that anchor. After the call, we allow
-a reorganization to go back to the original lifetime context $Gamma$ (in
+mapping the lifetimes of the type arguments through a lifetime map
+$rho : #kw("Lifetime") arrow #kw("Lifetime")$
+(in the simulation: collapsing hidden lifetimes reached along the fold anchors of $Omega_r$ to their
+visible anchor roots and cloning caller-eliminated lifetimes to fresh copies so they do not collide
+with the upward hidden constraints of $Omega_r$). After the call, we allow
+a reorganization from $Gamma_("out",0)$ to $Gamma_"out"$ (in
 practice: we end $gamma$).
 
 #figure(
@@ -6789,12 +6858,14 @@ practice: we end $gamma$).
         and #lhext($Gamma$, $Omega$) tack.r #ldead($zeta^?$)$,
       $#pfreshv($#ov($eta_m$).#kw("length")$, $#ov($gamma_m$)$,
         $#plfts($Gamma$) union (#plftsnl($Omega$) without {#ov($eta_m$)})$)
-        quad rho = {eta_m |-> gamma_m}
-        quad Gamma_l = #lextend($Gamma$, $#ov($gamma_m$)$, $emptyset$)$,
+        quad rho = {eta_m |-> gamma_m}$,
+      $U = {gamma <= beta in #eup($(#prename($rho$, $Omega$))$) | gamma in {#ov($gamma_m$)}}
+        quad Gamma_l = #lextend($Gamma$, $#ov($gamma_m$)$, $U$)$,
       $#ov($eta_m$) = [] arrow.r.double Omega_r = Omega$,
-      $#ov($eta_m$) != [] arrow.r.double #jwrite($(#prename($rho$, $Omega$))$, $pi$,
+      $#ov($eta_m$) != [] arrow.r.double exists Omega_w, thin #jwrite($(#prename($rho$, $Omega$))$, $pi$,
         $#avadt($Tau$, $c$, $#lltrue$, $#pnone$, $#ov($tau$)$, $#prename($rho$, $#ov($v$)$)$, $[]$, $emptyset$, $#llfalse$)$,
-        $Omega_r$)$,
+        $Omega_w$)
+        and Omega_r = #ewithup($Omega_w$, $#eup($(#prename($rho$, $Omega$))$) without U$)$,
       $#jrefine($cal(D)$, $Delta$, $Gamma_l$, $Omega_r$, $Omega_l$)
         quad #pvariantsvalid($Gamma_l$, $Omega_l$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_l$, $Omega_l$, $n$, $b_l$, $o$)$,
@@ -6880,12 +6951,17 @@ practice: we end $gamma$).
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_e$, $n$,
         $#tsubst($sigma$, $#dfield($f_d$, "body")$)$,
         $#ostate($#rreturn$, $Gamma'$, $Omega'_1$)$)
-        quad #jlftctxle($Gamma'$, $Gamma_1$)$,
+        quad Gamma_1.#kw("live") subset.eq Gamma'.#kw("live")
+        quad Gamma_1.#kw("frozen") subset.eq Gamma'.#kw("frozen")$,
+      $forall alpha thin beta, thin #jlftlive($Gamma_1$, $alpha$) arrow.r.double
+        #jlftlive($Gamma_1$, $beta$) arrow.r.double
+        #jlftle($Gamma_1$, $alpha$, $beta$) arrow.r.double #jlftle($Gamma'$, $alpha$, $beta$)
+        quad Gamma_"out" = #lunfreeze($Gamma'$, $Gamma.#kw("frozen")$)$,
       $#jplaceg($Gamma'$, $Omega'_1$, $#xout$, $#kmut$, $v_o$, $pi_o$)
         quad #jsubv($cal(D)$, $Delta$, $#lhext($Gamma'$, $Omega'_1$)$,
           $emptyset$, $#loansOf($Omega'_1$)$, $v_o$, $v_"out"$)
         quad #jwrite($Omega'_1$, $pi_o$, $v_"out"$, $Omega'_2$)$,
-      $#pvariantsvalid($Gamma$, $v_"out"$)$,
+      $#pvariantsvalid($Gamma_"out"$, $v_"out"$)$,
       $forall (#ebinding($b$, $v$)) in #ebindings($#ecurframe($Omega'_2$)$),
         thin #poverwritable($Omega'_2$, $v$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma'$, $Omega'_2$, $#emove($#xout$)$,
@@ -6894,18 +6970,18 @@ practice: we end $gamma$).
         thin #jforgetv($cal(D)$, $Delta$, $#lhext($Gamma'$, $(\_ |-> v_"out", Omega'_3)$)$, $emptyset$,
           $#kw("false")$, $v$)$,
       $Omega'_4 = #epopframe($Omega'_3$)
-        quad #jplaceg($Gamma$, $Omega'_4$, $p$, $#kmut$,
+        quad #jplaceg($Gamma_"out"$, $Omega'_4$, $p$, $#kmut$,
           $v_"dest"$, $pi_"dest"$)
         quad #jcompat($cal(D)$, $v_"out"$, $v_"dest"$)$,
       $#jforgetv($cal(D)$, $Delta$,
-          $#lhext($Gamma$, $(\_ |-> v_"out", Omega'_4)$)$,
+          $#lhext($Gamma_"out"$, $(\_ |-> v_"out", Omega'_4)$)$,
           $emptyset$, $#kw("false")$, $v_"dest"$)$,
       $#poverwritable($(\_ |-> v_"out", Omega'_4)$, $v_"dest"$)$,
       $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
         quad Omega'' = #epushanon($Omega'_5$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $n + 1$,
         $#ecall($p$, $f$, $#ov($alpha_i$)$, $#ov($tau_j$)$, $#ov($o p_k$)$)$,
-        $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
+        $#ostate($#runit$, $Gamma_"out"$, $Omega''$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -6953,8 +7029,7 @@ practice: we end $gamma$).
       $#dlookup($cal(D)$, $f$) = f_d
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
-        quad #pvacollapse($rho$, $Gamma_0$, $Omega_r$)$,
+      $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)$,
       $forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
           #preplacedead($Gamma_0$, $gamma$, $#lsubst($rho$, $tau_j$)$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
@@ -6976,12 +7051,17 @@ practice: we end $gamma$).
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_e$, $n$,
         $#tsubst($sigma$, $#dfield($f_d$, "body")$)$,
         $#ostate($#rreturn$, $Gamma'$, $Omega'_1$)$)
-        quad #jlftctxle($Gamma'$, $Gamma_1$)$,
+        quad Gamma_1.#kw("live") subset.eq Gamma'.#kw("live")
+        quad Gamma_1.#kw("frozen") subset.eq Gamma'.#kw("frozen")$,
+      $forall alpha thin beta, thin #jlftlive($Gamma_1$, $alpha$) arrow.r.double
+        #jlftlive($Gamma_1$, $beta$) arrow.r.double
+        #jlftle($Gamma_1$, $alpha$, $beta$) arrow.r.double #jlftle($Gamma'$, $alpha$, $beta$)
+        quad Gamma_("out",0) = #lunfreeze($Gamma'$, $Gamma_0.#kw("frozen")$)$,
       $#jplaceg($Gamma'$, $Omega'_1$, $#xout$, $#kmut$, $v_o$, $pi_o$)
         quad #jsubv($cal(D)$, $Delta$, $#lhext($Gamma'$, $Omega'_1$)$,
           $emptyset$, $#loansOf($Omega'_1$)$, $v_o$, $v_"out"$)
         quad #jwrite($Omega'_1$, $pi_o$, $v_"out"$, $Omega'_2$)$,
-      $#pvariantsvalid($Gamma_0$, $v_"out"$)$,
+      $#pvariantsvalid($Gamma_("out",0)$, $v_"out"$)$,
       $forall (#ebinding($b$, $v$)) in #ebindings($#ecurframe($Omega'_2$)$),
         thin #poverwritable($Omega'_2$, $v$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma'$, $Omega'_2$, $#emove($#xout$)$,
@@ -6990,19 +7070,19 @@ practice: we end $gamma$).
         thin #jforgetv($cal(D)$, $Delta$, $#lhext($Gamma'$, $(\_ |-> v_"out", Omega'_3)$)$, $emptyset$,
           $#kw("false")$, $v$)$,
       $Omega'_4 = #epopframe($Omega'_3$)
-        quad #jplaceg($Gamma_0$, $Omega'_4$, $p$, $#kmut$,
+        quad #jplaceg($Gamma_("out",0)$, $Omega'_4$, $p$, $#kmut$,
           $v_"dest"$, $pi_"dest"$)
         quad #jcompat($cal(D)$, $v_"out"$, $v_"dest"$)$,
       $#jforgetv($cal(D)$, $Delta$,
-          $#lhext($Gamma_0$, $(\_ |-> v_"out", Omega'_4)$)$,
+          $#lhext($Gamma_("out",0)$, $(\_ |-> v_"out", Omega'_4)$)$,
           $emptyset$, $#kw("false")$, $v_"dest"$)$,
       $#poverwritable($(\_ |-> v_"out", Omega'_4)$, $v_"dest"$)$,
       $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
         quad Omega'_6 = #epushanon($Omega'_5$, $v_"dest"$)$,
-      $#jreorg($cal(D)$, $Delta$, $Gamma_0$, $Omega'_6$, $Gamma$, $Omega''$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma_("out",0)$, $Omega'_6$, $Gamma_"out"$, $Omega''$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,
         $#ecallptr($p$, $o p_f$, $#ov($alpha_l$)$, $#ov($o p_k$)$)$,
-        $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
+        $#ostate($#runit$, $Gamma_"out"$, $Omega''$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -7014,8 +7094,7 @@ practice: we end $gamma$).
       $#dlookup($cal(D)$, $f$) = f_d
         quad m = #ov($o p_k$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $#ov($tau_j$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
-      $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)
-        quad #pvacollapse($rho$, $Gamma_0$, $Omega_r$)$,
+      $forall i, thin #jlftlive($Gamma_0$, $sigma(#dat($f_d$, "lifetimes", $i$))$)$,
       $forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) =
           #preplacedead($Gamma_0$, $gamma$, $#lsubst($rho$, $tau_j$)$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma_0$,
@@ -7102,7 +7181,7 @@ $#pouterunexposed($cal(D)$, $Gamma$, $Omega$)$; $#pouternfsyn($Gamma$, $Omega$)$
 $#poutermbsyn($Gamma$, $Omega$)$; $#prbhiddeneq($Omega$)$;
 $#pclosedcycles($Omega$)$; the absence of a
 borrow-dependency cycle that crosses no pointer indirection; and, from
-@sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, the contained fold anchors,
+@sec-llbca-hidden, $#phiddenwf($Gamma$, $Omega$)$, $#pupwf($Gamma$, $Omega$)$, the contained fold anchors,
 $#phiddenpinned($Gamma$, $Omega$)$, $#ppinnedlinks($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfrozenkillsteps($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
 $#pfksviewhid($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
@@ -7122,7 +7201,9 @@ The simulation invariant is stated between statements, where no operand value is
 evaluated, it holds with the held values $H$ in place of $[]$, and every other conjunct on $Omega_H$, except the
 forgettability of the anonymous bindings, which ranges over the anonymous bindings of $Omega$ only (in
 $#lhext($Gamma$, $Omega_H$)$); the third conjunct of $#phiddenwf($Gamma$, $Omega_H$)$ also ranges over the held
-values: $forall v in H. thin {#phidden($Omega_H$)} inter #plftsnl($#tobc($v$)$) = emptyset$; and the held
+values: $forall v in H. thin {#phidden($Omega_H$)} inter #plftsnl($#tobc($v$)$) = emptyset$;
+the third conjunct of $#phiddenpinned($Gamma$, $Omega_H$)$ also ranges over the held values
+(at paths inside $v in H$ pinnable for $alpha$ in $Omega_H$); and the held
 loans are landed, $#pheldlanded($cal(D)$, $H$, $Omega_H$)$: for every $v in H$ and every landing subject of $v$ at $P$
 (as in $#ploanslanded($cal(D)$, $Gamma$, $Omega$)$) whose lifetime $alpha_0$ is in $#phidden($Omega_H$)$, $P$ satisfies
 the conclusion of $#ploanslanded($cal(D)$, $Gamma$, $Omega_H$)$ in $v$ for a binding of the current frame (with the
@@ -7291,6 +7372,25 @@ or a non-frozen bad-header MB and no node along the path passes the search, or a
 content that does not keep its two killed typings; the $bot$ is read only through a
 reservation or a conditional type; or the lowering is possible only across a bad header) are open.
 
+We write $#pconext($Gamma_"bc"$, $Gamma_l$)$ when $Gamma_l$ conservatively extends $Gamma_"bc"$,
+and $#pupisolated($Gamma_"bc"$, $Gamma_l$, $Omega$)$ when the upward hidden constraints of $Omega$
+do not reach any live lifetime of $Gamma_"bc"$ in $Gamma_l$:
+$
+  #pconext($Gamma_"bc"$, $Gamma_l$) ::=
+    & Gamma_"bc".#kw("live") subset.eq Gamma_l.#kw("live")
+      and Gamma_"bc".#kw("frozen") = Gamma_l.#kw("frozen") inter Gamma_"bc".#kw("live") \
+    & and (forall alpha in Gamma_l.#kw("frozen"). thin forall beta in Gamma_"bc".#kw("live"). thin
+      #jlftle($Gamma_l$, $alpha$, $beta$) arrow.r.double
+      exists delta in Gamma_"bc".#kw("frozen"). thin #jlftle($Gamma_"bc"$, $delta$, $beta$)) \
+    & and (forall alpha thin beta. thin
+      alpha in.not Gamma_l.#kw("live") without Gamma_"bc".#kw("live") arrow.r.double
+      beta in.not Gamma_l.#kw("live") without Gamma_"bc".#kw("live") arrow.r.double
+      (#jlftle($Gamma_"bc"$, $alpha$, $beta$) arrow.l.r.double #jlftle($Gamma_l$, $alpha$, $beta$))) \
+  #pupisolated($Gamma_"bc"$, $Gamma_l$, $Omega$) ::=
+    & forall (eta <= alpha) in #eup($Omega$). thin forall beta in Gamma_"bc".#kw("live"). thin
+      not (#jlftle($Gamma_l$, $alpha$, $beta$)).
+$
+
 We write
 $nu(s)$ (resp. $nu(b)$) for the application of a substitution $nu$ over symbolic
 identifiers to a statement (resp. a block), and $#symbof($s$)$ (resp. $#symbof($b$)$)
@@ -7298,38 +7398,50 @@ for the set of symbolic identifiers occurring in it. An #llbca outcome simulates
 $
   #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #oabort) &::= #kw("true") \
   #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ooutoffuel) &::= #kw("true") \
-  #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ostate($r$, $Gamma'$, $Omega'$)) &::=
-    #kw("sim_inv") (cal(D), Delta, Gamma', Omega') and \
-  & quad exists sigma'. thin #kw("injective") thin sigma' and
-    #ostate($r$, $Gamma'$, $#tobc($Omega'$, sigma: $sigma'$)$) in #kw("Out")
+  #kw("out_sim")_(cal(D), Delta)(#kw("Out"), #ostate($r$, $Gamma'_l$, $Omega'$)) &::=
+    #kw("sim_inv") (cal(D), Delta, Gamma'_l, Omega') and \
+  & quad exists Gamma'_"bc" thin sigma'. thin #pconext($Gamma'_"bc"$, $Gamma'_l$)
+    and Gamma'_l.#kw("frozen") = Gamma'_"bc".#kw("frozen") \
+  & quad quad and #pupisolated($Gamma'_"bc"$, $Gamma'_l$, $Omega'$)
+    and #jallvalid($Gamma'_"bc"$, $#tobc($Omega'$, sigma: $sigma'$)$) \
+  & quad quad and #kw("injective") thin sigma'
+    and #ostate($r$, $Gamma'_"bc"$, $#tobc($Omega'$, sigma: $sigma'$)$) in #kw("Out")
 $
 
 *Theorem (statement simulation).*
 Given a well-formed declaration context $cal(D)$ such that $#jdeclsborrowcheck($cal(D)$)$:
 $
-  forall Delta, Gamma, n, Omega, s. thin
+  forall Delta, Gamma_"bc", Gamma_l, n, Omega, s. thin
+  #pconext($Gamma_"bc"$, $Gamma_l$) arrow.r.double
+  Gamma_l.#kw("frozen") = Gamma_"bc".#kw("frozen") arrow.r.double \
+  #pupisolated($Gamma_"bc"$, $Gamma_l$, $Omega$) arrow.r.double
   #symbof($s$) = emptyset arrow.r.double
-  forall nu. thin #kw("injective") thin nu arrow.r.double
-  #kw("sim_inv") (cal(D), Delta, Gamma, Omega) arrow.r.double \
+  forall nu. thin #kw("injective") thin nu arrow.r.double \
+  #jallvalid($Gamma_"bc"$, $#tobc($Omega$, sigma: $nu$)$) arrow.r.double
+  #kw("sim_inv") (cal(D), Delta, Gamma_l, Omega) arrow.r.double \
   forall #kw("Out"). thin
-  #jevalstmt($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tobc($Omega$, sigma: $nu$)$,
+  #jevalstmt($cal(D)$, $#tobc($Delta$)$, $Gamma_"bc"$, $#tobc($Omega$, sigma: $nu$)$,
     $nu(s)$, $#kw("Out")$) arrow.r.double \
   exists o. thin
-    #jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $s$, $o$) and
+    #jevalstmtfuel($cal(D)$, $Delta$, $Gamma_l$, $Omega$, $n$, $s$, $o$) and
     #kw("out_sim")_(cal(D), Delta)(#kw("Out"), o).
 $
 
 *Theorem (block simulation).*
 Given a well-formed declaration context $cal(D)$ such that $#jdeclsborrowcheck($cal(D)$)$:
 $
-  forall Delta, Gamma, n, Omega, b. thin
+  forall Delta, Gamma_"bc", Gamma_l, n, Omega, b. thin
+  #pconext($Gamma_"bc"$, $Gamma_l$) arrow.r.double
+  Gamma_l.#kw("frozen") = Gamma_"bc".#kw("frozen") arrow.r.double \
+  #pupisolated($Gamma_"bc"$, $Gamma_l$, $Omega$) arrow.r.double
   #symbof($b$) = emptyset arrow.r.double
-  forall nu. thin #kw("injective") thin nu arrow.r.double
-  #kw("sim_inv") (cal(D), Delta, Gamma, Omega) arrow.r.double \
+  forall nu. thin #kw("injective") thin nu arrow.r.double \
+  #jallvalid($Gamma_"bc"$, $#tobc($Omega$, sigma: $nu$)$) arrow.r.double
+  #kw("sim_inv") (cal(D), Delta, Gamma_l, Omega) arrow.r.double \
   forall #kw("Out"). thin
-  #jevalblock($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tobc($Omega$, sigma: $nu$)$,
+  #jevalblock($cal(D)$, $#tobc($Delta$)$, $Gamma_"bc"$, $#tobc($Omega$, sigma: $nu$)$,
     $nu(b)$, $#kw("Out")$) arrow.r.double \
   exists o. thin
-    #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $b$, $o$) and
+    #jevalblockfuel($cal(D)$, $Delta$, $Gamma_l$, $Omega$, $n$, $b$, $o$) and
     #kw("out_sim")_(cal(D), Delta)(#kw("Out"), o).
 $

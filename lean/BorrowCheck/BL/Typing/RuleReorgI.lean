@@ -237,6 +237,21 @@ theorem reorgI_collapseLifetimes {σ : Lifetime → Lifetime} {α β : Lifetime}
   simp only [envX, Env.substLifetimes]
   iexact H
 
+theorem reorgI_eliminateLifetime {α : Lifetime} (hfr : α ∉ Γ.frozen) (hα : α ∉ Ω.lifetimes)
+    (hΓ : Γ' = Γ.remove α)
+    (hcons : ∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+      LftLe Γ (some β) (some γ) → LftLe Γ' (some β) (some γ)) :
+    SemReorgI GF D Δ Γ Ω Γ' Ω := by
+  subst hΓ
+  refine ⟨fun _ τ hm => ⟨τ, hm, rfl⟩, fun η _ ι F J _ _ _ => ?_⟩
+  refine (clG_eliminateK hfr hcons).trans ((BIUpdate.mono ?_).trans BIUpdate.trans)
+  iintro ⟨%hk, H⟩
+  iapply (reorg_done (X := envX η Ω J) hk)
+  simp only [envX]
+  rw [envOwnI_congr (ι' := ι) fun p hp => shareIn_lft_congr_all (elimNaming_none (α := α))
+    fun β hβ => elimNaming_of_ne (α := α) fun e => hα (Inv.mem_envLifetimes_iff.mpr ⟨p, hp, e ▸ hβ⟩)]
+  iexact H
+
 theorem reorgI_substLifetimes {σ : Lifetime → Lifetime} (hinj : Function.Injective σ)
     (hf : ∀ α ∈ Γ.frozen, σ α = α) (hΓ : LftCtx.substLifetimes σ Γ = Γ') (hΩ : Env.substLifetimes σ Ω = Ω') :
     SemReorgI GF D Δ Γ Ω Γ' Ω' := by

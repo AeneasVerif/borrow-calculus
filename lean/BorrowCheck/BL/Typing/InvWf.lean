@@ -450,6 +450,7 @@ theorem reorg_wf (hD : D.WellFormed) {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg
   | freshLifetime _ => exact hΩ
   | addConstraint _ _ => exact hΩ
   | collapseLifetimes _ _ _ _ => exact substLifetimes_wf _ hΩ
+  | eliminateLifetime _ _ _ _ => exact hΩ
   | substLifetimes _ _ _ eΩ => subst eΩ; exact substLifetimes_wf _ hΩ
   | subtype hs _ => exact envSubtype_wf hD hs hΩ
   | fold hp hfold _ _ _ _ hw _ _ =>

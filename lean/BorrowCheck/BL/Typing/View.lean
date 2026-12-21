@@ -47,16 +47,6 @@ def Edge (ρ : Option Lifetime → Atom) (Γ : LftCtx) (m : Nat) (U₀ : Finset 
   (Prot m U₀ x ∧ Prot m U₀ y ∧ w₀.le x y) ∨
     ∃ α ∈ Γ.live, ∃ β ∈ Γ.live, x = ρ (some α) ∧ y = ρ (some β) ∧ LftLe Γ (some α) (some β)
 
-/-- What an unprotected atom may stand for: a protected atom still alive, or the atom of a live name. -/
-def Anchor (ρ : Option Lifetime → Atom) (Γ : LftCtx) (m : Nat) (U₀ : Finset Atom) (w : World)
-    (x : Atom) : Prop :=
-  (Prot m U₀ x ∧ x ∉ w.dead) ∨ ∃ β ∈ Γ.live, x = ρ (some β)
-
-/-- `JunkAt`: an atom below which the view sees nothing alive (e.g. a call bracket atom left alive). -/
-def JunkAt (ρ : Option Lifetime → Atom) (Γ : LftCtx) (m : Nat) (U₀ : Finset Atom) (w : World)
-    (z : Atom) : Prop :=
-  ∀ x, Seen ρ Γ m U₀ x → x ∉ w.dead → w.le x z → False
-
 /-- `PureJunk`: an atom with no live `Seen` or hidden `E` atom below it. -/
 def PureJunk (ρ : Option Lifetime → Atom) (Γ : LftCtx) (m : Nat) (U₀ E : Finset Atom) (w : World)
     (z : Atom) : Prop :=
@@ -76,8 +66,6 @@ structure View (ρ : Option Lifetime → Atom) (Γ : LftCtx) (I : Finset Lifetim
   old : ∀ x, Prot m U₀ x → (x ∈ w.dead ↔ x ∈ w₀.dead)
   le : ∀ {x y}, Seen ρ Γ m U₀ x → Seen ρ Γ m U₀ y → x ∉ w.dead →
     (w.le x y ↔ Relation.ReflTransGen (Edge ρ Γ m U₀ w₀) x y)
-  named : ∀ {z y}, z ∉ w.dead → w.le z y → Seen ρ Γ m U₀ y →
-    Prot m U₀ z ∨ (z < hi ∧ ((∃ x, Anchor ρ Γ m U₀ w x ∧ w.le z x ∧ w.le x z) ∨ JunkAt ρ Γ m U₀ w z))
   above : ∀ z, hi ≤ z → w.Fresh z
   hiddenOk : ∀ a ∈ E, a < hi ∧ a ∉ w.dead ∧ ¬ Prot m U₀ a ∧ (a ∈ E₀ ∨ m ≤ a)
   hiddenTop : ∀ a ∈ E, ∀ y, Seen ρ Γ m U₀ y → ¬ w.le a y
@@ -184,6 +172,30 @@ theorem rtg_loop_pred {R R' : Atom → Atom → Prop} {P : Atom → Prop}
 
 end Graph
 
+/-- The naming after eliminating `α`: `α` gets the dead atom `ρ none`, every other lifetime is unchanged. -/
+def elimNaming {A : Type} (α : Lifetime) (ρ : Option Lifetime → A) : Option Lifetime → A :=
+  Function.update ρ (some α) (ρ none)
+
+theorem elimNaming_none {A : Type} {α : Lifetime} {ρ : Option Lifetime → A} :
+    elimNaming α ρ none = ρ none :=
+  Function.update_of_ne (by simp) _ _
+
+theorem elimNaming_self {A : Type} {α : Lifetime} {ρ : Option Lifetime → A} :
+    elimNaming α ρ (some α) = ρ none :=
+  Function.update_self _ _ _
+
+theorem elimNaming_of_ne {A : Type} {α γ : Lifetime} {ρ : Option Lifetime → A} (h : γ ≠ α) :
+    elimNaming α ρ (some γ) = ρ (some γ) :=
+  Function.update_of_ne (by simpa using h) _ _
+
+theorem comp_elimNaming {A B : Type} (f : A → B) (α : Lifetime) (ρ : Option Lifetime → A) :
+    f ∘ elimNaming α ρ = elimNaming α (f ∘ ρ) := by
+  funext a; rcases a with _ | γ
+  · exact congrArg f elimNaming_none
+  · by_cases h : γ = α
+    · subst h; simp [elimNaming]
+    · simp [elimNaming, h]
+
 namespace View
 variable {x y z : Atom}
 
@@ -264,14 +276,14 @@ theorem retiredLt (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi 
 theorem setHid (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) (S : Set Atom) :
     View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi (w.setHid S) :=
   ⟨h.level, h.entrySub, h.unprotLt, h.deadMono, h.iface, h.loc, h.inj, h.dead, h.old, h.le,
-    h.named, h.above, h.hiddenOk, h.hiddenTop, h.hiddenAntisym, h.hiddenDebts, h.debtsOk,
+    h.above, h.hiddenOk, h.hiddenTop, h.hiddenAntisym, h.hiddenDebts, h.debtsOk,
     h.ownedOk, h.ownedLive, h.ownedSub, h.retiredOk, h.unpacked⟩
 
 /-- Replacing `w₀.hid` preserves `View`. -/
 theorem setHid_base (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) (S : Set Atom) :
     View ρ Γ I (w₀.setHid S) m E₀ U₀ E ownedEx retired debts hi w :=
   ⟨h.level, h.entrySub, h.unprotLt, h.deadMono, h.iface, h.loc, h.inj, h.dead, h.old, h.le,
-    h.named, h.above, h.hiddenOk, h.hiddenTop, h.hiddenAntisym, h.hiddenDebts, h.debtsOk,
+    h.above, h.hiddenOk, h.hiddenTop, h.hiddenAntisym, h.hiddenDebts, h.debtsOk,
     h.ownedOk, h.ownedLive, h.ownedSub, h.retiredOk, h.unpacked⟩
 
 /-- Retire an unprotected atom `a < hi` (disjoint from `E` and `ownedEx`, originating from `E₀` or `≥ m`)
@@ -345,8 +357,6 @@ theorem transfer {ownedEx' retired' : Finset Atom}
     (hE : ∀ {x y}, Edge ρ' Γ' m U₀ w₀ x y → Edge ρ Γ m U₀ w₀ x y)
     (hback : ∀ {x y}, Seen ρ' Γ' m U₀ x → Seen ρ' Γ' m U₀ y → x ∉ w.dead →
       ReflTransGen (Edge ρ Γ m U₀ w₀) x y → ReflTransGen (Edge ρ' Γ' m U₀ w₀) x y)
-    (hn : ∀ {z β}, β ∈ Γ.live → z ∉ w.dead → w.le z (ρ (some β)) → w.le (ρ (some β)) z →
-      ∃ β' ∈ Γ'.live, w.le z (ρ' (some β')) ∧ w.le (ρ' (some β')) z)
     (hownOk : ∀ a ∈ ownedEx', a < hi ∧ a ∉ w.dead ∧ ¬ Prot m U₀ a ∧ a ∉ E ∧ (a ∈ E₀ ∨ m ≤ a))
     (hown : ∀ α ∈ Γ'.live, α ∉ I → ρ' (some α) ∈ ownedEx')
     (hownSub : ∀ a ∈ ownedEx', ∃ α ∈ Γ'.live, α ∉ I ∧ a = ρ' (some α))
@@ -356,12 +366,6 @@ theorem transfer {ownedEx' retired' : Finset Atom}
   ⟨h.level, h.entrySub, h.unprotLt, h.deadMono, hiface, hloc, hinj, hdead, h.old,
     fun hx hy hxd => ⟨fun k => hback hx hy hxd ((h.le (hS hx) (hS hy) hxd).mp k),
       fun p => (h.le (hS hx) (hS hy) hxd).mpr (rtg_mono (fun _ _ => hE) p)⟩,
-    fun hz hle hy => (h.named hz hle (hS hy)).imp_right fun ⟨hz', k⟩ => ⟨hz', by
-      rcases k with ⟨x, hx | ⟨β, hβ, rfl⟩, k₁, k₂⟩ | hj
-      · exact .inl ⟨x, .inl hx, k₁, k₂⟩
-      · obtain ⟨β', hβ', k₁', k₂'⟩ := hn hβ hz k₁ k₂
-        exact .inl ⟨_, .inr ⟨β', hβ', rfl⟩, k₁', k₂'⟩
-      · exact .inr fun x hx hxd k => hj x (hS hx) hxd k⟩,
     h.above, h.hiddenOk, fun a ha y hy => h.hiddenTop a ha y (hS hy), h.hiddenAntisym,
     fun a ha x hx hxd hle => (h.hiddenDebts a ha x hx hxd hle).imp_right fun k =>
       k.imp_left fun hpj z hz hzd kle => hpj z (hz.imp_left hS) hzd kle,
@@ -377,7 +381,7 @@ theorem congr (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) (
   refine h.transfer (fun α hα => ⟨hf α hα, (h.iface α hα).2⟩)
     (fun α hα => h.loc α (hl ▸ hα)) (fun hα hβ => h.inj (hl ▸ hα) (hl ▸ hβ))
     (fun a => (h.dead a).trans (lftDead_congr hl)) ?_ ?_ (fun _ _ _ p => rtg_mono (fun _ _ => hE) p)
-    (fun hβ _ k₁ k₂ => ⟨_, hl ▸ hβ, k₁, k₂⟩) h.ownedOk (fun α hα hαI => h.ownedLive α (hl ▸ hα) hαI)
+    h.ownedOk (fun α hα hαI => h.ownedLive α (hl ▸ hα) hαI)
     (fun a ha => let ⟨α, hα, hαI, e⟩ := h.ownedSub a ha; ⟨α, hl ▸ hα, hαI, e⟩)
     h.retiredOk h.unpacked
   · rintro x (hx | ⟨α, hα, rfl⟩)
@@ -466,7 +470,7 @@ theorem kill (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) (h
       (h.iface γ hγ).2⟩,
     fun γ hγ => h.loc γ (hlive.mp hγ).1,
     fun hγ hδ => h.inj (hlive.mp hγ).1 (hlive.mp hδ).1, hdeadK,
-    fun x hx => (hOldK x hx).trans (h.old x hx), fun {x y} hx hy hxd => ?_, fun {z y} hz hle hy => ?_,
+    fun x hx => (hOldK x hx).trans (h.old x hx), fun {x y} hx hy hxd => ?_,
     fun z hz => ?_,
     fun a ha => ⟨(h.hiddenOk a ha).1, hEalive a ha, (h.hiddenOk a ha).2.2⟩,
     fun a ha y hy => h.hiddenTop a ha y (hS hy), h.hiddenAntisym,
@@ -507,16 +511,6 @@ theorem kill (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) (h
         rcases e with fr | ⟨γ, hγ, δ, hδ, rfl, rfl, k⟩
         exacts [.inl fr, .inr ⟨γ, (hlive.mp hγ).1, δ, (hlive.mp hδ).1, rfl, rfl,
           LftLe.killSet_live_inv k hγ⟩]
-  · have hz₀ : z ∉ w.dead := fun k => hz (hw.2 k)
-    change w.le z y at hle
-    rcases h.named hz₀ hle (hS hy) with hzm | ⟨hzh, ⟨x, hx, k₁, k₂⟩ | hj⟩
-    · exact .inl hzm
-    · have hxd : x ∉ w'.dead := fun k => hz (w'.dead_down (hw.1 _ _ k₁) k)
-      refine .inr ⟨hzh, .inl ⟨x, ?_, k₁, k₂⟩⟩
-      rcases hx with ⟨hxm, -⟩ | ⟨β, hβ, rfl⟩
-      · exact .inl ⟨hxm, hxd⟩
-      · exact .inr ⟨β, hname hβ hxd, rfl⟩
-    · exact .inr ⟨hzh, .inr fun x hx hxd k => hj x (hS hx) (fun k' => hxd (hw.2 k')) k⟩
   · have hf := h.above z hz
     refine ⟨fun k => ?_, fun b k => hf.2 b k⟩
     rcases (hd z).mp k with k | ⟨a, ha, k⟩
@@ -560,7 +554,7 @@ theorem addConstraint (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts
     · exact .inl (.inr ⟨γ, hγ, δ, hδ, rfl, rfl, k⟩)
     · exact .inr ⟨.single (.inr ⟨γ, hγ, α, hα, rfl, rfl, k₁⟩), .single (.inr ⟨β, hβ, δ, hδ, rfl, rfl, k₂⟩)⟩
   refine ⟨h.level, h.entrySub, h.unprotLt, hwd ▸ h.deadMono, h.iface, h.loc, h.inj, fun a => ?_,
-    fun x hx => ?_, fun {x y} hx hy hxd => ?_, fun {z y} hz hle hy => ?_, fun z hz => ?_,
+    fun x hx => ?_, fun {x y} hx hy hxd => ?_, fun z hz => ?_,
     fun a ha => by rw [hwd]; exact h.hiddenOk a ha,
     fun a ha y hy hle => ?_, fun a₁ ha₁ a₂ ha₂ h₁₂ h₂₁ => ?_,
     fun a ha x hx hxd hle => ?_,
@@ -575,20 +569,6 @@ theorem addConstraint (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts
     change (w.le x y ∨ (w.le x (ρ (some α)) ∧ w.le (ρ (some β)) y)) ↔ _
     rw [rtg_or_via hEE hab h', h.le hx hy hxd, h.le hx (.inr ⟨α, hα, rfl⟩) hxd,
       h.le (.inr ⟨β, hβ, rfl⟩) hy hβd]
-  · rw [hwd] at hz
-    have H : Prot m U₀ z ∨ (z < hi ∧ ((∃ x, Anchor ρ Γ m U₀ w x ∧ w.le z x ∧ w.le x z) ∨ JunkAt ρ Γ m U₀ w z)) := by
-      rcases hle with k | ⟨k, -⟩
-      exacts [h.named hz k hy, h.named hz k (.inr ⟨α, hα, rfl⟩)]
-    refine H.imp_right fun ⟨hz', k⟩ => ⟨hz', ?_⟩
-    rcases k with ⟨x, hx, k₁, k₂⟩ | hj
-    · refine .inl ⟨x, ?_, .inl k₁, .inl k₂⟩
-      rcases hx with ⟨hxm, hxd⟩ | hn
-      exacts [.inl ⟨hxm, by rw [hwd]; exact hxd⟩, .inr hn]
-    · refine .inr fun x hx hxd k => ?_
-      rw [hwd] at hxd
-      rcases k with k | ⟨-, k⟩
-      · exact hj x hx hxd k
-      · exact hj _ (.inr ⟨β, hβ, rfl⟩) hβd k
   · have hf := h.above z hz
     refine ⟨by rw [hwd]; exact hf.1, fun b k => ?_⟩
     rcases k with (k | ⟨k, -⟩) | (k | ⟨-, k⟩)
@@ -663,7 +643,7 @@ theorem fresh {a : Atom} (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired de
   refine ⟨h.level.trans hha, h.entrySub, h.unprotLt, h.deadMono,
     fun γ hγ => ⟨(h.iface γ hγ).1, by rw [hρ' (hne (hIl hγ))]; exact (h.iface γ hγ).2⟩,
     fun γ hγ hγI => ?_, fun {γ δ} hγ hδ hγI e => ?_, fun γ => ?_, h.old, fun {x y} hx hy hxd => ?_,
-    fun {z y} hz hle hy => ?_, fun z hz => h.above z (hha.trans hz),
+    fun z hz => h.above z (hha.trans hz),
     fun b hb => ⟨lt_of_lt_of_le (h.hiddenOk b hb).1 hha, (h.hiddenOk b hb).2⟩,
     fun b hb y hy hle => ?_, h.hiddenAntisym,
     fun b hb x hx hxd hle => ?_,
@@ -701,20 +681,6 @@ theorem fresh {a : Atom} (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired de
           fun k => k.elim (fun p => hxa (rtg_to_isolated hEa p)) fun ⟨e, _⟩ => hxa e
       · rw [h.le (hS hx hxa) (hS hy hya) hxd]
         exact ⟨.inl, fun k => k.elim id fun ⟨e, _⟩ => (hxa e).elim⟩
-  · by_cases hya : y = a
-    · subst hya
-      have e := haf.2 z (.inr hle)
-      exact .inr ⟨by rw [e]; exact Nat.lt_succ_self _, .inl ⟨_, .inr ⟨α, hlive.mpr (.inl rfl), rfl⟩,
-        by rw [hρα, e]; exact w.le_refl _, by rw [hρα, e]; exact w.le_refl _⟩⟩
-    · rcases h.named hz hle (hS hy hya) with hzm | ⟨hzh, ⟨x, (hx | ⟨γ, hγ, rfl⟩), k₁, k₂⟩ | hj⟩
-      · exact .inl hzm
-      · exact .inr ⟨lt_of_lt_of_le hzh hha, .inl ⟨x, .inl hx, k₁, k₂⟩⟩
-      · exact .inr ⟨lt_of_lt_of_le hzh hha, .inl ⟨_, .inr ⟨γ, hlive.mpr (.inr hγ), (hρ' (hne hγ)).symm⟩, k₁, k₂⟩⟩
-      · refine .inr ⟨lt_of_lt_of_le hzh hha, .inr fun x hx hxd k => ?_⟩
-        by_cases hxa : x = a
-        · subst hxa
-          exact absurd (haf.2 z (.inl k) ▸ hzh) (not_lt.mpr ha)
-        · exact hj x (hS hx hxa) hxd k
   · by_cases hya : y = a
     · subst hya
       exact absurd (haf.2 b (.inr hle) ▸ h.hiddenLt hb) (not_lt.mpr ha)
@@ -765,7 +731,6 @@ theorem substNaming {σ : Lifetime → Lifetime} (h : View ρ Γ I w₀ m E₀ U
   refine h.transfer (fun γ hγ => ⟨Finset.mem_image.mpr ⟨γ, (h.iface γ hγ).1, hfI γ hγ⟩, ?_⟩)
     (fun γ hγ hγI => ?_) (fun {γ δ} hγ hδ hγI e => ?_) (fun a => ?_) ?_ ?_
     (fun _ _ _ p => rtg_mono (fun _ _ => hE) p)
-    (fun {z β} hβ _ k₁ k₂ => ⟨σ β, Finset.mem_image_of_mem σ hβ, by rw [hρs]; exact k₁, by rw [hρs]; exact k₂⟩)
     h.ownedOk
     (fun γ hγ hγI => by
       obtain ⟨δ, hδ, rfl⟩ := hlive.mp hγ
@@ -861,7 +826,7 @@ theorem collapse {σ : Lifetime → Lifetime} (h : View ρ Γ I w₀ m E₀ U₀
       have : ReflTransGen (Edge (collapseNaming α β ρ) (Γ.substLifetimes σ) m U₀ w₀) (f x) (f y) :=
         p.lift f fun _ _ => hE
       rwa [hfx hx, hfx hy] at this)
-    (fun {z γ} hγ hz k₁ k₂ => ?_) ?_ ?_ ?_ ?_ ?_
+    ?_ ?_ ?_ ?_ ?_
   · rcases a with _ | γ
     · rw [collapseNaming_none, h.dead]
       exact ⟨fun _ => .emptyDead rfl, fun _ => .emptyDead rfl⟩
@@ -879,16 +844,6 @@ theorem collapse {σ : Lifetime → Lifetime} (h : View ρ Γ I w₀ m E₀ U₀
   · rintro x y (fr | ⟨γ, hγ, δ, hδ, rfl, rfl, k⟩)
     exacts [.inl fr, .inr ⟨γ, (hlive.mp hγ).1, δ, (hlive.mp hδ).1, hρ (hlive.mp hγ).2,
       hρ (hlive.mp hδ).2, (lftLe_collapse_inv hσ k hγ).1⟩]
-  · by_cases k : γ = α → α = β
-    · exact ⟨γ, hlive.mpr ⟨hγ, k⟩, by rw [hρ k]; exact k₁, by rw [hρ k]; exact k₂⟩
-    · have e : γ = α := by by_contra e; exact k fun e' => (e e').elim
-      subst e
-      obtain ⟨b, eb, hb⟩ := heq.1.live_right γ rfl hγ
-      obtain rfl : β = b := Option.some_inj.mp eb
-      have kb : β = γ → γ = β := fun e => e.symm
-      refine ⟨β, hlive.mpr ⟨hb, kb⟩, ?_, ?_⟩ <;> rw [hρ kb]
-      · exact w.le_trans k₁ (h.le_name hγ heq.1)
-      · exact w.le_trans (h.le_name hb heq.2) k₂
   · intro a ha
     split_ifs at ha with hact
     · exact h.ownedOk a (Finset.mem_of_mem_erase ha)
@@ -926,13 +881,143 @@ theorem collapse {σ : Lifetime → Lifetime} (h : View ρ Γ I w₀ m E₀ U₀
       · exact .inr (Finset.mem_insert_of_mem hxR)
     · exact h.unpacked x hx hxd hxE
 
+/-- Eliminating `α` (`α ∉ Γ.frozen`) when all transitive constraints between remaining lifetimes are
+    preserved in `Γ.remove α`: when `α ∈ Γ.live`, immediately retires `ρ (some α)` from `ownedEx` into
+    `retired` (keeping `ownedEx` exact). -/
+theorem eliminateLifetime (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w)
+    (hfr : α ∉ Γ.frozen)
+    (hcons : ∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+      LftLe Γ (some β) (some γ) → LftLe (Γ.remove α) (some β) (some γ)) :
+    View (elimNaming α ρ) (Γ.remove α) I w₀ m E₀ U₀ E
+      (open Classical in if α ∈ Γ.live then ownedEx.erase (ρ (some α)) else ownedEx)
+      (open Classical in if α ∈ Γ.live then insert (ρ (some α)) retired else retired)
+      debts hi w := by
+  classical
+  have hlive : ∀ {γ}, γ ∈ (Γ.remove α).live ↔ γ ≠ α ∧ γ ∈ Γ.live := fun {γ} => Finset.mem_erase
+  have hIα : ∀ γ ∈ I, γ ≠ α := fun γ hγ e => hfr (e ▸ (h.iface γ hγ).1)
+  have hαI : α ∉ I := fun k => hIα α k rfl
+  have hρ' : ∀ {γ}, γ ∈ (Γ.remove α).live → elimNaming α ρ (some γ) = ρ (some γ) := fun hγ =>
+    elimNaming_of_ne (hlive.mp hγ).1
+  refine h.transfer
+    (fun γ hγ => ⟨Finset.mem_erase.mpr ⟨hIα γ hγ, (h.iface γ hγ).1⟩,
+      by rw [elimNaming_of_ne (hIα γ hγ)]; exact (h.iface γ hγ).2⟩)
+    (fun γ hγ hγI => by rw [hρ' hγ]; exact h.loc γ (hlive.mp hγ).2 hγI)
+    (fun hγ hδ hγI e => by
+      rw [hρ' hγ, hρ' hδ] at e
+      exact h.inj (hlive.mp hγ).2 (hlive.mp hδ).2 hγI e)
+    (fun a => ?_) ?_ ?_ (fun {x y} hx hy _ p => ?_) ?_ ?_ ?_ ?_ ?_
+  · rcases a with _ | γ
+    · rw [elimNaming_none, h.dead]
+      exact ⟨fun _ => .emptyDead rfl, fun _ => .emptyDead rfl⟩
+    · by_cases e : γ = α
+      · subst e
+        rw [elimNaming_self]
+        exact iff_of_true ((h.dead none).mpr (.emptyDead rfl))
+          (.dead rfl (Finset.notMem_erase _ _))
+      · rw [elimNaming_of_ne e, h.dead, LftDead.some_iff, LftDead.some_iff]
+        simp [LftLive, hlive, e]
+  · rintro x (hp | ⟨γ, hγ, rfl⟩)
+    exacts [.inl hp, .inr ⟨γ, (hlive.mp hγ).2, hρ' hγ⟩]
+  · rintro x y (fr | ⟨γ, hγ, δ, hδ, rfl, rfl, k⟩)
+    exacts [.inl fr, .inr ⟨γ, (hlive.mp hγ).2, δ, (hlive.mp hδ).2, hρ' hγ, hρ' hδ,
+      lftLe_of_live (Finset.filter_subset _ _) k hγ⟩]
+  · by_cases hαl : α ∈ Γ.live
+    · set a := ρ (some α)
+      have hαnp : ¬ Prot m U₀ a := (h.loc α hαl hαI).1
+      have hSnotA : ∀ {z}, Seen (elimNaming α ρ) (Γ.remove α) m U₀ z → z ≠ a := by
+        rintro z (hp | ⟨γ, hγ, rfl⟩) e
+        · exact hαnp (e ▸ hp)
+        · rw [hρ' hγ] at e
+          exact (hlive.mp hγ).1 (h.inj hαl (hlive.mp hγ).2 hαI e.symm).symm
+      have go : ∀ {y}, ReflTransGen (Edge ρ Γ m U₀ w₀) x y →
+          (y ≠ a → ReflTransGen (Edge (elimNaming α ρ) (Γ.remove α) m U₀ w₀) x y) ∧
+          (y = a → ∃ β ∈ (Γ.remove α).live,
+            ReflTransGen (Edge (elimNaming α ρ) (Γ.remove α) m U₀ w₀) x (ρ (some β)) ∧
+            LftLe Γ (some β) (some α)) := by
+        intro y q
+        induction q with
+        | refl =>
+          exact ⟨fun _ => .refl, fun e => (hSnotA hx e).elim⟩
+        | @tail z y _ e ih =>
+          rcases e with ⟨hzP, hyP, hle⟩ | ⟨γ, hγ, δ, hδ, rfl, rfl, k⟩
+          · have hzne : z ≠ a := fun eq => hαnp (eq ▸ hzP)
+            have hyne : y ≠ a := fun eq => hαnp (eq ▸ hyP)
+            exact ⟨fun _ => (ih.1 hzne).tail (.inl ⟨hzP, hyP, hle⟩), fun eq => (hyne eq).elim⟩
+          · by_cases hγα : γ = α <;> by_cases hδα : δ = α
+            · subst γ; subst δ
+              exact ⟨fun hne => (hne rfl).elim, fun _ => ih.2 rfl⟩
+            · subst γ
+              have hδne : ρ (some δ) ≠ a := fun eq => hδα (h.inj hαl hδ hαI eq.symm).symm
+              obtain ⟨β, hβ, pxβ, kβα⟩ := ih.2 rfl
+              have hδ' : δ ∈ (Γ.remove α).live := hlive.mpr ⟨hδα, hδ⟩
+              have kβδ : LftLe (Γ.remove α) (some β) (some δ) :=
+                hcons β δ (hlive.mp hβ).1 hδα (kβα.trans k)
+              exact ⟨fun _ => pxβ.tail (.inr ⟨β, hβ, δ, hδ', (hρ' hβ).symm, (hρ' hδ').symm, kβδ⟩),
+                fun eq => (hδne eq).elim⟩
+            · subst δ
+              have hγne : ρ (some γ) ≠ a := fun eq => hγα (h.inj hαl hγ hαI eq.symm).symm
+              have hγ' : γ ∈ (Γ.remove α).live := hlive.mpr ⟨hγα, hγ⟩
+              exact ⟨fun hne => (hne rfl).elim, fun _ => ⟨γ, hγ', ih.1 hγne, k⟩⟩
+            · have hγne : ρ (some γ) ≠ a := fun eq => hγα (h.inj hαl hγ hαI eq.symm).symm
+              have hδne : ρ (some δ) ≠ a := fun eq => hδα (h.inj hαl hδ hαI eq.symm).symm
+              have hγ' : γ ∈ (Γ.remove α).live := hlive.mpr ⟨hγα, hγ⟩
+              have hδ' : δ ∈ (Γ.remove α).live := hlive.mpr ⟨hδα, hδ⟩
+              exact ⟨fun _ => (ih.1 hγne).tail (.inr ⟨γ, hγ', δ, hδ', (hρ' hγ').symm, (hρ' hδ').symm,
+                  hcons γ δ hγα hδα k⟩),
+                fun eq => (hδne eq).elim⟩
+      exact (go p).1 (hSnotA hy)
+    · refine rtg_mono (fun _ _ e => ?_) p
+      rcases e with fr | ⟨γ, hγ, δ, hδ, rfl, rfl, k⟩
+      · exact .inl fr
+      · have hγα : γ ≠ α := fun eq => hαl (eq ▸ hγ)
+        have hδα : δ ≠ α := fun eq => hαl (eq ▸ hδ)
+        have hγ' : γ ∈ (Γ.remove α).live := hlive.mpr ⟨hγα, hγ⟩
+        have hδ' : δ ∈ (Γ.remove α).live := hlive.mpr ⟨hδα, hδ⟩
+        exact .inr ⟨γ, hγ', δ, hδ', (hρ' hγ').symm, (hρ' hδ').symm, hcons γ δ hγα hδα k⟩
+  · intro a ha
+    split_ifs at ha with hαl
+    · exact h.ownedOk a (Finset.mem_of_mem_erase ha)
+    · exact h.ownedOk a ha
+  · intro γ hγ hγI
+    obtain ⟨hγα, hγl⟩ := hlive.mp hγ
+    rw [hρ' hγ]
+    split_ifs with hαl
+    · exact Finset.mem_erase.mpr ⟨fun e => hγα (h.inj hγl hαl hγI e), h.ownedLive γ hγl hγI⟩
+    · exact h.ownedLive γ hγl hγI
+  · intro a ha
+    split_ifs at ha with hαl
+    · obtain ⟨hne, haO⟩ := Finset.mem_erase.mp ha
+      obtain ⟨γ, hγl, hγI, rfl⟩ := h.ownedSub a haO
+      have hγα : γ ≠ α := fun e => hne (congrArg (fun x => ρ (some x)) e)
+      have hγ' : γ ∈ (Γ.remove α).live := hlive.mpr ⟨hγα, hγl⟩
+      exact ⟨γ, hγ', hγI, (hρ' hγ').symm⟩
+    · obtain ⟨γ, hγl, hγI, rfl⟩ := h.ownedSub a ha
+      have hγα : γ ≠ α := fun e => hαl (e ▸ hγl)
+      have hγ' : γ ∈ (Γ.remove α).live := hlive.mpr ⟨hγα, hγl⟩
+      exact ⟨γ, hγ', hγI, (hρ' hγ').symm⟩
+  · intro a ha
+    split_ifs at ha ⊢ with hαl
+    · rcases Finset.mem_insert.mp ha with rfl | haR
+      · have ho := h.ownedOk _ (h.ownedLive α hαl hαI)
+        exact ⟨ho.1, ho.2.2.1, ho.2.2.2.1, Finset.notMem_erase _ _, ho.2.2.2.2⟩
+      · have hr := h.retiredOk a haR
+        exact ⟨hr.1, hr.2.1, hr.2.2.1, fun k => hr.2.2.2.1 (Finset.mem_of_mem_erase k), hr.2.2.2.2⟩
+    · exact h.retiredOk a ha
+  · intro x hx hxd hxE
+    split_ifs with hαl
+    · rcases h.unpacked x hx hxd hxE with hxO | hxR
+      · by_cases e : x = ρ (some α)
+        · exact .inr (e ▸ Finset.mem_insert_self _ _)
+        · exact .inl (Finset.mem_erase.mpr ⟨e, hxO⟩)
+      · exact .inr (Finset.mem_insert_of_mem hxR)
+    · exact h.unpacked x hx hxd hxE
+
 /-- A view stays one at a higher level. -/
 theorem raise {hi' : Nat} (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) (hle : hi ≤ hi') :
     View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi' w :=
   ⟨h.level.trans hle, h.entrySub, h.unprotLt, h.deadMono, h.iface,
     fun α hα hI => ⟨(h.loc α hα hI).1, lt_of_lt_of_le (h.loc α hα hI).2 hle⟩,
     h.inj, h.dead, h.old, h.le,
-    fun hz hle' hy => (h.named hz hle' hy).imp_right fun ⟨hz', k⟩ => ⟨lt_of_lt_of_le hz' hle, k⟩,
     fun z hz => h.above z (hle.trans hz),
     fun a ha => ⟨lt_of_lt_of_le (h.hiddenOk a ha).1 hle, (h.hiddenOk a ha).2⟩,
     h.hiddenTop, h.hiddenAntisym,
@@ -1040,7 +1125,7 @@ theorem fold (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) {H
     fun hγ hδ hγI e => by
       rw [hρ' hγ, hρ' hδ] at e
       exact h.inj (Finset.mem_sdiff.mp (hlive ▸ hγ)).1 (Finset.mem_sdiff.mp (hlive ▸ hδ)).1 hγI e,
-    fun a => ?_, h.old, fun {x y} hx hy hxd => ?_, fun {z y} hz hle hy => ?_, h.above,
+    fun a => ?_, h.old, fun {x y} hx hy hxd => ?_, h.above,
     fun a ha => ?_, fun a ha y hy hle => ?_, fun a₁ ha₁ a₂ ha₂ h₁₂ h₂₁ => ?_,
     fun a ha x hx hxd hle => ?_,
     fun a ha s hs => by
@@ -1060,15 +1145,6 @@ theorem fold (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) {H
         simp [LftLive, hlive, hγH]
   · rw [h.le (hS hx) (hS hy) hxd, rtg_loop_pred (P := (· ∈ A)) hE_iff hEA]
     exact ⟨fun k => k.elim id fun ⟨hxA, _⟩ => (hSnotA hx hxA).elim, .inl⟩
-  · rcases h.named hz hle (hS hy) with hzm | ⟨hzh, ⟨x, (hx | ⟨γ, hγ, rfl⟩), k₁, k₂⟩ | hj⟩
-    · exact .inl hzm
-    · exact .inr ⟨hzh, .inl ⟨x, .inl hx, k₁, k₂⟩⟩
-    · by_cases hγH : γ ∈ H
-      · have e := hA_iso_out hγH (hS hy) (w.le_trans k₂ hle)
-        exact absurd (e ▸ Finset.mem_image_of_mem _ hγH) (hSnotA hy)
-      · have hγ' : γ ∈ (Γ.kill H).live := hlive ▸ Finset.mem_sdiff.mpr ⟨hγ, hγH⟩
-        exact .inr ⟨hzh, .inl ⟨_, .inr ⟨γ, hγ', (hρ' hγ').symm⟩, k₁, k₂⟩⟩
-    · exact .inr ⟨hzh, .inr fun x hx hxd k => hj x (hS hx) hxd k⟩
   · rcases Finset.mem_union.mp ha with haE | haA
     · exact h.hiddenOk a haE
     · have ho := h.ownedOk a (hA_sub_own haA)
@@ -1095,23 +1171,18 @@ theorem fold (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) {H
           · exact hpj z (.inl (hA_seen z hzA)) hzd kle
       · exact .inr (.inr ⟨s, by simp [hA_disj_E a haE, hs], hxs⟩)
     · obtain ⟨γ, hγH, rfl⟩ := Finset.mem_image.mp haA
-      rcases h.named hxd hle (.inr ⟨γ, hH hγH, rfl⟩) with hxm | ⟨-, ⟨y, hy, k₁, k₂⟩ | hj⟩
-      · have e := hA_iso_in hγH (.inl hxm) hxd hle
-        exact absurd (e ▸ hxm) (h.loc γ (hH hγH) (hHI γ hγH)).1
-      · have hyS : Seen ρ Γ m U₀ y := by
-          rcases hy with ⟨hp, -⟩ | ⟨δ, hδ, rfl⟩
-          exacts [.inl hp, .inr ⟨δ, hδ, rfl⟩]
-        have hyd : y ∉ w.dead := by
-          rcases hy with ⟨-, hd⟩ | ⟨δ, hδ, rfl⟩
-          exacts [hd, h.alive_name hδ]
-        have e := hA_iso_in hγH hyS hyd (w.le_trans k₂ hle)
-        exact .inl (e ▸ k₂)
-      · refine .inr (.inl fun z hz hzd kle => ?_)
-        rcases hz with hz | hz
-        · exact hj z (hS hz) hzd kle
-        · rcases Finset.mem_union.mp hz with hzE | hzA
-          · exact h.hiddenTop z hzE _ (.inr ⟨γ, hH hγH, rfl⟩) (w.le_trans kle hle)
-          · exact hj z (hA_seen z hzA) hzd kle
+      by_cases hpj : PureJunk (hideNaming H ρ) (Γ.kill H) m U₀ (E ∪ A) w x
+      · exact .inr (.inl hpj)
+      · unfold PureJunk at hpj
+        push Not at hpj
+        obtain ⟨z, hz, hzd, hzx, -⟩ := hpj
+        rcases hz with hzS' | hzEA
+        · have e := hA_iso_in hγH (hS hzS') hzd (w.le_trans hzx hle)
+          exact .inl (e ▸ hzx)
+        · rcases Finset.mem_union.mp hzEA with hzE | hzA
+          · exact (h.hiddenTop z hzE _ (.inr ⟨γ, hH hγH, rfl⟩) (w.le_trans hzx hle)).elim
+          · have e := hA_iso_in hγH (hA_seen z hzA) hzd (w.le_trans hzx hle)
+            exact .inl (e ▸ hzx)
   · obtain ⟨haO, haA⟩ := Finset.mem_sdiff.mp ha
     have ho := h.ownedOk a haO
     exact ⟨ho.1, ho.2.1, ho.2.2.1, fun hEA => (Finset.mem_union.mp hEA).elim ho.2.2.2.1 haA, ho.2.2.2.2⟩
@@ -1155,7 +1226,7 @@ theorem constrainToHidden (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired d
     fun a => by rw [hwd]; exact h.dead a,
     fun x hx => by rw [hwd]; exact h.old x hx,
     fun {x y} hx hy hxd => by rw [hwd] at hxd; rw [hle_seen hy]; exact h.le hx hy hxd,
-    fun {z y} hz hle hy => ?_, fun z hz => ?_,
+    fun z hz => ?_,
     fun a ha => by rw [hwd]; exact h.hiddenOk a ha,
     fun a ha y hy hle => h.hiddenTop a ha y hy ((hle_seen hy).mp hle),
     fun a₁ ha₁ a₂ ha₂ h₁₂ h₂₁ => ?_,
@@ -1163,18 +1234,6 @@ theorem constrainToHidden (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired d
     fun a ha s hs => ?_,
     fun a ha => by rw [hwd]; exact h.ownedOk a ha, h.ownedLive, h.ownedSub, h.retiredOk,
     fun x hx hxd hxE => h.unpacked x hx (by rwa [← hwd]) hxE⟩
-  · rw [hwd] at hz
-    have hle₀ : w.le z y := (hle_seen hy).mp hle
-    refine (h.named hz hle₀ hy).imp_right fun ⟨hzh, k⟩ => ⟨hzh, ?_⟩
-    rcases k with ⟨x, hx, k₁, k₂⟩ | hj
-    · refine .inl ⟨x, ?_, World.le_below k₁, World.le_below k₂⟩
-      rcases hx with ⟨hxm, hxd⟩ | hn
-      exacts [.inl ⟨hxm, by rw [hwd]; exact hxd⟩, .inr hn]
-    · refine .inr fun x hx hxd kle => ?_
-      rw [hwd] at hxd
-      rcases hle_iff.mp kle with kle₀ | ⟨-, a, ha, haz⟩
-      · exact hj x hx hxd kle₀
-      · exact h.hiddenTop a (hAE ((hats a).mp ha)) y hy (w.le_trans haz hle₀)
   · have hf := h.above z hz
     refine ⟨by rw [hwd]; exact hf.1, fun y k => ?_⟩
     rcases k with k | k <;> rw [hle_iff] at k
@@ -1336,7 +1395,7 @@ theorem unfold (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) 
   refine ⟨h.level, h.entrySub, h.unprotLt, h.deadMono,
     fun γ hγI => ⟨hfrozen ▸ (h.iface γ hγI).1, by rw [hρ'_old (hIl hγI)]; exact (h.iface γ hγI).2⟩,
     fun γ hγ hγI => ?_, fun {α β} hα hβ hαI e => ?_, fun a => ?_, h.old,
-    fun {x y} hx hy hxd => ?_, fun {z y} hz hle hy => ?_, h.above,
+    fun {x y} hx hy hxd => ?_, h.above,
     fun a ha => h.hiddenOk a (Finset.mem_sdiff.mp ha).1,
     fun a ha y hy hle => ?_,
     fun a₁ ha₁ a₂ ha₂ => h.hiddenAntisym a₁ (Finset.mem_sdiff.mp ha₁).1 a₂ (Finset.mem_sdiff.mp ha₂).1,
@@ -1382,24 +1441,6 @@ theorem unfold (h : View ρ Γ I w₀ m E₀ U₀ E ownedEx retired debts hi w) 
       rintro (p | ⟨-, rfl⟩)
       · rw [rtg_from_isolated_pred hE_disj hxA p]; exact w.le_refl _
       · exact w.le_refl _
-  · rcases hS_iff.mp hy with hy₀ | hyA
-    · rcases h.named hz hle hy₀ with hzm | ⟨hzh, ⟨x, (hx | ⟨γ, hγ, rfl⟩), k₁, k₂⟩ | hj⟩
-      · exact .inl hzm
-      · exact .inr ⟨hzh, .inl ⟨x, .inl hx, k₁, k₂⟩⟩
-      · exact .inr ⟨hzh, .inl ⟨_, .inr ⟨γ, hlive ▸ Finset.mem_union_left _ hγ, (hρ'_old hγ).symm⟩, k₁, k₂⟩⟩
-      · refine .inr ⟨hzh, .inr fun x hx hxd kle => ?_⟩
-        rcases hS_iff.mp hx with hx₀ | hxA
-        · exact hj x hx₀ hxd kle
-        · exact hK1 hxA hy₀ (w.le_trans kle hle)
-    · have hzlt : z < hi := by
-        by_contra hge
-        exact hge ((h.above z (not_lt.mp hge)).2 y (.inl hle) ▸ h.hiddenLt (has y hyA))
-      rcases h.hiddenDebts y (has y hyA) z hzlt hz hle with kyz | hpj | ⟨s, hs, hzs⟩
-      · obtain ⟨γ, hγ, rfl⟩ := hex_γ hyA
-        exact .inr ⟨hzlt, .inl ⟨_, .inr ⟨γ, hlive ▸ Finset.mem_union_right _ (List.mem_toFinset.mpr hγ), rfl⟩,
-          hle, kyz⟩⟩
-      · exact .inr ⟨hzlt, .inr fun x hx hxd kle => hpj x (hUnion.mp (.inl hx)) hxd kle⟩
-      · exact (hz (w.dead_down hzs (hdeadDebts y hyA s hs))).elim
   · obtain ⟨haE, hanot⟩ := Finset.mem_sdiff.mp ha
     rcases hS_iff.mp hy with hy₀ | hyA
     · exact h.hiddenTop a haE y hy₀ hle
@@ -1482,10 +1523,6 @@ theorem start (hl : Γ.live = ∅) (hρ : ∀ a, ρ a = 0)
     rcases hx with hx | ⟨_, hα, -⟩
     · exact absurd hx.1 (Nat.not_lt_zero _)
     · simp [hl] at hα
-  named _ _ hy := by
-    rcases hy with hy | ⟨_, hα, -⟩
-    · exact absurd hy.1 (Nat.not_lt_zero _)
-    · simp [hl] at hα
   above z hz := ⟨fun h => by rw [hdead] at h; have : z = 0 := h; omega,
     fun b hb => hb.elim (fun k => (hle z b k).symm) (fun k => hle b z k)⟩
   hiddenOk _ h := absurd h (Finset.notMem_empty _)
@@ -1564,6 +1601,14 @@ theorem seen_collapse_sub {σ : Lifetime → Lifetime} (hmap : σ α = β)
   · exact .inl hp
   · have hγ' := (mem_live_collapse hmap heq hfix).mp hγ
     exact .inr ⟨γ, hγ'.1, collapseNaming_of hγ'.2⟩
+
+/-- `Reorg.eliminateLifetime` shrinks `Seen`. -/
+theorem seen_elim_sub {z : Atom}
+    (hz : Seen (elimNaming α ρ) (Γ.remove α) m U₀ z) : Seen ρ Γ m U₀ z := by
+  rcases hz with hp | ⟨γ, hγ, rfl⟩
+  · exact .inl hp
+  · obtain ⟨hne, hγl⟩ := Finset.mem_erase.mp hγ
+    exact .inr ⟨γ, hγl, elimNaming_of_ne hne⟩
 
 /-- `Reorg.substLifetimes` preserves `Seen` identically. -/
 theorem seen_substNaming_iff {σ : Lifetime → Lifetime} (hσ : Function.Injective σ) {z : Atom} :

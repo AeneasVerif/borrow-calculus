@@ -247,6 +247,9 @@
 /// Kill an optional lifetime or a set of lifetimes in a lifetime context.
 #let lkill(gamma, lifetimes) = $#gamma.#kw("kill") #lifetimes$
 
+/// Remove a single lifetime and its constraints from a lifetime context (without killing shorter lifetimes).
+#let lremove(gamma, lifetime) = $#gamma.#kw("remove") #lifetime$
+
 /// Static lifetime
 #let lstatic = `'static`
 
@@ -836,6 +839,12 @@
 #let prenamemap(es, gs) = ${#es |-> #gs}$
 /// Well-formed hidden lifetimes: hidden_wf(Γ, Ω)
 #let phiddenwf(g, o) = $#box[#raw("hidden_wf")$(#g, #o)$]$
+/// Well-formedness of upward hidden constraints: up_wf(Γ, Ω)
+#let pupwf(g, o) = $#box[#raw("up_wf")$(#g, #o)$]$
+/// Upward hidden constraints of an LLBCα environment: Ω.up
+#let eup(o) = $#o.#kw("up")$
+/// Replace the upward hidden constraints of an LLBCα environment: Ω[up := U]
+#let ewithup(o, u) = $#o [#kw("up") := #u]$
 #let panchorshidden(v) = $#box[#raw("anchors_hidden")$(#v)$]$
 #let pvacollapse(r, g, o) = $#box[#raw("va_collapse")$(#r, #g, #o)$]$
 #let panchors(x) = $#box[#raw("anchors")$(#x)$]$
@@ -851,8 +860,8 @@
 #let pdeadformsanon(d, delta, g, h, o) = $#box[#raw("dead_forms_anon")$(#d, #delta, #g, #h, #o)$]$
 /// Dead mutable borrows outside the current frame: dead_forms_outer(𝒟, Δ, Γ, Ω)
 #let pdeadformsouter(d, delta, g, o) = $#box[#raw("dead_forms_outer")$(#d, #delta, #g, #o)$]$
-/// Its stored restriction to the hidden, protected, unfrozen initial lifetimes at non-visible
-/// paths: outer_prot_forms(𝒟, Δ, Γ, Ω)
+/// Outer non-visible mutable borrows with a hidden, protected, non-frozen-reached
+/// initial lifetime or current view lifetime: outer_prot_forms(𝒟, Δ, Γ, Ω)
 #let pouterprotforms(d, delta, g, o) = $#box[#raw("outer_prot_forms")$(#d, #delta, #g, #o)$]$
 /// Dead mutable borrows lacking their give-back typing: unfit_frozen(𝒟, Δ, Γ, Ω)
 #let punfitfrozen(d, delta, g, o) = $#box[#raw("unfit_frozen")$(#d, #delta, #g, #o)$]$
@@ -1010,12 +1019,12 @@
 #let pouternfsyn(g, o) = $#box[#raw("outer_nf_syn")$(#g, #o)$]$
 
 /// outer_mb_syn(Γ, Ω): in the frames below the current one, a mutable borrow whose initial
-/// lifetime is neither frozen nor frozen-reached is off the folded spine, in activated content or
+/// or current view lifetime is neither frozen nor frozen-reached is off the folded spine or
 /// inside a fold hiding its chain (the borrow twin of outer_nf_syn)
 #let poutermbsyn(g, o) = $#box[#raw("outer_mb_syn")$(#g, #o)$]$
 
 /// rb_hidden_eq(Ω): every reserved borrow of Ω (any binding, any frame, any path) whose initial
-/// reservation lifetime or initial borrow lifetime is hidden has the two equal
+/// borrow lifetime β₀ is hidden has α₀ = β₀
 #let prbhiddeneq(o) = $#box[#raw("rb_hidden_eq")$(#o)$]$
 
 /// peel(v): v with every shared-loan and conditional layer removed, at every position
@@ -1263,6 +1272,12 @@
 
 /// freeze(Γ): Γ with all its lifetimes frozen
 #let lfreezeall(g) = $#kw("freeze") (#g)$
+/// Restrict the frozen lifetimes of a lifetime context to a set F: unfreeze(Γ, F)
+#let lunfreeze(g, f) = $#kw("unfreeze") (#g, #f)$
+/// Conservative extension between BC and LLBCα lifetime contexts: cons_ext(Γ_bc, Γ_l)
+#let pconext(g1, g2) = $#box[#raw("cons_ext")$(#g1, #g2)$]$
+/// Upward hidden constraints of Ω do not reach any live lifetime of Γ_bc in Γ_l: up_isolated(Γ_bc, Γ_l, Ω)
+#let pupisolated(g1, g2, o) = $#box[#raw("up_isolated")$(#g1, #g2, #o)$]$
 
 /// fresh_subst(σ, f_d, Γ, ᾱ, τ⃗, Ω): σ renames the lifetimes that f_d does not
 /// bind injectively, away from Γ, from the lifetime arguments ᾱ, from the type

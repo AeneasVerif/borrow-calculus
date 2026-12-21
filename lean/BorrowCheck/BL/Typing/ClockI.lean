@@ -620,6 +620,43 @@ theorem ClViewInv.collapse {σ : Lifetime → Lifetime} (h : ClViewInv ρ Γ F E
     · exact .inr (.inr (.inr (Finset.mem_insert_of_mem hD)))
     · exact .inr (.inr (.inr hD))
 
+theorem ClViewInv.eliminateLifetime (h : ClViewInv ρ Γ F E ownedEx retired D_dead debts hi w)
+    (hfr : α ∉ Γ.frozen)
+    (hcons : ∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+      LftLe Γ (some β) (some γ) → LftLe (Γ.remove α) (some β) (some γ)) :
+    ClViewInv (elimNaming α ρ) (Γ.remove α) F E
+      (open Classical in if α ∈ Γ.live then ownedEx.erase (ρ (some α)) else ownedEx)
+      (open Classical in if α ∈ Γ.live then insert (ρ (some α)) retired else retired)
+      (open Classical in if α ∈ Γ.live then insert (ρ (some α)) D_dead else D_dead)
+      debts hi w := by
+  classical
+  have hSsub : ∀ {z}, Seen (elimNaming α ρ) (Γ.remove α) F.level F.unprot z →
+      Seen ρ Γ F.level F.unprot z := fun hz => View.seen_elim_sub hz
+  refine ⟨h.view.eliminateLifetime hfr hcons, h.ifaceOk, h.baseLe, h.hidEq,
+    fun b hb => by split_ifs; exact Finset.mem_insert_of_mem (h.deadSub b hb); exact h.deadSub b hb,
+    fun a ha => by
+      split_ifs at ha ⊢ with hαl
+      · rcases Finset.mem_insert.mp ha with rfl | ha'
+        · exact Finset.mem_insert_self _ _
+        · exact Finset.mem_insert_of_mem (h.retiredSub ha')
+      · exact h.retiredSub ha,
+    ?_, h.freshPres, h.stackProtOld, h.stackProtNotHid, h.entryUnsealed, h.stackUnprotDichot,
+    fun z hz1 hz2 hz3 hzd hbpj u hu hud huz => h.basePureJunk z hz1 hz2 hz3 hzd hbpj u (hu.imp_left hSsub) hud huz,
+    fun x hx hxd y hy hxy => h.stackProtSeen x hx hxd y (hSsub hy) hxy,
+    h.stackProtEx, h.stackAll⟩
+  intro z hzd hnf
+  rcases h.allAccounted z hzd hnf with hP | hE | hO | hD
+  · exact .inl hP
+  · exact .inr (.inl hE)
+  · split_ifs with hαl
+    · by_cases e : z = ρ (some α)
+      · exact .inr (.inr (.inr (e ▸ Finset.mem_insert_self _ _)))
+      · exact .inr (.inr (.inl (Finset.mem_erase.mpr ⟨e, hO⟩)))
+    · exact .inr (.inr (.inl hO))
+  · split_ifs
+    · exact .inr (.inr (.inr (Finset.mem_insert_of_mem hD)))
+    · exact .inr (.inr (.inr hD))
+
 theorem ClViewInv.raise {hi' : Nat} (h : ClViewInv ρ Γ F E ownedEx retired D_dead debts hi w) (hle : hi ≤ hi') :
     ClViewInv ρ Γ F E ownedEx retired D_dead debts hi' w :=
   ⟨h.view.raise hle, h.ifaceOk, h.baseLe, h.hidEq, h.deadSub, h.retiredSub, h.allAccounted,
@@ -1113,7 +1150,7 @@ theorem ClViewInv.closeAtKeep (h : ClViewInv ρ Γ F E ownedEx retired D_dead de
   have hw_w₁ : w ≤ w₁ := ⟨fun _ _ k => World.le_below k, by rw [hd₁]⟩
   have hw_w' : w ≤ w' := hw_w₁.trans hc'.baseLe
   have hr : RetAt w₁ (d_brk + 1) E U₁ E' retired' debts' hi' w' :=
-    View.retAt (a₀ := a₀) hb hc hc'.view hle hρ
+    View.retAt (a₀ := a₀) hc hc'.view hle hρ
   have hown'_empty : ownedEx' = ∅ := hc'.view.retAt_ownedEx_empty hle
   have hv_new : BL.View ρ Γ F.names F.base F.level F.hidden F.unprot E' ownedEx
       (insert d_brk (retired ∪ retired')) debts' hi' w' :=
@@ -2525,6 +2562,65 @@ theorem clGo_collapseK {σ : Lifetime → Lifetime} (hmap : σ α = β) (heq : L
           ownedEx retired D_dead debts hi w := by
         simpa only [hact, ↓reduceIte] using hinv'
       refine ((clGo_intro (ι := { ι with lft := collapseNaming α β ι.lft }) hinv'').trans ?_).trans BIUpdate.intro
+      exact emp_sep.2.trans (sep_mono_left (pure_intro hkeeps))
+
+/-- Reorg-EliminateLifetime, retiring the eliminated atom `(ι.lft (some α)).atom` from `ownedEx` into
+    `retired` / `D_dead` via `IslandsEx.retireEx` when `α ∈ Γ.live`. -/
+theorem clGo_eliminateK (hfr : α ∉ Γ.frozen)
+    (hcons : ∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+      LftLe Γ (some β) (some γ) → LftLe (Γ.remove α) (some β) (some γ)) :
+    ClGo ι F Γ P ⊢ |==> (⌜F.Keeps ι { ι with lft := elimNaming α ι.lft }⌝ ∗
+      ClGo { ι with lft := elimNaming α ι.lft } F (Γ.remove α) P) :=
+  clGo_elim fun w hi E ownedEx retired D_dead debts hinv => by
+    classical
+    have hkeeps : F.Keeps ι { ι with lft := elimNaming α ι.lft } :=
+      ⟨rfl, fun γ hγ => elimNaming_of_ne fun e => hfr (e ▸ (hinv.view.iface _ hγ).1),
+        by simp [elimNaming]⟩
+    have hinv' := hinv.eliminateLifetime hfr hcons
+    rw [← comp_elimNaming] at hinv'
+    by_cases hαl : α ∈ Γ.live
+    · have hαI : α ∉ F.names := fun hI => hfr (hinv.view.iface α hI).1
+      have hαOwn : (ι.lft (some α)).atom ∈ ownedEx := hinv.view.ownedLive α hαl hαI
+      have hprep : Cl (interp := interp) w iprop(clExRes (GF := GF) (C := C) (interp := interp) F E ownedEx D_dead debts ∗ P) ⊢
+          Cl (interp := interp) w iprop(
+            liftI (IslandsEx.StackTop (GF := GF) (C := C) (interp := interp) F.stackLevel F.hidden ownedEx F.stackUnprot F.stackBase) ∗
+            liftI (IslandsExTok.ExAtom (ι.lft (some α)).atom) ∗
+            (liftI (HiddenHalf (GF := GF) E) ∗
+              ([∗list] b ∈ D_dead.toList, liftI (IslandsExTok.DeadEx b)) ∗
+              ([∗list] a ∈ (ownedEx.erase (ι.lft (some α)).atom).toList, liftI (IslandsExTok.ExAtom a)) ∗
+              ([∗list] a ∈ E.toList, [∗list] s ∈ (debts a).toList, liftI (IslandsExTok.StoredEx s a)) ∗ P)) :=
+        IslandsG.cl_mono (by
+          unfold clExRes
+          iintro ⟨⟨Htop, HH, HD, HO, HSt⟩, HP⟩
+          icases (bigSepL_finset_erase (fun x => (liftI (IslandsExTok.ExAtom x) : tProp GF C)) hαOwn).1 $$ HO with ⟨Ha, HO'⟩
+          iframe)
+      refine hprep.trans ((IslandsEx.retireEx (interp := interp) (ι.lft (some α)).atom).trans (BIUpdate.mono ?_))
+      have hinv'' : ClViewInv (catom ∘ elimNaming α ι.lft) (Γ.remove α) F E
+          (ownedEx.erase (ι.lft (some α)).atom) (insert (ι.lft (some α)).atom retired)
+          (insert (ι.lft (some α)).atom D_dead) debts hi w := by
+        rw [ite_eq_left hαl, ite_eq_left hαl, ite_eq_left hαl] at hinv'
+        exact hinv'
+      have hpost : iprop(
+            liftI (IslandsEx.StackTop (GF := GF) (C := C) (interp := interp) F.stackLevel F.hidden (ownedEx.erase (ι.lft (some α)).atom) F.stackUnprot F.stackBase) ∗
+            liftI (IslandsExTok.DeadEx (ι.lft (some α)).atom) ∗
+            (liftI (HiddenHalf (GF := GF) E) ∗
+              ([∗list] b ∈ D_dead.toList, liftI (IslandsExTok.DeadEx b)) ∗
+              ([∗list] a ∈ (ownedEx.erase (ι.lft (some α)).atom).toList, liftI (IslandsExTok.ExAtom a)) ∗
+              ([∗list] a ∈ E.toList, [∗list] s ∈ (debts a).toList, liftI (IslandsExTok.StoredEx s a)) ∗ P)) ⊢
+          iprop(clExRes (GF := GF) (C := C) (interp := interp) F E (ownedEx.erase (ι.lft (some α)).atom)
+              (insert (ι.lft (some α)).atom D_dead) debts ∗ P) := by
+        unfold clExRes
+        iintro ⟨Htop, Hda, HH, HD, HO', HSt, HP⟩
+        iframe Htop HH HO' HSt HP
+        iapply (bigSepL_persistent_insert (fun b => (liftI (IslandsExTok.DeadEx b) : tProp GF C)))
+        iframe Hda HD
+      refine (IslandsG.cl_mono hpost).trans
+        ((clGo_intro (ι := { ι with lft := elimNaming α ι.lft }) hinv'').trans ?_)
+      exact emp_sep.2.trans (sep_mono_left (pure_intro hkeeps))
+    · have hinv'' : ClViewInv (catom ∘ elimNaming α ι.lft) (Γ.remove α) F E
+          ownedEx retired D_dead debts hi w := by
+        simpa only [hαl, ↓reduceIte] using hinv'
+      refine ((clGo_intro (ι := { ι with lft := elimNaming α ι.lft }) hinv'').trans ?_).trans BIUpdate.intro
       exact emp_sep.2.trans (sep_mono_left (pure_intro hkeeps))
 
 /-- Reorg-SubstLifetimes, the interface kept. -/
@@ -4175,6 +4271,13 @@ theorem clG_collapseK {σ : Lifetime → Lifetime} (hmap : σ α = β) (heq : Lf
     ClG (interpR := interpR) ι F Γ P ⊢ |==> (⌜F.Keeps ι { ι with lft := collapseNaming α β ι.lft }⌝ ∗
       ClG { ι with lft := collapseNaming α β ι.lft } F (Γ.substLifetimes σ) P) :=
   clGo_collapseK hmap heq hfr hfix
+
+theorem clG_eliminateK (hfr : α ∉ Γ.frozen)
+    (hcons : ∀ β γ : Lifetime, β ≠ α → γ ≠ α →
+      LftLe Γ (some β) (some γ) → LftLe (Γ.remove α) (some β) (some γ)) :
+    ClG (interpR := interpR) ι F Γ P ⊢ |==> (⌜F.Keeps ι { ι with lft := elimNaming α ι.lft }⌝ ∗
+      ClG { ι with lft := elimNaming α ι.lft } F (Γ.remove α) P) :=
+  clGo_eliminateK hfr hcons
 
 theorem clG_substK {σ : Lifetime → Lifetime} (hσ : Function.Injective σ) (hf : ∀ α ∈ Γ.frozen, σ α = α) :
     ClG (interpR := interpR) ι F Γ P ⊢ ⌜F.Keeps ι { ι with lft := substNaming σ ι.lft }⌝ ∗
