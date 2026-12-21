@@ -1,5 +1,7 @@
 # The Borrow-Calculus
 
+**THIS PROJECT DOES NOT ACCEPT CONTRIBUTIONS**.
+
 This project contains the formal development of the Borrow-Calculus (BC).
 
 Structure:
