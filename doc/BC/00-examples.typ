@@ -810,8 +810,7 @@ let y = move *p;
 // y -> u32
 ```
 
-Rust currently does not support this because of unwinding.
-We solve this by borrow-checking the unwind paths: unwindind is just a special return
+We make this sound by borrow-checking the unwind paths (rustc actually does something similar): unwindind is just a special return
 path (we can encode it by using a special `Result` type).
 
 #todo[*Arrays:*
@@ -1343,6 +1342,8 @@ If we want to extend the type system, the easiest is probably to parameterize mu
 
 == Self-referential types
 
+We support self-referential types through the combination loans as first-class types and existentially quantified lifetimes.
+
 ```rust
 struct S {
   exists 'a,
@@ -1394,6 +1395,8 @@ fn reborrow<'b>(s : &'b mut S) -> &'b mut [u32] {
   return;
 }
 ```
+
+Note that we support the `reborrow` example only for mutable borrows for now: shared borrows are even trickier. Also, folding constructors that have existential lifetimes is done through reorganization rules: rule `Reorg-Fold` allows folding a constructor at a given path (that's what we use when borrow-checking `new`), while rule `Reorg-Forget-MutableBorrow` allows forgetting a mutable borrow at a given place, while folding constructors beneath with some outlive assumptions (that's what we use for `reborrow`). At some point we attempted doing it by extending the subtyping judgement to also manipulate a linear context (for the lifetimes that are consumed by folding, and thus must only appear in some sub-values) but it proved unnecessarily complex.
 
 == Borrow-checking a function
 

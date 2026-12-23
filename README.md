@@ -21,7 +21,7 @@ Structure:
   - `BorrowCheck/`: the formalized rules and the soundness proof.
     - `BC/`, `BC.lean`: the mechanized definitions of the type system. The mechanization is AI generated, with careful auditing of the top-level definitions and rules.
 	- `DocGen/`: an untrusted extractor from Lean to typst; we use these documents only for quick, iterative reviews, and to help agents compare the Lean mechanization with the typst reference. When auditing the Lean mechanization, we directly review the Lean files.
-    - `Examples/`: some tests manually ported to Lean, that include examples from the papers such as the mutable iterator example (§2), the `Invariant` example (§3.5), and the `reborrow` function from the self-referential example (§3.7).
+    - `Examples/`: some tests manually ported to Lean, that include examples from the paper such as the mutable iterator example (§2, `Sec01_24_MutableIterator/Ex35_MutIterNext`), the `Invariant` example (§3.5, `Sec01_17_LifetimeResurrection/Ex32_InvariantJoin`), and the `reborrow` function from the self-referential example (§3.7, `Sec01_21_SelfReferential/Ex34_SelfRefNewReborrow`).
 	- `LLBC/`,`LLBC.lean`: one of the intermediate languages used in the proofs; maintained by AI agents (not audited).
 	- `LLBCA/`, `LLBCA.lean`: one of the intermediate languages used in the proofs; maintained by AI agents (not audited).
     - `PL/`, `PL.lean`: the mechanized operational semantics. The mechanization is AI generated, with careful auditing of the top-level definitions and rules.
