@@ -1,8 +1,9 @@
 # The Borrow-Calculus
 
-**THIS PROJECT DOES NOT ACCEPT CONTRIBUTIONS**.
+**THIS REPOSITORY DOES NOT ACCEPT CONTRIBUTIONS**.
 
-This project contains the formal development of the Borrow-Calculus (BC).
+This repository contains the formal development of the paper [**Borrow Calculus: a Sound Type System for Fine-Grained Borrow Checking**](https://arxiv.org/abs/2612.35978).
+
 You can:
 - run `make` to generate the reference PDFs in `doc/`
 - replay the Lean proofs with `cd lean && lake build`
