@@ -137,7 +137,7 @@ We give the rules for statement evaluation below.
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
       $forall k, thin #pfreshv($#dconsexists($T_d$, $n_k$).#kw("length")$, $#ov($gamma_(k,l)$)$, $#plfts($Gamma$)$)
-        quad Gamma_k = #lextend($Gamma$, $#ov($gamma_(k,l)$)$, $emptyset$)$,
+        quad Gamma_k = #laddlivev($Gamma$, $#ov($gamma_(k,l)$)$)$,
       $forall k, thin #dconsexists($T_d$, $n_k$) != [] arrow.r.double #pnoshared($Omega$, $pi$)$,
       $forall k, thin sigma_k = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j,

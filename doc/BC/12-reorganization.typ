@@ -476,7 +476,7 @@ to every type in the environment.
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad #dfield($T_d$, "constructors").#kw("length") = 1$,
       $#pfreshv($#dconsexists($T_d$, $0$).#kw("length")$, $#ov($gamma$)$, $#plfts($Gamma$)$)
-        quad Gamma' = #lextend($Gamma$, $#ov($gamma$)$, $emptyset$)$,
+        quad Gamma' = #laddlivev($Gamma$, $#ov($gamma$)$)$,
       $#jwrite($Omega$, $pi$,
         tcons($Tau$, $0$, $#ov($tau$)$,
           $(#dfieldtypes($T_d$, $0$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($gamma$)$))$),
@@ -547,9 +547,10 @@ to every type in the environment.
   caption: [Reorganization rules],
 )
 
+*Rules for existential lifetimes:*
 Reorg-Fold folds a constructor application with existential lifetimes
 $#ov($gamma_l$)$, which must not be used anywhere else.
-Reorg-Unfold unfolds a structure type, revealing its existential lifetimes as fresh lifetimesx.
+Reorg-Unfold unfolds a structure type, revealing its existential lifetimes as fresh lifetimes.
 We use Reorg-Forget-MutableBorrow to forget a mutable borrow: this is the most powerful
 operation, as it allows folding existential lifetimes below the mutable borrow
 _while assuming they outlive the borrow's lifetime_.
