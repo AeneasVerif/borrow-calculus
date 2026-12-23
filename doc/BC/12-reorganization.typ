@@ -476,7 +476,7 @@ to every type in the environment.
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad #dfield($T_d$, "constructors").#kw("length") = 1$,
       $#pfreshv($#dconsexists($T_d$, $0$).#kw("length")$, $#ov($gamma$)$, $#plfts($Gamma$)$)
-        quad Gamma' = #lextend($Gamma$, $#ov($gamma$)$, $emptyset$)$,
+        quad Gamma' = #laddlivev($Gamma$, $#ov($gamma$)$)$,
       $#jwrite($Omega$, $pi$,
         tcons($Tau$, $0$, $#ov($tau$)$,
           $(#dfieldtypes($T_d$, $0$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($gamma$)$))$),
